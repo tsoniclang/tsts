@@ -15,6 +15,7 @@ import { verifySourcePrimitiveEvidence } from "./source-primitive-evidence.mjs";
 import {
   canonicalTargetSourcePath,
   createTargetSourceLayout,
+  selectTargetAssembly,
   targetRunnerPath,
   withProviderDeclarationArtifacts,
 } from "./target-source-layout.mjs";
@@ -28,26 +29,12 @@ import {
 } from "./toolchain.mjs";
 import { readTypeScriptTargetProfile } from "./typescript-target-profile.mjs";
 
-const [
-  repositoryArgument,
-  canonicalArgument,
-  targetArgument,
-  runnerArgument,
-  ...toolchainArguments
-] = process.argv.slice(2);
-if (
-  repositoryArgument === undefined ||
-  canonicalArgument === undefined ||
-  targetArgument === undefined ||
-  runnerArgument === undefined
-) {
-  throw new Error("repository root, canonical root, target root, and runner source are required");
+const [repositoryArgument, subject, ...toolchainArguments] = process.argv.slice(2);
+if (repositoryArgument === undefined || subject === undefined) {
+  throw new Error("repository root and target assembly are required");
 }
 
 const repositoryRoot = resolve(repositoryArgument);
-const canonicalRoot = resolve(canonicalArgument);
-const targetRoot = resolve(targetArgument);
-const runnerSource = resolve(runnerArgument);
 const runIdentity = `${new Date().toISOString().replaceAll(/[:.]/gu, "-")}-${process.pid}`;
 const runRoot = join(repositoryRoot, ".temp", "target-runs", runIdentity);
 const sourceWorkspace = join(runRoot, "source");
@@ -62,6 +49,8 @@ const targetProfile = await readTypeScriptTargetProfile(
   join(repositoryRoot, "typescript-target.json"),
 );
 
+const { canonicalRoot, targetRoot, runnerSource, acceptance } =
+  selectTargetAssembly(repositoryRoot, subject, targetProfile.acceptance);
 const canonical = await readCanonicalManifest(canonicalRoot);
 const canonicalSources = canonical.files
   .filter((path) => path.endsWith(".ts"))
@@ -165,7 +154,7 @@ const expectedPaths = [...installedPaths, ...physicalPaths.filter((path) =>
   path.startsWith("node_modules/")
 )].sort(compareCodeUnits);
 assertEqualPaths("target source assembly", [...new Set(expectedPaths)], physicalPaths);
-verifyOptimizationEvidence(artifacts, targetProfile, sourceLayout);
+verifyOptimizationEvidence(artifacts, targetProfile, acceptance, sourceLayout);
 verifyNoSelectedPrimitiveMarkerDependency(artifacts);
 const sealedTarget = await sealTargetManifest(
   stagedTarget,
@@ -188,7 +177,7 @@ console.log(
     `toolchain=${toolchain.digest} output=${targetRoot}`,
 );
 
-function verifyOptimizationEvidence(artifacts, profile, sourceLayout) {
+function verifyOptimizationEvidence(artifacts, profile, acceptance, sourceLayout) {
   const selected = artifacts.filter((artifact) =>
     artifact.path === "tsonic-typescript-optimization.json"
   );
@@ -218,7 +207,7 @@ function verifyOptimizationEvidence(artifacts, profile, sourceLayout) {
     throw new Error("TypeScript optimization evidence schemaVersion must be 31");
   }
   verifySourcePrimitiveEvidence(evidence["sourcePrimitives"]);
-  verifyOptimizationAcceptance(evidence, profile.acceptance);
+  verifyOptimizationAcceptance(evidence, acceptance);
   if (evidence["sourceExecution"] !== profile.execution) {
     throw new Error("TypeScript optimization evidence execution differs from the selected profile");
   }
@@ -235,10 +224,7 @@ function verifyOptimizationEvidence(artifacts, profile, sourceLayout) {
   if (
     !isRecord(transports) ||
     transports["digest"] !== profile.representationTransports.digest ||
-    transports["contractCount"] !== profile.representationTransports.callables.length ||
-    typeof transports["selectedCallCount"] !== "number" ||
-    !Number.isSafeInteger(transports["selectedCallCount"]) ||
-    transports["selectedCallCount"] <= 0
+    transports["contractCount"] !== profile.representationTransports.callables.length
   ) {
     throw new Error(
       "TypeScript optimization evidence representation transports differ from the selected certified profile",

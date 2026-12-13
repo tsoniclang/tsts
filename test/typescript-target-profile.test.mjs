@@ -14,23 +14,8 @@ test("target profile has one stable semantic identity", async () => {
   const first = join(root, "first.json");
   const second = join(root, "second.json");
   await writeRepresentationTransportManifest(root);
-  await writeFile(first, JSON.stringify({
-    schemaVersion: 11,
-    execution: "synchronous",
-    assembly: { modulePackaging: "single-esm", minification: "full" },
-    optimizations: {
-      pointerFlows: "closed-direct",
-      scalarProjections: "closed-direct",
-      representationProjections: "closed-direct",
-    },
-    acceptance: {
-      pointerKeyMapCount: 69,
-      dominatingNilCheckEliminationCount: 2843,
-      sourcePrimitiveTypeReferenceCount: 11,
-      sourcePrimitiveImportBindingCount: 11,
-    },
-    evidence: representationTransportEvidence(),
-  }), "utf8");
+  const profile = canonicalProfile();
+  await writeFile(first, JSON.stringify(profile), "utf8");
   await writeFile(second, JSON.stringify({
     evidence: representationTransportEvidence(),
     optimizations: {
@@ -40,13 +25,11 @@ test("target profile has one stable semantic identity", async () => {
     },
     assembly: { modulePackaging: "single-esm", minification: "full" },
     acceptance: {
-      pointerKeyMapCount: 69,
-      dominatingNilCheckEliminationCount: 2843,
-      sourcePrimitiveTypeReferenceCount: 11,
-      sourcePrimitiveImportBindingCount: 11,
+      scalar: profile.acceptance.scalar,
+      compiler: profile.acceptance.compiler,
     },
     execution: "synchronous",
-    schemaVersion: 11,
+    schemaVersion: 12,
   }, undefined, 2), "utf8");
 
   const left = await readTypeScriptTargetProfile(first);
@@ -60,13 +43,10 @@ test("target profile has one stable semantic identity", async () => {
   assert.equal(Object.isFrozen(left.assembly), true);
   assert.deepEqual(left.optimizations, right.optimizations);
   assert.equal(Object.isFrozen(left.optimizations), true);
-  assert.deepEqual(left.acceptance, {
-    pointerKeyMapCount: 69,
-    dominatingNilCheckEliminationCount: 2843,
-    sourcePrimitiveTypeReferenceCount: 11,
-    sourcePrimitiveImportBindingCount: 11,
-  });
+  assert.deepEqual(left.acceptance, profile.acceptance);
   assert.equal(Object.isFrozen(left.acceptance), true);
+  assert.equal(Object.isFrozen(left.acceptance.compiler), true);
+  assert.equal(Object.isFrozen(left.acceptance.scalar), true);
   assert.deepEqual(left.representationTransports.callables, [{
     kind: "generic-kernel",
     moduleSpecifier: "@provider/kernel.js",
@@ -82,7 +62,7 @@ test("target profile rejects effect and diagnostic compatibility fields", async 
   const root = await createScratch("removed-fields-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: { cooperativeEffects: "closed-program" },
@@ -92,7 +72,7 @@ test("target profile rejects effect and diagnostic compatibility fields", async 
     /unsupported field 'cooperativeEffects'/u,
   );
   await writeFile(path, JSON.stringify({
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {},
@@ -109,7 +89,7 @@ test("target profile rejects unknown product configuration", async () => {
   const root = await createScratch("invalid-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {},
@@ -126,7 +106,7 @@ test("target profile rejects non-synchronous execution", async () => {
   const root = await createScratch("execution-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "unrestricted",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {
@@ -146,7 +126,7 @@ test("target profile rejects alternate executable packaging", async () => {
   const root = await createScratch("packaging-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "synchronous",
     assembly: { modulePackaging: "multi-esm", minification: "full" },
     optimizations: {
@@ -182,16 +162,24 @@ test("target profile rejects invalid optimization acceptance", async () => {
   const root = await createScratch("acceptance-");
   const path = join(root, "profile.json");
   await writeRepresentationTransportManifest(root);
-  const accepted = canonicalProfile().acceptance;
+  const { compiler, scalar } = canonicalProfile().acceptance;
+  await writeFile(path, JSON.stringify({ ...canonicalProfile(), schemaVersion: 11 }), "utf8");
+  await assert.rejects(readTypeScriptTargetProfile(path), /schemaVersion must be 12/u);
   for (const acceptance of [
     {},
-    { ...accepted, pointerKeyMapCount: 0 },
-    { ...accepted, dominatingNilCheckEliminationCount: 0 },
-    { ...accepted, sourcePrimitiveTypeReferenceCount: 0 },
-    { ...accepted, sourcePrimitiveImportBindingCount: 0 },
-    { ...accepted, sourcePrimitiveTypeReferenceCount: undefined },
-    { ...accepted, sourcePrimitiveImportBindingCount: undefined },
-    { ...accepted, fallback: true },
+    compiler,
+    { compiler },
+    { scalar },
+    { compiler: scalar, scalar: compiler },
+    { compiler, scalar, fallback: true },
+    { compiler: { ...compiler, fallback: true }, scalar },
+    { compiler, scalar: { ...scalar, fallback: true } },
+    ...Object.keys(compiler).flatMap(name => [
+      { compiler: { ...compiler, [name]: 0 }, scalar },
+      { compiler: { ...compiler, [name]: undefined }, scalar },
+      { compiler, scalar: { ...scalar, [name]: undefined } },
+      { compiler, scalar: { ...scalar, [name]: scalar[name] === 0 ? 1 : 0 } },
+    ]),
   ]) {
     await writeFile(path, JSON.stringify({
       ...canonicalProfile(),
@@ -199,7 +187,7 @@ test("target profile rejects invalid optimization acceptance", async () => {
     }), "utf8");
     await assert.rejects(
       readTypeScriptTargetProfile(path),
-      /acceptance|pointerKeyMapCount|dominatingNilCheckEliminationCount|sourcePrimitive/u,
+      /profile acceptance/u,
     );
   }
   await removeSuccessfulScratchTree(resolve("."), root);
@@ -343,7 +331,7 @@ async function createScratch(prefix) {
 
 function canonicalProfile() {
   return {
-    schemaVersion: 11,
+    schemaVersion: 12,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {
@@ -352,10 +340,20 @@ function canonicalProfile() {
       representationProjections: "closed-direct",
     },
     acceptance: {
-      pointerKeyMapCount: 69,
-      dominatingNilCheckEliminationCount: 2843,
-      sourcePrimitiveTypeReferenceCount: 11,
-      sourcePrimitiveImportBindingCount: 11,
+      compiler: {
+        pointerKeyMapCount: 69,
+        dominatingNilCheckEliminationCount: 2843,
+        sourcePrimitiveTypeReferenceCount: 11,
+        sourcePrimitiveImportBindingCount: 11,
+        representationTransportCallCount: 3,
+      },
+      scalar: {
+        pointerKeyMapCount: 0,
+        dominatingNilCheckEliminationCount: 0,
+        sourcePrimitiveTypeReferenceCount: 8,
+        sourcePrimitiveImportBindingCount: 1,
+        representationTransportCallCount: 0,
+      },
     },
     evidence: representationTransportEvidence(),
   };

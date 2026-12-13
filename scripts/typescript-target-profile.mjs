@@ -27,8 +27,8 @@ export async function readTypeScriptTargetProfile(path) {
     ]),
     "TypeScript target profile",
   );
-  if (parsed["schemaVersion"] !== 11) {
-    throw new Error("TypeScript target profile schemaVersion must be 11");
+  if (parsed["schemaVersion"] !== 12) {
+    throw new Error("TypeScript target profile schemaVersion must be 12");
   }
   if (parsed["execution"] !== "synchronous") {
     throw new Error("TSTS TypeScript target execution must be 'synchronous'");
@@ -79,27 +79,10 @@ export async function readTypeScriptTargetProfile(path) {
   if (!isRecord(acceptance)) {
     throw new Error("TypeScript target profile acceptance must be an object");
   }
-  rejectUnknownKeys(
-    acceptance,
-    new Set([
-      "pointerKeyMapCount",
-      "dominatingNilCheckEliminationCount",
-      "sourcePrimitiveTypeReferenceCount",
-      "sourcePrimitiveImportBindingCount",
-    ]),
-    "TypeScript target profile acceptance",
-  );
-  for (const name of [
-    "pointerKeyMapCount",
-    "dominatingNilCheckEliminationCount",
-    "sourcePrimitiveTypeReferenceCount",
-    "sourcePrimitiveImportBindingCount",
-  ]) {
-    if (!Number.isSafeInteger(acceptance[name]) || acceptance[name] <= 0) {
-      throw new Error(
-        `TypeScript target profile ${name} must be a positive safe integer`,
-      );
-    }
+  const subjects = new Set(["compiler", "scalar"]);
+  rejectUnknownKeys(acceptance, subjects, "TypeScript target profile acceptance");
+  for (const subject of subjects) {
+    assertAcceptance(acceptance[subject], subject);
   }
   assertOptimizationChoice(
     optimizations["representationProjections"],
@@ -125,6 +108,29 @@ export async function readTypeScriptTargetProfile(path) {
     acceptance: freezeJson(acceptance),
     representationTransports,
   });
+}
+
+function assertAcceptance(row, subject) {
+  const label = `TypeScript target profile acceptance.${subject}`;
+  if (!isRecord(row)) {
+    throw new Error(`${label} must be an object`);
+  }
+  const primitiveCounts = ["sourcePrimitiveTypeReferenceCount", "sourcePrimitiveImportBindingCount"];
+  const fields = new Set([
+    ...primitiveCounts,
+    "pointerKeyMapCount",
+    "dominatingNilCheckEliminationCount",
+    "representationTransportCallCount",
+  ]);
+  rejectUnknownKeys(row, fields, label);
+  for (const name of fields) {
+    const value = row[name];
+    if (subject === "scalar" && !primitiveCounts.includes(name)) {
+      if (value !== 0) throw new Error(`${label}.${name} must be zero`);
+    } else if (!Number.isSafeInteger(value) || value <= 0) {
+      throw new Error(`${label}.${name} must be a positive safe integer`);
+    }
+  }
 }
 
 function assertOptimizationChoice(value, name, canonical) {

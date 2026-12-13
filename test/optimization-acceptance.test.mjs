@@ -8,6 +8,7 @@ const accepted = Object.freeze({
   dominatingNilCheckEliminationCount: 2843,
   sourcePrimitiveTypeReferenceCount: 11,
   sourcePrimitiveImportBindingCount: 11,
+  representationTransportCallCount: 3,
 });
 
 const sourcePrimitives = Object.freeze({
@@ -23,6 +24,7 @@ test("optimization acceptance exact-joins the pointer-key map denominator", () =
         dominatingNilChecks: { eliminatedGuardCount: 2843 },
       },
       sourcePrimitives,
+      representationTransports: { selectedCallCount: 3 },
     }, accepted)
   );
 });
@@ -34,6 +36,7 @@ test("optimization acceptance exact-joins source-primitive denominators", () => 
       dominatingNilChecks: { eliminatedGuardCount: 2843 },
     },
     sourcePrimitives,
+    representationTransports: { selectedCallCount: 3 },
   };
   assert.doesNotThrow(() => verifyOptimizationAcceptance(evidence, accepted));
   assert.throws(
@@ -70,6 +73,35 @@ test("optimization acceptance exact-joins source-primitive denominators", () => 
     }, accepted),
     /source-primitive evidence must be an object/u,
   );
+});
+
+test("transport evidence must match the exact input, including a measured zero", () => {
+  const scalar = {
+    ...accepted,
+    pointerKeyMapCount: 0,
+    dominatingNilCheckEliminationCount: 0,
+    representationTransportCallCount: 0,
+  };
+  for (const expected of [accepted, scalar]) {
+    const evidence = {
+      pointer: {
+        optimizedPointerKeyMapCount: expected.pointerKeyMapCount,
+        dominatingNilChecks: { eliminatedGuardCount: expected.dominatingNilCheckEliminationCount },
+      },
+      sourcePrimitives,
+      representationTransports: { selectedCallCount: expected.representationTransportCallCount },
+    };
+    verifyOptimizationAcceptance(evidence, expected);
+    for (const actual of [undefined, -1, 1, expected === scalar ? 3 : 0]) {
+      assert.throws(
+        () => verifyOptimizationAcceptance({
+          ...evidence,
+          representationTransports: { selectedCallCount: actual },
+        }, expected),
+        /representation transport call denominator/u,
+      );
+    }
+  }
 });
 
 test("optimization acceptance rejects missing and changed map denominators", () => {

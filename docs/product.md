@@ -152,25 +152,29 @@ TSTS passes the immutable, canonically ordered module/export identities to the
 TypeScript target; it does not maintain a product-specific callable list. The
 target exact-joins each selected call and admits only generic-owned parameter
 shapes. Its sealed evidence must match the profile digest and callable count
-and must report at least one selected call for this product. A stale manifest,
+and must report the exact number of selected calls for the input. A stale manifest,
 duplicate identity, concrete parameter, or same-spelled ordinary call remains
 an external boundary rather than becoming an optimization exception.
 
-The profile separately records exact product-acceptance denominators for
-measured target optimizations. These values never select source or permit an
-optimization: the target decides solely from finalized facts and emits its own
-count. TSTS exact-joins that count before installing output. The current pinned
-product accepts exactly 74 complete canonical pointer-key map rewrites and
-7,873 eliminated dominated nil checks. It also accepts exactly 16,356 neutral
-primitive type-reference rewrites and 93 fully consumed type-only marker
-bindings. A source, compiler, or target-pin change that produces any other
-denominator must be re-reviewed and recertified rather than silently widening
-or shrinking the selected class. Acceptance is checked after path-validated
-private staging, but before manifest sealing and publication. A failed count
-or primitive-evidence join preserves the unpublished printed candidate for
-inspection and leaves the previously published product untouched.
+The target assembly selects one input (`compiler` or `scalar`), which fixes
+the canonical source directory, runner, output directory and acceptance row
+together. Both use the same target options and certified transport manifest.
+Schema 12 of `typescript-target.json` requires both rows. These counts verify
+the target's independent decisions; they never select an optimization.
 
-Of these pointer-key maps, 73 belong to generated map support and one to
+| Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Compiler | 74 | 7,873 | 16,356 | 93 | 348 |
+| Scalar increment | 0 | 0 | 19 | 2 | 0 |
+
+The increment has no map or generic provider call, and its only nil check
+must remain. Zero is a required result, not permission to omit evidence.
+A source, compiler, or target-pin change that alters any count requires
+review and recertification. TSTS compares each count after path-validated
+private staging, before manifest sealing and publication. A mismatch preserves
+the unpublished candidate and leaves the previous output untouched.
+
+Of the compiler's pointer-key maps, 73 belong to generated map support and one to
 the checker. Of 56,532 candidate nil checks, 45,717 remain outside the
 optimization. The other 10,815 include 2,942 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe

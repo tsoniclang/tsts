@@ -99,9 +99,9 @@ byte-exact with the verified, built toolchain's provider model (after toolchain
 construction); bundle-local declaration files
 contain only implementation-private dependencies.
 
-The target profile also pins measured product-acceptance denominators. They
-verify the target's independently fact-selected output; they never act as
-source-name allowlists or optimization selectors.
+The target profile pins separate expected counts for the compiler and the
+scalar fixture. Both use the same target settings. Counts check the emitted
+result, never select optimizations or source files.
 
 Run the smallest Go pointer -> canonical marker -> TSTS fact -> target AST ->
 executable TypeScript proof with:
@@ -109,6 +109,9 @@ executable TypeScript proof with:
 ```sh
 npm run check:scalar
 ```
+
+This compiles the Go pointer increment, strict-checks the target, and requires
+`Increment(10)` to return `11`. Its files stay under `.temp/scalar/`.
 
 Run the complete generated/native compiler differential with:
 

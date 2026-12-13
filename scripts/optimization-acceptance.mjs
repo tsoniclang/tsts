@@ -3,24 +3,20 @@ export function verifyOptimizationAcceptance(evidence, acceptance) {
     evidence["pointer"],
     "TypeScript optimization pointer evidence",
   );
-  const actual = pointer["optimizedPointerKeyMapCount"];
-  if (actual !== acceptance.pointerKeyMapCount) {
-    throw new Error(
-      `TypeScript pointer-key map denominator ${String(actual)} differs from accepted ${acceptance.pointerKeyMapCount}`,
-    );
-  }
+  exactJoin(
+    pointer["optimizedPointerKeyMapCount"],
+    acceptance.pointerKeyMapCount,
+    "pointer-key map",
+  );
   const dominatingNilChecks = requireRecord(
     pointer["dominatingNilChecks"],
     "TypeScript dominating nil-check evidence",
   );
-  const eliminatedGuardCount = dominatingNilChecks["eliminatedGuardCount"];
-  if (
-    eliminatedGuardCount !== acceptance.dominatingNilCheckEliminationCount
-  ) {
-    throw new Error(
-      `TypeScript dominating nil-check elimination denominator ${String(eliminatedGuardCount)} differs from accepted ${acceptance.dominatingNilCheckEliminationCount}`,
-    );
-  }
+  exactJoin(
+    dominatingNilChecks["eliminatedGuardCount"],
+    acceptance.dominatingNilCheckEliminationCount,
+    "dominating nil-check elimination",
+  );
   const sourcePrimitives = requireRecord(
     evidence["sourcePrimitives"],
     "TypeScript source-primitive evidence",
@@ -34,6 +30,15 @@ export function verifyOptimizationAcceptance(evidence, acceptance) {
     sourcePrimitives["removableImportBindingCount"],
     acceptance.sourcePrimitiveImportBindingCount,
     "source-primitive import-binding",
+  );
+  const transports = requireRecord(
+    evidence["representationTransports"],
+    "TypeScript representation transport evidence",
+  );
+  exactJoin(
+    transports["selectedCallCount"],
+    acceptance.representationTransportCallCount,
+    "representation transport call",
   );
 }
 

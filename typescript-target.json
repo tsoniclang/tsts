@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 11,
+  "schemaVersion": 12,
   "execution": "synchronous",
   "assembly": {
     "modulePackaging": "single-esm",
@@ -11,10 +11,20 @@
     "representationProjections": "closed-direct"
   },
   "acceptance": {
-    "pointerKeyMapCount": 74,
-    "dominatingNilCheckEliminationCount": 7873,
-    "sourcePrimitiveTypeReferenceCount": 16356,
-    "sourcePrimitiveImportBindingCount": 93
+    "compiler": {
+      "pointerKeyMapCount": 74,
+      "dominatingNilCheckEliminationCount": 7873,
+      "sourcePrimitiveTypeReferenceCount": 16356,
+      "sourcePrimitiveImportBindingCount": 93,
+      "representationTransportCallCount": 348
+    },
+    "scalar": {
+      "pointerKeyMapCount": 0,
+      "dominatingNilCheckEliminationCount": 0,
+      "sourcePrimitiveTypeReferenceCount": 19,
+      "sourcePrimitiveImportBindingCount": 2,
+      "representationTransportCallCount": 0
+    }
   },
   "evidence": {
     "representationTransportManifest": "tools/gotots/gostdlib/contract/manifest.json"
