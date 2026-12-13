@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 const [repositoryRoot] = process.argv.slice(2);
 assert.equal(typeof repositoryRoot, "string");
 const { Event, EventUpdate$constant, EventDelete$constant } = await import(pathToFileURL(join(
-  repositoryRoot, ".temp/target/out/packages/github.com/microsoft/typescript-go/internal/fswatch/package.js",
+  repositoryRoot, ".temp/target/out/packages/github.com/microsoft/!type!script/tsc/internal/fswatch/package.js",
 )).href);
 const { GoString } = await import(pathToFileURL(join(
   repositoryRoot, ".temp/target/out/node_modules/@gotots/runtime/string-value.js",

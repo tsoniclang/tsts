@@ -40,6 +40,7 @@ declare module "@gotots/runtime/scalars.js" {
 declare module "@gotots/runtime/slice.js" {
   export class RuntimeSlice<T> {
     readonly length: number;
+    static nil<T>(): RuntimeSlice<T>;
     static literal<T>(values: T[]): RuntimeSlice<T>;
     get(index: number): T;
   }

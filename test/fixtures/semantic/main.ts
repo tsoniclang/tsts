@@ -5,3 +5,6 @@ function add(left: number, right: number): number {
 }
 add(1);
 console.log(count, missing);
+
+const operands: [left: number, right: string] = [1, "two"];
+add(...operands);

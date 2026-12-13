@@ -12,48 +12,252 @@ import type { RuntimeSlice } from "@gotots/runtime/slice.js";
 import { allocatePointer, field, loadPointer, struct } from "@tsonic/core/lang.js";
 import type { Pointer } from "@tsonic/core/types.js";
 
-const laneBase = 67_108_864;
+const prime1 = 11400714785074694791n;
+const prime2 = 14029467366897019727n;
+const prime3 = 1609587929392839161n;
+const prime4 = 9650029242287828579n;
+const prime5 = 2870177450012600261n;
+const prime32 = 2654435761n;
+const mixer = 0x9fb21c651e98df25n;
+const mask32 = 0xffffffffn;
 
-type HashState = {
-  h1: number;
-  h2: number;
-  h3: number;
-  h4: number;
-  length: number;
-  seed: uint64;
-};
+type ByteAt = (index: number) => number;
 
-function makeState(seed: uint64): HashState {
-  const normalizedSeed = BigInt.asUintN(64, seed);
-  const low = Number(normalizedSeed & 0xffff_ffffn);
-  const high = Number((normalizedSeed >> 32n) & 0xffff_ffffn);
-  return {
-    h1: (0x9e3779b1 ^ low) >>> 0,
-    h2: (0x85ebca77 ^ high) >>> 0,
-    h3: (0xc2b2ae3d ^ low ^ high) >>> 0,
-    h4: (0x27d4eb2f ^ Math.imul(low, 0x165667b1)) >>> 0,
-    length: 0,
-    seed,
-  };
+function at<Value extends number | bigint>(values: ArrayLike<Value>, index: number): Value {
+  const value = values[index];
+  if (value === undefined) throw new RangeError("XXH3 word outside storage");
+  return value;
 }
 
-function resetState(target: HashState): void {
-  const initial = makeState(target.seed);
-  target.h1 = initial.h1;
-  target.h2 = initial.h2;
-  target.h3 = initial.h3;
-  target.h4 = initial.h4;
-  target.length = 0;
+function word32(read: ByteAt, offset: number): bigint {
+  return BigInt((read(offset) | (read(offset + 1) << 8) |
+    (read(offset + 2) << 16) | (read(offset + 3) << 24)) >>> 0);
 }
 
-function mixByte(target: HashState, input: number): void {
-  const value = input & 0xff;
-  const index = target.length;
-  target.h1 = Math.imul(target.h1 ^ value, 0x01000193) >>> 0;
-  target.h2 = Math.imul(target.h2 ^ ((value + index) & 0xff), 0x85ebca6b) >>> 0;
-  target.h3 = Math.imul(target.h3 ^ ((value + (index >>> 8)) & 0xff), 0xc2b2ae35) >>> 0;
-  target.h4 = Math.imul(target.h4 ^ (value + ((index * 17) & 0xff)), 0x27d4eb2d) >>> 0;
-  target.length = index + 1;
+function word(read: ByteAt, offset: number): bigint {
+  return word32(read, offset) | (word32(read, offset + 4) << 32n);
+}
+
+const secret = [
+  0xb8, 0xfe, 0x6c, 0x39, 0x23, 0xa4, 0x4b, 0xbe, 0x7c, 0x01, 0x81, 0x2c, 0xf7, 0x21, 0xad, 0x1c,
+  0xde, 0xd4, 0x6d, 0xe9, 0x83, 0x90, 0x97, 0xdb, 0x72, 0x40, 0xa4, 0xa4, 0xb7, 0xb3, 0x67, 0x1f,
+  0xcb, 0x79, 0xe6, 0x4e, 0xcc, 0xc0, 0xe5, 0x78, 0x82, 0x5a, 0xd0, 0x7d, 0xcc, 0xff, 0x72, 0x21,
+  0xb8, 0x08, 0x46, 0x74, 0xf7, 0x43, 0x24, 0x8e, 0xe0, 0x35, 0x90, 0xe6, 0x81, 0x3a, 0x26, 0x4c,
+  0x3c, 0x28, 0x52, 0xbb, 0x91, 0xc3, 0x00, 0xcb, 0x88, 0xd0, 0x65, 0x8b, 0x1b, 0x53, 0x2e, 0xa3,
+  0x71, 0x64, 0x48, 0x97, 0xa2, 0x0d, 0xf9, 0x4e, 0x38, 0x19, 0xef, 0x46, 0xa9, 0xde, 0xac, 0xd8,
+  0xa8, 0xfa, 0x76, 0x3f, 0xe3, 0x9c, 0x34, 0x3f, 0xf9, 0xdc, 0xbb, 0xc7, 0xc7, 0x0b, 0x4f, 0x1d,
+  0x8a, 0x51, 0xe0, 0x4b, 0xcd, 0xb4, 0x59, 0x31, 0xc8, 0x9f, 0x7e, 0xc9, 0xd9, 0x78, 0x73, 0x64,
+  0xea, 0xc5, 0xac, 0x83, 0x34, 0xd3, 0xeb, 0xc3, 0xc5, 0x81, 0xa0, 0xff, 0xfa, 0x13, 0x63, 0xeb,
+  0x17, 0x0d, 0xdd, 0x51, 0xb7, 0xf0, 0xda, 0x49, 0xd3, 0x16, 0x55, 0x26, 0x29, 0xd4, 0x68, 0x9e,
+  0x2b, 0x16, 0xbe, 0x58, 0x7d, 0x47, 0xa1, 0xfc, 0x8f, 0xf8, 0xb8, 0xd1, 0x7a, 0xd0, 0x31, 0xce,
+  0x45, 0xcb, 0x3a, 0x8f, 0x95, 0x16, 0x04, 0x28, 0xaf, 0xd7, 0xfb, 0xca, 0xbb, 0x4b, 0x40, 0x7e,
+];
+const keys = Array.from({ length: secret.length - 7 }, (_, index) =>
+  word((position) => at(secret, position), index),
+);
+
+function wrap(value: bigint): bigint {
+  return BigInt.asUintN(64, value);
+}
+
+function reverse32(value: bigint): bigint {
+  return ((value & 255n) << 24n) | ((value & 0xff00n) << 8n) |
+    ((value >> 8n) & 0xff00n) | ((value >> 24n) & 255n);
+}
+
+function reverse(value: bigint): bigint {
+  return (reverse32(value) << 32n) | reverse32(value >> 32n);
+}
+
+function fold(left: bigint, right: bigint): bigint {
+  const product = left * right;
+  return wrap(product) ^ (product >> 64n);
+}
+
+function finish(value: bigint): bigint {
+  const input = wrap(value);
+  const mixed = wrap((input ^ (input >> 37n)) * 0x165667919e3779f9n);
+  return mixed ^ (mixed >> 32n);
+}
+
+function finishSmall(value: bigint): bigint {
+  const first = wrap(value * prime2);
+  const second = wrap((first ^ (first >> 29n)) * prime3);
+  return second ^ (second >> 32n);
+}
+
+function tinyInput(read: ByteAt, length: number): bigint {
+  return (BigInt(read(length >> 1)) << 24n) | (BigInt(read(0)) << 16n) |
+    (BigInt(length) << 8n) | BigInt(read(length - 1));
+}
+
+function tinyLow(input: bigint): bigint {
+  return finishSmall(input ^ ((at(keys, 0) ^ at(keys, 4)) & mask32));
+}
+
+function tinyDigest(read: ByteAt, length: number): Uint128 {
+  if (length === 0) return Uint128.$make(0x99aa06d3014798d8n, 0x6001c324468d497fn);
+  if (length <= 3) {
+    const input = tinyInput(read, length);
+    const reversed = reverse32(input);
+    const high = ((reversed << 13n) | (reversed >> 19n)) & mask32;
+    return Uint128.$make(finishSmall(high ^ ((at(keys, 8) ^ at(keys, 12)) & mask32)), tinyLow(input));
+  }
+  if (length <= 8) {
+    const input = word32(read, 0) | (word32(read, length - 4) << 32n);
+    const product = (input ^ at(keys, 16) ^ at(keys, 24)) * (prime1 + BigInt(length * 4));
+    const high = wrap((product >> 64n) + (product << 1n));
+    const low = wrap(product) ^ (high >> 3n);
+    const mixed = wrap((low ^ (low >> 35n)) * mixer);
+    return Uint128.$make(finish(high), mixed ^ (mixed >> 28n));
+  }
+  const end = word(read, length - 8);
+  const product = (word(read, 0) ^ end ^ at(keys, 32) ^ at(keys, 40)) * prime1;
+  const keyed = end ^ at(keys, 48) ^ at(keys, 56);
+  const high = wrap((product >> 64n) + keyed + (keyed & mask32) * 2246822518n);
+  const low = wrap(product + (BigInt(length - 1) << 54n)) ^ reverse(high);
+  const scaled = low * prime2;
+  return Uint128.$make(finish((scaled >> 64n) + high * prime2), finish(scaled));
+}
+
+function pair(read: ByteAt, offset: number, key: number): bigint {
+  return fold(word(read, offset) ^ at(keys, key), word(read, offset + 8) ^ at(keys, key + 8));
+}
+
+function middleDigest(read: ByteAt, length: number): Uint128 {
+  let low = wrap(BigInt(length) * prime1);
+  let high = 0n;
+  function mix(left: number, right: number, key: number): void {
+    const first = word(read, left);
+    const second = word(read, left + 8);
+    const third = word(read, right);
+    const fourth = word(read, right + 8);
+    low = wrap((low + fold(first ^ at(keys, key), second ^ at(keys, key + 8))) ^ (third + fourth));
+    high = wrap((high + fold(third ^ at(keys, key + 16), fourth ^ at(keys, key + 24))) ^ (first + second));
+  }
+  if (length <= 128) {
+    for (let offset = ((length - 1) >> 5) * 16; offset >= 0; offset -= 16) {
+      mix(offset, length - offset - 16, offset * 2);
+    }
+  } else {
+    for (let offset = 0; offset < 128; offset += 32) mix(offset, offset + 16, offset);
+    low = finish(low);
+    high = finish(high);
+    for (let offset = 128; offset + 32 <= length; offset += 32) mix(offset, offset + 16, offset - 125);
+    mix(length - 16, length - 32, 103);
+  }
+  return Uint128.$make(
+    wrap(-finish(low * prime1 + high * prime4 + BigInt(length) * prime2)),
+    finish(low + high),
+  );
+}
+
+function short64(read: ByteAt, length: number): bigint {
+  if (length === 0) return 0x2d06800538d394c2n;
+  if (length <= 3) return tinyLow(tinyInput(read, length));
+  if (length <= 8) {
+    const input = (word32(read, 0) << 32n) | word32(read, length - 4);
+    const keyed = input ^ at(keys, 8) ^ at(keys, 16);
+    const rotated = keyed ^ (keyed << 49n) ^ (keyed >> 15n) ^ (keyed << 24n) ^ (keyed >> 40n);
+    const first = wrap(rotated * mixer);
+    const second = wrap((first ^ ((first >> 35n) + BigInt(length))) * mixer);
+    return second ^ (second >> 28n);
+  }
+  if (length <= 16) {
+    const left = word(read, 0) ^ at(keys, 24) ^ at(keys, 32);
+    const right = word(read, length - 8) ^ at(keys, 40) ^ at(keys, 48);
+    return finish(BigInt(length) + reverse(left) + right + fold(left, right));
+  }
+  let sum = BigInt(length) * prime1;
+  if (length <= 128) {
+    for (let offset = 0; offset * 2 < length; offset += 16) {
+      sum += pair(read, offset, offset * 2) + pair(read, length - offset - 16, offset * 2 + 16);
+    }
+  } else {
+    for (let offset = 0; offset < 128; offset += 16) sum += pair(read, offset, offset);
+    sum = finish(sum);
+    for (let offset = 128; offset + 16 <= length; offset += 16) sum += pair(read, offset, offset - 125);
+    sum += pair(read, length - 16, 119);
+  }
+  return finish(sum);
+}
+
+function initialLanes(): bigint[] {
+  return [3266489917n, prime1, prime2, prime3, prime4, 2246822519n, prime5, prime32];
+}
+
+function stripe(lanes: bigint[], read: ByteAt, start: number, key: number): void {
+  for (let lane = 0; lane < 8; lane++) {
+    const value = word(read, start + 8 * lane);
+    const keyed = value ^ at(keys, key + 8 * lane);
+    lanes[lane ^ 1] = wrap(at(lanes, lane ^ 1) + value);
+    lanes[lane] = wrap(at(lanes, lane) + (keyed & mask32) * (keyed >> 32n));
+  }
+}
+
+function accumulate(lanes: bigint[], read: ByteAt, start: number, processed: number): void {
+  const key = (processed % 1024) / 8;
+  stripe(lanes, read, start, key);
+  if (key === 120) {
+    for (let lane = 0; lane < 8; lane++) {
+      const value = at(lanes, lane);
+      lanes[lane] = wrap((value ^ (value >> 47n) ^ at(keys, 128 + lane * 8)) * prime32);
+    }
+  }
+}
+
+function merge(lanes: bigint[], key: number, initial: bigint): bigint {
+  let sum = initial;
+  for (let lane = 0; lane < 8; lane += 2) {
+    sum += fold(at(lanes, lane) ^ at(keys, key + lane * 8), at(lanes, lane + 1) ^ at(keys, key + lane * 8 + 8));
+  }
+  return finish(sum);
+}
+
+function digest(read: ByteAt, length: number, prefix?: HashState): Uint128 {
+  if (length <= 16) return tinyDigest(read, length);
+  if (length <= 240) return middleDigest(read, length);
+  const lanes = prefix?.lanes.slice() ?? initialLanes();
+  const processed = prefix?.processed ?? 0;
+  const available = length - processed;
+  for (let offset = 0; offset + 64 < available; offset += 64) {
+    accumulate(lanes, read, offset, processed + offset);
+  }
+  stripe(lanes, read, available - 64, 121);
+  return Uint128.$make(
+    merge(lanes, 117, ~(BigInt(length) * prime2)),
+    merge(lanes, 11, BigInt(length) * prime1),
+  );
+}
+
+class HashState {
+  readonly tail = new Uint8Array(256);
+  readonly lanes = initialLanes();
+  processed = 0;
+  length = 0;
+
+  assign(source: HashState): void {
+    this.tail.set(source.tail);
+    for (let lane = 0; lane < 8; lane++) this.lanes[lane] = at(source.lanes, lane);
+    this.processed = source.processed;
+    this.length = source.length;
+  }
+
+  append(read: ByteAt, count: number): void {
+    let used = this.length - this.processed;
+    for (let index = 0; index < count; index++) {
+      if (used === this.tail.length) {
+        for (let offset = 0; offset < 192; offset += 64) {
+          accumulate(this.lanes, (position) => at(this.tail, position), offset, this.processed);
+          this.processed += 64;
+        }
+        this.tail.copyWithin(0, 192);
+        used = 64;
+      }
+      this.tail[used++] = read(index);
+    }
+    this.length += count;
+  }
 }
 
 function avalanche(input: number): number {
@@ -63,39 +267,6 @@ function avalanche(input: number): number {
   value ^= value >>> 15;
   value = Math.imul(value, 0x846ca68b) >>> 0;
   return (value ^ (value >>> 16)) >>> 0;
-}
-
-function digest(target: HashState): Uint128 {
-  const h1 = avalanche(target.h1 ^ target.length);
-  const h2 = avalanche(target.h2 ^ Math.imul(target.length, 0x9e3779b1));
-  const h3 = avalanche(target.h3 ^ Math.imul(target.length, 0x85ebca77));
-  const h4 = avalanche(target.h4 ^ Math.imul(target.length, 0xc2b2ae3d));
-  return Uint128.$make(
-    BigInt((h1 & 0x03ffffff) * laneBase + (h2 & 0x03ffffff)),
-    BigInt((h3 & 0x03ffffff) * laneBase + (h4 & 0x03ffffff)),
-  );
-}
-
-function hashSlice(value: RuntimeSlice<uint8>, seed: uint64): Uint128 {
-  const state = makeState(seed);
-  for (let index = 0; index < value.length; index++) {
-    mixByte(state, value.get(index));
-  }
-  return digest(state);
-}
-
-function hashString(value: gostring, seed: uint64): Uint128 {
-  const state = makeState(seed);
-  mixString(state, value);
-  return digest(state);
-}
-
-function mixString(target: HashState, value: gostring): number {
-  const bytes = value.text();
-  for (let index = 0; index < bytes.length; index++) {
-    mixByte(target, bytes.charCodeAt(index));
-  }
-  return bytes.length;
 }
 
 function encodeWord(value: uint64): number[] {
@@ -198,69 +369,50 @@ export class Hasher {
 
   private constructor(private readonly $storage: HashState) {}
 
-  public static $make(
-    h1: number,
-    h2: number,
-    h3: number,
-    h4: number,
-    length: number,
-    seed: uint64,
-  ): Hasher {
-    return new Hasher({
-      h1,
-      h2,
-      h3,
-      h4,
-      length,
-      seed,
-    });
-  }
-
   public static $zero(): Hasher {
-    return new Hasher(makeState(0n));
+    return new Hasher(new HashState());
   }
 
   public static $copy(source: Hasher): Hasher {
-    return new Hasher({ ...source.$storage });
+    const target = Hasher.$zero();
+    Hasher.$assign(target, source);
+    return target;
   }
 
   public static $assign(target: Hasher, source: Hasher): void {
-    const targetState = target.$storage;
-    const sourceState = source.$storage;
-    targetState.h1 = sourceState.h1;
-    targetState.h2 = sourceState.h2;
-    targetState.h3 = sourceState.h3;
-    targetState.h4 = sourceState.h4;
-    targetState.length = sourceState.length;
-    targetState.seed = sourceState.seed;
+    target.$storage.assign(source.$storage);
+  }
+
+  private static state(hasher: Pointer<Hasher> | undefined): HashState {
+    return loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage;
   }
 
   public static Reset(
     hasher: Pointer<Hasher> | undefined,
   ): void {
-    resetState(loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage);
+    Hasher.state(hasher).assign(new HashState());
   }
 
   public static Sum128(
     hasher: Pointer<Hasher> | undefined,
   ): Uint128 {
-    return digest(loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage);
+    const state = Hasher.state(hasher);
+    return digest((index) => at(state.tail, index), state.length, state);
   }
 
   public static Sum64(
     hasher: Pointer<Hasher> | undefined,
   ): uint64 {
-    return Hasher.Sum128(hasher).Lo;
+    const state = Hasher.state(hasher);
+    const read = (index: number): number => at(state.tail, index);
+    return state.length <= 240 ? short64(read, state.length) : digest(read, state.length, state).Lo;
   }
 
   public static Write(
     hasher: Pointer<Hasher> | undefined,
     value: RuntimeSlice<uint8>,
   ): [int, GoError | undefined] {
-    const state = loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage;
-    for (let index = 0; index < value.length; index++) {
-      mixByte(state, value.get(index));
-    }
+    Hasher.state(hasher).append((index) => value.get(index), value.length);
     return [value.length, undefined];
   }
 
@@ -268,38 +420,21 @@ export class Hasher {
     hasher: Pointer<Hasher> | undefined,
     value: gostring,
   ): [int, GoError | undefined] {
-    const state = loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage;
-    const written = mixString(state, value);
-    return [written, undefined];
+    const bytes = value.text();
+    Hasher.state(hasher).append((index) => bytes.charCodeAt(index), bytes.length);
+    return [bytes.length, undefined];
   }
 }
 
 export function $initialize(): void {}
 
-function Hash128(value: RuntimeSlice<uint8>): Uint128 {
-  return hashSlice(value, 0n);
+export function Hash128(value: RuntimeSlice<uint8>): Uint128 {
+  return digest((index) => value.get(index), value.length);
 }
 
 export function HashString128(value: gostring): Uint128 {
-  return hashString(value, 0n);
-}
-
-function Hash128Seed(
-  value: RuntimeSlice<uint8>,
-  seed: uint64,
-): Uint128 {
-  return hashSlice(value, seed);
-}
-
-function Hash(value: RuntimeSlice<uint8>): uint64 {
-  return Hash128(value).Lo;
-}
-
-function HashSeed(
-  value: RuntimeSlice<uint8>,
-  seed: uint64,
-): uint64 {
-  return Hash128Seed(value, seed).Lo;
+  const bytes = value.text();
+  return digest((index) => bytes.charCodeAt(index), bytes.length);
 }
 
 export function New(): Pointer<Hasher> | undefined {

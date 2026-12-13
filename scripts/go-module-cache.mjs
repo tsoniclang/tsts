@@ -11,6 +11,8 @@ import {
   validateRelativePath,
 } from "./package-artifact.mjs";
 
+import { compilerSource } from "./toolchain-registry.mjs";
+
 const packageQueries = Object.freeze([
   Object.freeze({
     key: "gotots-tools",
@@ -20,12 +22,12 @@ const packageQueries = Object.freeze([
   Object.freeze({
     key: "typescript-go-tool",
     root: "tools/gotots",
-    patterns: Object.freeze(["github.com/microsoft/typescript-go/cmd/tsgo"]),
+    patterns: Object.freeze([compilerSource.package]),
   }),
   Object.freeze({
     key: "typescript-go-product",
-    root: "vendor/typescript-go",
-    patterns: Object.freeze(["./cmd/tsgo"]),
+    root: compilerSource.root,
+    patterns: Object.freeze([compilerSource.command]),
   }),
 ]);
 const queryKeys = Object.freeze(packageQueries.map((query) => query.key).sort(compareCodeUnits));
@@ -77,7 +79,7 @@ export async function verifyOfflineSourceClosure({
   expectedModules,
 }) {
   const query = await inspectQuery(
-    { key: "sealed-typescript-go", root: sourceRoot, patterns: ["./cmd/tsgo"] },
+    { key: "sealed-typescript-go", root: sourceRoot, patterns: [compilerSource.command] },
     sourceRoot,
     goExecutable,
     profile,

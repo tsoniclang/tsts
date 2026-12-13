@@ -5,7 +5,7 @@ import { compareCodeUnits } from "./canonical-order.mjs";
 
 export async function createGoToolBuildModule({
   root,
-  goVersion,
+  languageVersion,
   modulePath,
   moduleVersion,
   moduleSum,
@@ -18,7 +18,9 @@ export async function createGoToolBuildModule({
   ) {
     throw new Error(`Go tool module '${modulePath}@${moduleVersion}' differs from the sealed closure`);
   }
-  const release = parseGoRelease(goVersion);
+  if (typeof languageVersion !== "string" || !/^[1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?$/u.test(languageVersion)) {
+    throw new Error("GoToTS module language version is invalid");
+  }
   const sums = modules.flatMap((module) => [
     `${module.path} ${module.version} ${module.sum}`,
     `${module.path} ${module.version}/go.mod ${module.goModSum}`,
@@ -29,17 +31,9 @@ export async function createGoToolBuildModule({
   await mkdir(root, { recursive: true });
   await writeFile(
     join(root, "go.mod"),
-    `module tsts.invalid/tool-builder\n\ngo ${release}\n\nrequire ${modulePath} ${moduleVersion}\n`,
+    `module tsts.invalid/tool-builder\n\ngo ${languageVersion}\n\nrequire ${modulePath} ${moduleVersion}\n`,
     "utf8",
   );
   await writeFile(join(root, "go.sum"), `${sums.join("\n")}\n`, "utf8");
   return root;
-}
-
-function parseGoRelease(version) {
-  const match = /^go([1-9][0-9]*\.[0-9]+(?:\.[0-9]+)?)$/u.exec(version);
-  if (match === null) {
-    throw new Error(`Go builder version '${String(version)}' is not a release version`);
-  }
-  return match[1];
 }

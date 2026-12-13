@@ -19,10 +19,10 @@ self-authored committed snapshot participates in that identity.
 
 The gitlinks are authoritative:
 
-- `vendor/typescript-go`: selected Microsoft TS-Go source;
+- `vendor/typescript-go`: Microsoft TypeScript repository, with the selected Go module under `tsc/`;
 - `tools/gotots`: selected GoToTS compiler and provider distribution.
 - `tools/tsonic`: selected semantic host and shared source-core contracts;
-- `tools/tsts-legacy`: pinned checker-source reference; not a second runtime package;
+- `tools/tsts-legacy`: source of the checker and the output encoder;
 - `tools/tsonic-typescript`: selected TypeScript target;
 - `tools/typescript-runtime`: selected ordinary TypeScript runtime.
 
@@ -64,8 +64,11 @@ runtime package, or dropping unreferenced package modules.
 
 Build tools are assembled from each pinned package's `npm pack` surface into
 one isolated module graph. That graph contains exactly one `@tsonic/tsts`
-package: the committed public package in `tools/tsonic/packages/tsts`, including
-its certified checker, target-AST contract and bundled libraries. The semantic host, source-core,
+package, built from `tools/tsts-legacy/packages/tsts`, including its checker,
+target-AST contract and bundled libraries. The output encoder's schema,
+protocol and node flags must match the selected Microsoft source byte for
+byte. The checker owns the input AST; the emitter owns only current wire
+ordinals, field order and presence. The semantic host, source-core,
 target API, TypeScript target, and encoder therefore share one AST runtime. The
 TypeScript target consumes finalized facts through the checked TSTS/target-API
 contract, including shared-core finalized pointer/layout queries. The selected
@@ -74,11 +77,9 @@ extension. Neither component defines alternative marker semantics. Every
 declared internal edge is exact-owned in the sealed graph; an undeclared,
 unneeded, or stale edge fails toolchain construction.
 Nested dependency copies and whole-`dist` test leakage are not assembly paths.
-Build-time internal dependencies use that same registry and committed package,
-not an independently rebuilt source package with a different public version.
-Committed package outputs are never moved, rebuilt or patched; their selected
-bytes are copied and sealed. Displaced build links and build-owned outputs stay
-in the guarded transaction.
+Build-time dependencies use the same source package and registry as the
+sealed graph. Use the selected Microsoft compiler for every TypeScript build.
+Displaced links and build outputs stay in the guarded transaction.
 
 ## Selected Profile
 
@@ -98,7 +99,14 @@ facts describe them. Canonical fact admission and preservation proofs are
 separate from executing those operations in JavaScript. Existing selected
 profile boundaries remain explicit, never silent substitutions for Go meaning.
 
-`gotots.json` selects `./cmd/tsgo` for Linux/amd64 with cgo disabled and the
+The compiler's source root is the `tsc` module under the selected gitlink.
+The offline tool build and the package snapshot use the same Microsoft
+revision. Only the module path in a cache or generated artifact uses Go's
+uppercase escaping. A development Go toolchain retains its full executable
+identity; the temporary tool module's language directive is the numeric Go
+version declared by GoToTS, not a version guessed from the builder's name.
+
+`gotots.json` selects `./cmd/tsc` for Linux/amd64 with cgo disabled and the
 `noasm` build tag. Fixed-width `int64` and `uint64` use the exact
 `fixed64-bigint` profile while native `int`, `uint`, `uintptr`, and narrower
 integers remain JavaScript numbers. Evaluation order uses the direct profile.
@@ -147,9 +155,9 @@ The profile separately records exact product-acceptance denominators for
 measured target optimizations. These values never select source or permit an
 optimization: the target decides solely from finalized facts and emits its own
 count. TSTS exact-joins that count before installing output. The current pinned
-product accepts exactly 62 complete canonical pointer-key map rewrites and
-8,141 eliminated dominated nil checks. It also accepts exactly 9,517 neutral
-primitive type-reference rewrites and 15 fully consumed type-only marker
+product accepts exactly 74 complete canonical pointer-key map rewrites and
+7,852 eliminated dominated nil checks. It also accepts exactly 16,356 neutral
+primitive type-reference rewrites and 93 fully consumed type-only marker
 bindings. A source, compiler, or target-pin change that produces any other
 denominator must be re-reviewed and recertified rather than silently widening
 or shrinking the selected class. Acceptance is checked after path-validated
@@ -157,27 +165,11 @@ private staging, but before manifest sealing and publication. A failed count
 or primitive-evidence join preserves the unpublished printed candidate for
 inspection and leaves the previously published product untouched.
 
-The canonical slice/string integration changes the previous 72 location-map
-rewrites to 62: eleven maps now use object/cell identity instead of location
-normalization, and one map newly uses locations. The local checker map remains
-selected; support/maps accounts for the complete 71-to-61 difference. This is
-not a claim that the remaining object-identity hashing is equally fast.
-
-The same canonical integration changes 8,319 nil-check eliminations to 8,141.
-Both plans see 52,281 candidates. Both canonical sources contain 63,263 nil
-failure sites; their printed targets contain 54,935 and 55,113 respectively,
-accounting for all 178 additionally retained checks. The nine other eliminated
-failure sites are unchanged. Explicit storage projections and retained
-locations change first-evaluation proof; guards without proof remain present.
-The map and nil-check planners themselves are unchanged from that baseline.
-
-Real neutral numeric annotations replace erased local aliases, accounting for
-9,515 primitive references and 15 consumed imports in the canonical migration.
-The exact string-materialization fix adds two `uint8` references: its numeric
-region read and bounded character batch. The final exact count is 9,517. These
-revision-specific snapshots do not widen optimization admission, weaken strict
-checking or certify runtime performance. Fresh generation, exact joins,
-workload parity and performance comparisons remain mandatory before acceptance.
+Of these pointer-key maps, 73 belong to generated map support and one to
+the checker. Of 56,532 candidate nil checks, 45,747 remain outside the
+optimization. The other 10,785 include 2,933 first checks that remain in
+place. Only the dominated checks are eliminated. These counts describe
+this pinned input, not a general optimization ratio or a runtime guarantee.
 
 Each product build also translates GoToTS's package-state record fixture from
 the toolchain's exact pinned Git object. The real shared checker and TypeScript
@@ -204,6 +196,14 @@ failed-transaction retention are permanent gates.
 
 ## Product Implementations
 
+Directory watches belong to the selected Node implementation of
+`github.com/microsoft/TypeScript/tsc/internal/fswatch`. The batch operation
+records one result per request in order and returns a nil slice for an empty
+batch. A failed registration releases earlier handles and pending timers before
+returning its original error, with no visible prefix of live watches. Each
+request retains its own callback, options and directory. Closing is idempotent.
+The Node backend coalesces host notifications, not kernel-specific records.
+
 `gotots.json` selects one project-wide implementation-certification source at
 `implementations/certification/tsonic-core.d.ts`. It is a deterministic,
 checked-in projection of the complete virtual declaration model supplied by
@@ -220,11 +220,22 @@ private runtime dependencies; no second `@tsonic/core` declaration owner is
 permitted.
 
 `implementations/xxh3` atomically replaces
-`github.com/zeebo/xxh3@v1.1.0` for this profile. Its bounded internal
-equivalence envelope permits a fast deterministic internal digest because TSTS
-uses the result only as an internal equality/cache identity. The envelope is
-invalid if digest values become externally visible, persisted, serialized, or
-compared with canonical XXH3 vectors.
+`github.com/zeebo/xxh3@v1.1.0` for this profile. Its unseeded 64- and 128-bit
+results must match that Go implementation byte for byte. Incremental file
+versions and mapper identities serialize the digest; trace identifiers
+depend on Sum64, which is not in general the low word of Sum128. Hash128
+and HashString128 consume the same octets as successive Write and
+WriteString calls, including split and ill-formed UTF-8. The state retains
+bounded storage, supports independent copy and reset, and finalization does
+not consume it. The product gate checks Go vectors at the size transitions
+and verifies canonical big-endian projection.
+
+The Linux amd64 Unix implementation uses the selected descriptor flags and
+path bytes. Readlink copies one link's bytes, up to the caller's buffer
+length, with no terminator. This includes the compiler's O_PATH open and
+/proc/self/fd lookup; resolving the input path again would not identify the
+opened file. Preserve system errors as syscall.Errno. The batch profile
+does not expose a terminal ioctl; the two terminal queries return ENOTTY.
 
 The generated package implementation and every generated package body are
 absent when the bundle is selected. Consumers retain ordinary generated
@@ -240,28 +251,22 @@ GoToTS or TypeScript-target profile. Neither class may patch generated text:
 its result becomes visible only by regenerating the complete transient product
 and passing the differential gates.
 
-The selected callable set is exactly `Checker.compareNodes`,
-`Checker.compareSymbolsWorker`, `Checker.sortSymbols`, `Arena.New`, and
-`LinkStore.Get`. The comparison and storage replacements preserve their source
-behavior while removing generated representation overhead. `Arena.New` returns
+The selected callable set is exactly `Arena.New` and `LinkStore.Get`.
+`Arena.New` returns
 one fresh zero-valued pointer cell directly: its Go backing slice is private,
 its capacity and allocation order are unobservable, and retaining the same
 value through both the returned pointer and an arena slice would duplicate the
 JavaScript reachability graph. Its named internal-algorithm envelope still
 preserves the native nil-receiver panic exactly. `LinkStore.Get` likewise lets
 its entries map own each fresh value rather than retaining it through a second
-arena.
-`Checker.sortSymbols` replaces Go's generic `slices.SortFunc` machinery with
-native `Array.sort` under the same total `compareSymbols` order. A zero
-comparison identifies the same symbol value, so target sort stability cannot
-change an observable result. No source-file, node-wrapper, or member-partition
-cache is selected.
+arena. Both implementations receive the generated replacement signature.
+Neither allocates chunks or requests the element-size operation used by
+`nextArenaSize` in the original allocation path.
 
-The product check executes the selected implementation itself over a fixed
-10,012-input collision corpus and verifies deterministic hashing, incremental
-and one-shot agreement, reset behavior, byte projection, and seeded hashing.
-The native/generated compiler differential separately proves that this bounded
-algorithm substitution does not change the selected compiler outputs.
+Checker comparison and sorting are translated from source. Same-parent
+comparison consults positions without opening source files. The final
+symbol tie-break reads actual IDs, which may be allocated on first use.
+No separate checker implementation or symbol ordering policy is selected.
 
 ## Exit Evidence
 
@@ -269,9 +274,13 @@ A release candidate must generate and strict-typecheck the complete compiler,
 emit JavaScript, and compare the generated executable with pinned native TS-Go
 on valid input, syntax diagnostics, and semantic diagnostics. Exit status,
 stdout, and stderr are compared exactly for the certified fixtures; the valid
-fixture's emitted file set and bytes are also exact-joined. Generation,
-typecheck, startup, minimal-compilation time, peak RSS, source size, and output
-size are reported at the exact pins.
+fixture's emitted file set and bytes are also exact-joined. The inputs include
+labeled tuple spreads into a fixed-arity call, both with matching elements
+and with a wrong element type, to exercise the checker's synthetic arguments.
+Project mode must load a real configuration, find its inputs, resolve an
+import and produce the exact JavaScript, declaration and source map files.
+Generation, typecheck, startup, minimal-compilation time, peak RSS, source
+size, and output size are reported at the exact pins.
 
 The same checkpoint seals the freshly generated final TypeScript under
 `.temp/target`. Its manifest carries the canonical semantic, target-profile,

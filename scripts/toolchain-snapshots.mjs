@@ -19,6 +19,7 @@ import { exactGoBuildEnvironment } from "./toolchain-environment.mjs";
 import {
   componentByKey,
   distributionPackageComponents,
+  compilerSource,
 } from "./toolchain-registry.mjs";
 
 export async function assembleCompilerDistribution({
@@ -104,7 +105,7 @@ export async function assembleTypeScriptGoSource({
   authorityEnvironment,
   goModules,
 }) {
-  const sourceRoot = join(repositoryRoot, "vendor", "typescript-go");
+  const sourceRoot = join(repositoryRoot, compilerSource.root);
   const targetRoot = join(stagedRoot, sourceSnapshotPath);
   const files = selectGoSourceFiles(
     sourceRoot,
@@ -137,7 +138,7 @@ function selectGoSourceFiles(
 ) {
   const output = runCapture(
     goExecutable,
-    ["list", "-deps", ...tagArguments(profile), "-json", "./cmd/tsgo"],
+    ["list", "-deps", ...tagArguments(profile), "-json", compilerSource.command],
     sourceRoot,
     exactGoBuildEnvironment(buildEnvironment, profile),
     "select TypeScript-Go source closure",

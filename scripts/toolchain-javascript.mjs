@@ -1,13 +1,29 @@
-import { lstat, mkdir, rename, symlink } from "node:fs/promises";
+import { lstat, mkdir, readFile, rename, symlink } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
-import { componentByKey, packageComponents } from "./toolchain-registry.mjs";
+import { compilerSource, componentByKey, packageComponents } from "./toolchain-registry.mjs";
 
 const installRoots = [
   ".", "tools/gotots/gostdlib", "tools/gotots/abi", "tools/typescript-runtime",
-  "tools/tsonic", "tools/tsonic-typescript",
+  "tools/tsts-legacy", "tools/tsonic", "tools/tsonic-typescript",
 ];
 
+export async function verifyPrinterSchema(repositoryRoot) {
+  const schema = join(repositoryRoot, componentByKey.get("tsts").source, "schema", "tsgo");
+  const upstream = join(repositoryRoot, compilerSource.repository);
+  for (const [input, source] of [
+    ["print/ast.json", "tools/scripts/tsc/ast.json"],
+    ["protocol.ts", "packages/typescript/src/api/node/protocol.ts"],
+    ["nodeflags.go", "tsc/internal/ast/nodeflags.go"],
+  ]) {
+    const actual = await readFile(join(schema, input));
+    if (!actual.equals(await readFile(join(upstream, source)))) {
+      throw new Error(`Printer input '${input}' differs from the selected Microsoft source`);
+    }
+  }
+}
+
 export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, environment, runRoot, run) {
+  await verifyPrinterSchema(repositoryRoot);
   for (const path of installRoots) {
     run(node.npmExecutable, ["--prefix", join(repositoryRoot, path), "ci"],
       repositoryRoot, environment, `install ${path}`);
@@ -15,6 +31,11 @@ export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, enviro
   run(node.npmExecutable, ["--prefix", join(repositoryRoot, "tools/gotots/gostdlib"), "run", "core:resolve"],
     repositoryRoot, environment, "resolve canonical provider marker declarations");
   await bindPackageBuildDependencies(repositoryRoot, runRoot);
+  const checker = join(repositoryRoot, componentByKey.get("tsts").source);
+  run(tsgo, ["-p", join(checker, "tsconfig.json"), "--pretty", "false"],
+    repositoryRoot, environment, "build checker and printer encoder");
+  run(node.executable, [join(checker, "tools/package/copy-bundled-libraries.mjs")],
+    repositoryRoot, environment, "install checker libraries");
   for (const config of [
     "tools/gotots/gostdlib/test/runtime-package/tsconfig.json",
     "tools/gotots/gostdlib/tsconfig.json",
@@ -23,13 +44,11 @@ export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, enviro
     "tools/tsonic/packages/source-core/tsconfig.json",
     "tools/tsonic/packages/host/tsconfig.json",
     "tools/gotots/abi/tsconfig.json",
+    "tools/typescript-runtime/tsconfig.json",
+    "tools/tsonic-typescript/tsconfig.json",
   ]) {
     run(tsgo, ["-p", join(repositoryRoot, config), "--pretty", "false"],
       repositoryRoot, environment, `build ${config}`);
-  }
-  for (const path of ["tools/typescript-runtime", "tools/tsonic-typescript"]) {
-    run(node.npmExecutable, ["--prefix", join(repositoryRoot, path), "run", "build"],
-      repositoryRoot, environment, `build ${path}`);
   }
 }
 

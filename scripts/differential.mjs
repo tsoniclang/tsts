@@ -57,7 +57,7 @@ function relativeFiles(root, directory = "") {
   return result.sort(compareCodeUnits);
 }
 
-async function verifyEmit(source) {
+async function verifyEmit(inputs, expectedFiles) {
   const scratchRoot = join(repositoryRoot, ".temp", "differential");
   mkdirSync(scratchRoot, { recursive: true });
   const runRoot = mkdtempSync(join(scratchRoot, "emit-"));
@@ -65,7 +65,7 @@ async function verifyEmit(source) {
   const generatedOutput = join(runRoot, "generated");
   mkdirSync(nativeOutput);
   mkdirSync(generatedOutput);
-  const commonArguments = ["--pretty", "false", source];
+  const commonArguments = ["--pretty", "false", ...inputs];
   const native = execute(nativeCompiler, [
     ...commonArguments,
     "--singleThreaded",
@@ -80,6 +80,7 @@ async function verifyEmit(source) {
   ]);
   assert.equal(native.signal, null, "emit: native compiler was terminated");
   assert.equal(generated.signal, null, "emit: generated compiler was terminated");
+  assert.equal(native.status, 0, native.stdout + native.stderr);
   assert.equal(generated.status, native.status, "emit: exit status differs");
   assert.equal(generated.stdout, native.stdout, "emit: stdout differs");
   assert.equal(generated.stderr, native.stderr, "emit: stderr differs");
@@ -88,7 +89,7 @@ async function verifyEmit(source) {
   const nativeFiles = relativeFiles(nativeOutput);
   const generatedFiles = relativeFiles(generatedOutput);
   assert.deepEqual(generatedFiles, nativeFiles, "emit: output file set differs");
-  assert.notEqual(nativeFiles.length, 0, "emit: no output files were produced");
+  assert.deepEqual(nativeFiles, expectedFiles, "emit: unexpected fixture outputs");
   for (const relative of nativeFiles) {
     assert.deepEqual(
       readFileSync(join(generatedOutput, relative)),
@@ -115,7 +116,7 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
   assert.equal(generated.stderr, native.stderr, `${fixture}: stderr differs`);
   if (fixture === "valid") {
     assert.equal(native.status, 0, "valid fixture did not compile");
-    await verifyEmit(source);
+    await verifyEmit([source], ["main.js"]);
   } else {
     assert.notEqual(native.status, 0, `${fixture}: diagnostic fixture unexpectedly compiled`);
     assert.notEqual(native.stdout + native.stderr, "", `${fixture}: no diagnostic was produced`);
@@ -125,3 +126,8 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
     `${fixture}: status=${native.status} native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
   );
 }
+
+await verifyEmit(
+  ["--project", join(repositoryRoot, "test", "fixtures", "project")],
+  ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"],
+);

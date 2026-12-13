@@ -1,13 +1,13 @@
 {
   "schemaVersion": 3,
-  "sourceProgramDigest": "ff3fa13f67f9b291217096a7f0ca213b0a8da79c1d6ee012581af30f0195cae2",
+  "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
   "package": {
-    "importPath": "github.com/microsoft/typescript-go/internal/core",
-    "modulePath": "github.com/microsoft/typescript-go",
+    "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
+    "modulePath": "github.com/microsoft/TypeScript/tsc",
     "moduleVersion": ""
   },
   "build": {
-    "goVersion": "go1.26.4",
+    "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
     "goos": "linux",
     "goarch": "amd64",
     "cgoEnabled": false,
@@ -39,14 +39,14 @@
   },
   "callables": [
     {
-      "sourceIdentity": "github.com/microsoft/typescript-go/internal/core|kind=4|receiver=*github.com/microsoft/typescript-go/internal/core.Arena[T]|name=New",
+      "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.Arena[T]|name=New",
       "sourceSignature": "func() *T|params=|results=",
-      "sourceBodyDigest": "e7f0b921ec143edb3e1989745955e59f93535165be2bf08c78c256287b629e78",
+      "sourceBodyDigest": "b0cc481f9269325fd81af5b454b7a838f89ece73e5aeac767dee03265a48572d",
       "variant": "kernel",
       "export": "arenaNew"
     },
     {
-      "sourceIdentity": "github.com/microsoft/typescript-go/internal/core|kind=4|receiver=*github.com/microsoft/typescript-go/internal/core.LinkStore[K, V]|name=Get",
+      "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.LinkStore[K, V]|name=Get",
       "sourceSignature": "func(key K) *V|params=key|results=",
       "sourceBodyDigest": "d40d019ea9ca67d5ba966cad2efbbf67e8f93a4c50a1d8a680de5e4fd6aac873",
       "variant": "kernel",

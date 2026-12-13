@@ -39,15 +39,16 @@ strictly checked target output.
 
 ## Build
 
-Select the bootstrap inputs explicitly before building. The current callable
-contracts select the official `go1.26.4.linux-amd64.tar.gz` distribution
-(SHA-256 `1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f`).
-The automatically downloaded `golang.org/toolchain` package is a different
-distribution even when `go version` agrees: the exact source snapshot includes
-the complete Go root, not just its version or executable.
+Select the bootstrap inputs explicitly before building. The compiler source
+is Microsoft/TypeScript at `9cb19ed126c7a88004cb64ef52b2ecbf26f56b42`;
+the selected toolchain is the Linux amd64 build of golang/go at
+`8b66a5f5102d116d51deb9fcf0619e908ec192ac` (Go 1.28 development).
+Use a distribution root, not a Git worktree. The callable source identity
+covers the complete sealed Go root, not just the version or executable.
+A different build requires fresh source identities and recertification.
 
 ```sh
-export TSTS_GO_BUILDER=/path/to/go1.26.4/bin/go
+export TSTS_GO_BUILDER=/path/to/go-8b66a5f5/bin/go
 export TSTS_GO_MODULE_CACHE=/path/to/populated/go-module-cache
 export TSTS_NODE_BUILDER="$(command -v node)"
 export TSTS_NPM_CLI="$(readlink -f "$(command -v npm)")"

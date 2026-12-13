@@ -12,6 +12,6 @@
     "test:assembly": "\"$TSTS_NODE_BUILDER\" --test 'test/*.test.mjs'"
   },
   "devDependencies": {
-    "esbuild": "0.28.0"
+    "esbuild": "0.28.2"
   }
 }

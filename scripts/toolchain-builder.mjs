@@ -44,6 +44,7 @@ import {
 import {
   componentByKey,
   generatedGoRuntime,
+  compilerSource,
 } from "./toolchain-registry.mjs";
 import {
   assembleCompilerDistribution,
@@ -126,7 +127,6 @@ export async function createToolchainCandidate(
     stagedRoot,
     stateRoot,
     go.executable,
-    bootstrapGo.fingerprint.goVersion,
     profile,
     buildEnvironment,
     selection,
@@ -204,7 +204,6 @@ export async function createToolchainCandidate(
 
 async function preservePackageOutputs(repositoryRoot, runRoot) {
   for (const selected of selectedPackages) {
-    if (selected.artifactSource === "committed") continue;
     const output = join(repositoryRoot, selected.source, "dist");
     try {
       await lstat(output);
@@ -225,7 +224,6 @@ async function buildGoComponents(
   stagedRoot,
   stateRoot,
   goExecutable,
-  goVersion,
   profile,
   environment,
   selection,
@@ -248,7 +246,7 @@ async function buildGoComponents(
     );
   }
   const vendorGitlink = selection.submodules.find((record) =>
-    record.path === "vendor/typescript-go"
+    record.path === compilerSource.repository
   ).gitlink;
   const pinned = await joinGoToTsTsgoPin(
     goExecutable,
@@ -259,8 +257,8 @@ async function buildGoComponents(
   const output = join(stagedRoot, componentByKey.get("tsgo").target);
   const buildModuleRoot = await createGoToolBuildModule({
     root: join(stateRoot, "tsgo-build"),
-    goVersion,
-    modulePath: "github.com/microsoft/typescript-go",
+    languageVersion: pinned.languageVersion,
+    modulePath: compilerSource.module,
     moduleVersion: pinned.version,
     moduleSum: pinned.sum,
     modules: goModules.modules,
@@ -269,7 +267,7 @@ async function buildGoComponents(
     goExecutable,
     [
       "build", "-trimpath", "-buildvcs=false", ...tagArguments(profile),
-      "-o", output, "github.com/microsoft/typescript-go/cmd/tsgo",
+      "-o", output, compilerSource.package,
     ],
     buildModuleRoot,
     buildEnvironment,
@@ -277,8 +275,8 @@ async function buildGoComponents(
   );
   const buildInfo = inspectTsgoBuildInfo(goExecutable, output, buildEnvironment);
   if (
-    buildInfo.package !== "github.com/microsoft/typescript-go/cmd/tsgo" ||
-    buildInfo.module !== "github.com/microsoft/typescript-go" ||
+    buildInfo.package !== compilerSource.package ||
+    buildInfo.module !== compilerSource.module ||
     buildInfo.version !== pinned.version || buildInfo.sum !== pinned.sum
   ) {
     throw new Error("TypeScript-Go executable build info differs from its sealed module authority");
@@ -305,17 +303,17 @@ async function joinGoToTsTsgoPin(goExecutable, moduleRoot, vendorGitlink, enviro
     "inspect GoToTS module authority",
   ));
   const requirements = Array.isArray(module?.Require)
-    ? module.Require.filter((entry) => entry?.Path === "github.com/microsoft/typescript-go")
+    ? module.Require.filter((entry) => entry?.Path === compilerSource.module)
     : [];
   const tools = Array.isArray(module?.Tool)
     ? module.Tool.filter((entry) =>
-      entry?.Path === "github.com/microsoft/typescript-go/cmd/tsgo"
+      entry?.Path === compilerSource.package
     )
     : [];
   if (
     schema?.schemaVersion !== 1 ||
-    schema?.module !== "github.com/microsoft/typescript-go" ||
-    schema?.toolPackage !== "github.com/microsoft/typescript-go/cmd/tsgo" ||
+    schema?.module !== compilerSource.module ||
+    schema?.toolPackage !== compilerSource.package ||
     typeof schema?.toolVersion !== "string" ||
     typeof schema?.toolSum !== "string" || !/^h1:[A-Za-z0-9+/]{43}=$/u.test(schema.toolSum) ||
     schema?.revision !== vendorGitlink ||
@@ -328,6 +326,7 @@ async function joinGoToTsTsgoPin(goExecutable, moduleRoot, vendorGitlink, enviro
     throw new Error("GoToTS TS-Go schema pin differs from the committed vendor gitlink");
   }
   return Object.freeze({
+    languageVersion: module.Go,
     version: schema.toolVersion,
     sum: schema.toolSum,
     revision: schema.revision,
@@ -379,8 +378,8 @@ async function stageEsbuild(repositoryRoot, stagedRoot, environment) {
     environment,
     "inspect esbuild executable",
   ).trim();
-  if (version !== "0.28.0") {
-    throw new Error(`Installed esbuild version '${version}' is not 0.28.0`);
+  if (version !== "0.28.2") {
+    throw new Error(`Installed esbuild version '${version}' is not 0.28.2`);
   }
   const target = join(stagedRoot, componentByKey.get("esbuild").target);
   await mkdir(dirname(target), { recursive: true });
@@ -467,7 +466,11 @@ async function verifyAuthorityDocuments(repositoryRoot) {
 
 async function readBuildProfile(repositoryRoot) {
   const document = JSON.parse(await readFile(join(repositoryRoot, "gotots.json"), "utf8"));
-  const selected = document?.go;
+  if (document?.source?.root !== compilerSource.root ||
+      document.source.package !== compilerSource.command || document.source.mode !== "main") {
+    throw new Error("gotots.json must select the pinned compiler command");
+  }
+  const selected = document.go;
   if (
     !isRecord(selected) || typeof selected.goos !== "string" ||
     typeof selected.goarch !== "string" || typeof selected.cgo !== "boolean" ||

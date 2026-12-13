@@ -3,10 +3,10 @@
   "package": {
     "importPath": "golang.org/x/sys/unix",
     "modulePath": "golang.org/x/sys",
-    "moduleVersion": "v0.46.0"
+    "moduleVersion": "v0.50.0"
   },
   "build": {
-    "goVersion": "go1.26.4",
+    "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
     "goos": "linux",
     "goarch": "amd64",
     "cgoEnabled": false,
@@ -18,21 +18,20 @@
     "integers": "fixed64-bigint",
     "evaluationOrder": "direct"
   },
-  "source": "target/packages/golang.org/x/sys@v0.46.0/unix/package.ts",
+  "source": "target/packages/golang.org/x/sys@v0.50.0/unix/package.ts",
   "tsconfig": "tsconfig.json",
   "certificationSources": [
     "runtime-contract.d.ts",
     "target/support/interface-adapters/packages/syscall.d.ts",
-    "target/support/interface-contracts.d.ts",
-    "target/support/provider-interface-bridges.d.ts"
+    "target/support/interface-contracts.d.ts"
   ],
   "equivalenceEnvelope": {
     "kind": "internal-algorithm",
-    "relaxedBehavior": "The Node product implements file-descriptor operations required by batch compiler realpath resolution through certified gostdlib files; directory-entry, polling, terminal, fanotify, inotify, file-handle, and raw-syscall operations return explicit Unix unsupported errors, and Readlink resolves the final target rather than one link hop.",
+    "relaxedBehavior": "The batch profile exposes no terminal ioctl. IoctlGetTermios and IoctlGetWinsize report ENOTTY.",
     "preservedObservables": [
-      "Batch compiler file opening closing reading writing stat and proc-descriptor realpath behavior remains available",
-      "Every unsupported platform operation returns an explicit Go-compatible error value instead of fabricated success",
       "Exported Linux constants and selected struct layouts remain source-compatible with generated consumers",
+      "Open uses the supplied descriptor flags and preserves file identity through Close",
+      "Readlink returns one link and respects the destination length",
       "The complete generated golang.org/x/sys/unix package is replaced atomically"
     ],
     "evidence": [

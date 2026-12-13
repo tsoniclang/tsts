@@ -3,8 +3,8 @@ import type { int } from "@gotots/runtime/scalars.js";
 import { RuntimeSlice } from "@gotots/runtime/slice.js";
 import type { GoContainerStorage } from "@gotots/runtime/storage.js";
 import type { Pointer } from "@tsonic/core/types.js";
-import { LinkStore } from "../../modules/github.com/microsoft/typescript-go/internal/core/linkstore.js";
-import type { Arena } from "../../modules/github.com/microsoft/typescript-go/internal/core/arena.js";
+import { LinkStore } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js";
+import type { Arena } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/arena.js";
 import { GoPanic } from "@gotots/runtime/panic.js";
 import { allocatePointer, loadPointer } from "@tsonic/core/lang.js";
 

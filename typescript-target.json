@@ -11,10 +11,10 @@
     "representationProjections": "closed-direct"
   },
   "acceptance": {
-    "pointerKeyMapCount": 62,
-    "dominatingNilCheckEliminationCount": 8141,
-    "sourcePrimitiveTypeReferenceCount": 9517,
-    "sourcePrimitiveImportBindingCount": 15
+    "pointerKeyMapCount": 74,
+    "dominatingNilCheckEliminationCount": 7852,
+    "sourcePrimitiveTypeReferenceCount": 16356,
+    "sourcePrimitiveImportBindingCount": 93
   },
   "evidence": {
     "representationTransportManifest": "tools/gotots/gostdlib/contract/manifest.json"

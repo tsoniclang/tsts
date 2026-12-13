@@ -10,14 +10,15 @@ import {
   $goInterfaceMethod$Close$void_to_Named_error,
   $goInterfaceMethod$HasFastRecursiveBackend$void_to_bool,
   $goInterfaceMethod$Name$void_to_string,
+  $goInterfaceMethod$WatchDirectories$SliceOf_Named_fswatch$WatchDirectoryRequest_to_SliceOf_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$WatchDirectory$string_Named_fswatch$WatchCallback_Variadic_SliceOf_Named_fswatch$WatchOption_to_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$WatchFile$string_Named_fswatch$WatchCallback_to_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$applyWatchOption$PointerTo_Named_fswatch$watchOptions_to_void,
   $goInterfaceMethod$unexported$void_to_void,
-} from "../../../../../../support/interface-methods.js";
+} from "../../../../../../../support/interface-methods.js";
 import type {
   $goInterface$Interface_Method_Error_void_to_string as GoInterface,
-} from "../../../../../../support/interface-contracts.js";
+} from "../../../../../../../support/interface-contracts.js";
 
 function newError(message: string): GoInterface | undefined {
   return createError(fromHostString(message));
@@ -71,6 +72,7 @@ export const Watcher$contract: readonly object[] = Object.freeze([
   $goInterfaceMethod$Available$void_to_bool,
   $goInterfaceMethod$HasFastRecursiveBackend$void_to_bool,
   $goInterfaceMethod$Name$void_to_string,
+  $goInterfaceMethod$WatchDirectories$SliceOf_Named_fswatch$WatchDirectoryRequest_to_SliceOf_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$WatchDirectory$string_Named_fswatch$WatchCallback_Variadic_SliceOf_Named_fswatch$WatchOption_to_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$WatchFile$string_Named_fswatch$WatchCallback_to_Named_fswatch$Watch_Named_error,
   $goInterfaceMethod$unexported$void_to_void,
@@ -249,6 +251,52 @@ export class WatchCallback {
   ) {}
 }
 
+export type WatchDirectoryRequest$Storage = {
+  Dir: gostring;
+  Callback: WatchCallback;
+  Options: RuntimeSlice<WatchOption | undefined>;
+};
+
+export class WatchDirectoryRequest {
+  declare private readonly $goType: void;
+
+  constructor(private readonly $storage: WatchDirectoryRequest$Storage) {}
+
+  static $storageOf(source: WatchDirectoryRequest): WatchDirectoryRequest$Storage {
+    return source.$storage;
+  }
+
+  static $fromStorage(storage: WatchDirectoryRequest$Storage): WatchDirectoryRequest {
+    return new WatchDirectoryRequest(storage);
+  }
+
+  static $zeroStorage(): WatchDirectoryRequest$Storage {
+    return {
+      Dir: GoString.empty,
+      Callback: new WatchCallback(undefined),
+      Options: RuntimeSlice.nil<WatchOption | undefined>(),
+    };
+  }
+
+  static $copy(source: WatchDirectoryRequest): WatchDirectoryRequest {
+    const { Dir, Callback, Options } = source.$storage;
+    return new WatchDirectoryRequest({ Dir, Callback, Options });
+  }
+
+  static $assign(target: WatchDirectoryRequest, source: WatchDirectoryRequest): void {
+    target.$storage.Dir = source.$storage.Dir;
+    target.$storage.Callback = source.$storage.Callback;
+    target.$storage.Options = source.$storage.Options;
+  }
+
+  get Dir(): gostring { return this.$storage.Dir; }
+  set Dir(value: gostring) { this.$storage.Dir = value; }
+  get Callback(): WatchCallback { return this.$storage.Callback; }
+  set Callback(value: WatchCallback) { this.$storage.Callback = value; }
+  get Options(): RuntimeSlice<WatchOption | undefined> { return this.$storage.Options; }
+  set Options(value: RuntimeSlice<WatchOption | undefined>) { this.$storage.Options = value; }
+}
+
 export interface Watch extends GoInterfaceValue {
   Close(): GoInterface | undefined;
   unexported(): void;
@@ -289,6 +337,10 @@ export interface Watcher extends GoInterfaceValue {
   Available(): bool;
   HasFastRecursiveBackend(): bool;
   Name(): gostring;
+  WatchDirectories(requests: RuntimeSlice<WatchDirectoryRequest$Storage>): [
+    RuntimeSlice<Watch | undefined>,
+    GoInterface | undefined,
+  ];
   WatchDirectory(
     dir: gostring,
     fn: WatchCallback,
@@ -329,6 +381,34 @@ class NodeWatcher extends ProductInterfaceValue implements Watcher {
 
   Name(): gostring {
     return this.name;
+  }
+
+  WatchDirectories(requests: RuntimeSlice<WatchDirectoryRequest$Storage>): [
+    RuntimeSlice<Watch | undefined>,
+    GoInterface | undefined,
+  ] {
+    if (!this.available) {
+      return [RuntimeSlice.nil<Watch | undefined>(), $state.ErrUnavailable];
+    }
+    if (requests.length === 0) {
+      return [RuntimeSlice.nil<Watch | undefined>(), undefined];
+    }
+    const registered: Watch[] = [];
+    for (let index = 0; index < requests.length; index++) {
+      const request = requests.get(index);
+      const [watch, failure] = this.WatchDirectory(request.Dir, request.Callback, request.Options);
+      if (failure !== undefined || watch === undefined) {
+        for (const prior of registered.reverse()) {
+          prior.Close();
+        }
+        if (failure === undefined) {
+          throw new Error("WatchDirectory completed without a handle");
+        }
+        return [RuntimeSlice.nil<Watch | undefined>(), failure];
+      }
+      registered.push(watch);
+    }
+    return [RuntimeSlice.literal<Watch | undefined>(registered), undefined];
   }
 
   WatchDirectory(
