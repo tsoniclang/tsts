@@ -12,7 +12,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 
 import { compareCodeUnits } from "../scripts/canonical-order.mjs";
@@ -449,6 +449,7 @@ test("product consumers have one immutable path and a closed environment", async
   assert.equal(environment.GOPROXY, "off");
   assert.equal(environment.GOSUMDB, "off");
   assert.equal(environment.GOENV, "off");
+  assert.equal(environment.GOFLAGS, "-mod=readonly -buildvcs=false");
   assert.equal(environment.HOME, "/state/home");
   assert.equal(environment.NODE_OPTIONS, `--max-old-space-size=${process.env.TSTS_NODE_OLD_SPACE_MIB}`);
   assert.equal(environment.GOMEMLIMIT, process.env.TSTS_GO_MEMORY_LIMIT);
@@ -578,6 +579,7 @@ test("exact toolchain retains the guarded process envelope", async () => {
   await writeFile(probe, `#!/bin/sh
 printf 'GOMEMLIMIT=%s\n' "$GOMEMLIMIT"
 printf 'GOMAXPROCS=%s\n' "$GOMAXPROCS"
+printf 'GOFLAGS=%s\n' "$GOFLAGS"
 printf 'NODE_OPTIONS=%s\n' "$NODE_OPTIONS"
 printf 'PATH=%s\n' "$PATH"
 printf 'AMBIENT=%s\n' "\${AMBIENT_POISON-}"
@@ -601,6 +603,7 @@ printf 'AMBIENT=%s\n' "\${AMBIENT_POISON-}"
   assert.equal(result.stdout, [
     "GOMEMLIMIT=4GiB",
     "GOMAXPROCS=2",
+    "GOFLAGS=-mod=readonly -buildvcs=false",
     "NODE_OPTIONS=--max-old-space-size=10240",
     `PATH=${join(nodeRoot, "bin")}:${join(goRoot, "bin")}`,
     "AMBIENT=",
@@ -679,6 +682,14 @@ test("real external module closure rebuilds and loads offline", async () => {
     authorityEnvironment: exactAuthorityEnvironment(resolve(realHostUtilities), stateRoot),
     goModules: modules,
   });
+  const cache = await readdir(targetCache, { recursive: true, withFileTypes: true });
+  const members = new Set(modules.files);
+  for (const entry of cache) {
+    if (entry.isDirectory()) continue;
+    const path = relative(targetCache, join(entry.parentPath, entry.name));
+    assert.ok(members.delete(path), `Unowned file in offline Go cache: ${path}`);
+  }
+  assert.equal(members.size, 0, "selected module files disappeared from the offline cache");
   await removeSuccessfulScratchTree(resolve("."), root);
 });
 

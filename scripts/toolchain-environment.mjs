@@ -78,7 +78,7 @@ export function exactToolchainEnvironment({
     GOAUTH: "off",
     GOCACHE: join(stateRoot, "go-build"),
     GOENV: "off",
-    GOFLAGS: "-mod=readonly",
+    GOFLAGS: "-mod=readonly -buildvcs=false",
     GOINSECURE: "",
     GOMODCACHE: goModuleCache,
     GONOPROXY: "none",

@@ -471,7 +471,7 @@ if (args[0] === "build") {
     if (readFileSync(join(process.cwd(), "go.mod"), "utf8") !== expectedModule ||
         readFileSync(join(process.cwd(), "go.sum"), "utf8") !== ${JSON.stringify(toolBuildSumText(vendorGitlink))} ||
         args.some((value) => value.includes("@")) || process.env.GOPROXY !== "off" ||
-        process.env.GOSUMDB !== "off" || process.env.GOFLAGS !== "-mod=readonly") {
+        process.env.GOSUMDB !== "off" || process.env.GOFLAGS !== "-mod=readonly -buildvcs=false") {
       process.stderr.write("unsealed TypeScript-Go build invocation\\n");
       process.exit(3);
     }

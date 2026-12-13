@@ -28,6 +28,11 @@ The gitlinks are authoritative:
 
 A pin changes only with differential product evidence.
 
+The Git selection owns source revisions. Go package discovery, builds and
+tools use read-only module selection with VCS stamping disabled. Even a
+`go list` of a local command must not add the checkout's pseudo-version to
+the external module cache. Its files must match the selected closure exactly.
+
 Callable source snapshots also bind the complete selected Go distribution.
 Relocating identical bytes preserves that identity; choosing another
 distribution with the same version string does not. The bootstrap archive

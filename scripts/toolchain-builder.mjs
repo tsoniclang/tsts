@@ -239,7 +239,7 @@ async function buildGoComponents(
     await mkdir(dirname(output), { recursive: true });
     run(
       goExecutable,
-      ["build", "-trimpath", "-buildvcs=false", ...tagArguments(profile), "-o", output, target],
+      ["build", "-trimpath", ...tagArguments(profile), "-o", output, target],
       moduleRoot,
       buildEnvironment,
       `build ${key}`,
@@ -266,7 +266,7 @@ async function buildGoComponents(
   run(
     goExecutable,
     [
-      "build", "-trimpath", "-buildvcs=false", ...tagArguments(profile),
+      "build", "-trimpath", ...tagArguments(profile),
       "-o", output, compilerSource.package,
     ],
     buildModuleRoot,
