@@ -1,5 +1,17 @@
 import { compareCodeUnits } from "./canonical-order.mjs";
 
+const compilerRepository = "vendor/typescript-go";
+const compilerModule = "github.com/microsoft/TypeScript/tsc";
+const compilerCommand = "cmd/tsc";
+
+export const compilerSource = Object.freeze({
+  repository: compilerRepository,
+  root: `${compilerRepository}/tsc`,
+  module: compilerModule,
+  command: `./${compilerCommand}`,
+  package: `${compilerModule}/${compilerCommand}`,
+});
+
 const definitions = [
   packageComponent("goAbi", "tools/gotots/abi", "@gotots/abi", "node_modules/@gotots/abi", ["sourceCore", "targetApi", "tsts"], "dist/index.js"),
   packageComponent("gostdlib", "tools/gotots/gostdlib", "@gotots/gostdlib", "node_modules/@gotots/gostdlib", ["goRuntime"]),
@@ -8,7 +20,7 @@ const definitions = [
   packageComponent("sourceCore", "tools/tsonic/packages/source-core", "@tsonic/source-core", "node_modules/@tsonic/source-core", ["targetApi", "tsts"], "dist/public/index.js"),
   packageComponent("targetApi", "tools/tsonic/packages/target-api", "@tsonic/target-api", "node_modules/@tsonic/target-api", ["tsts"], "dist/public/index.js"),
   packageComponent("targetTypeScript", "tools/tsonic-typescript", "@tsonic/target-typescript", "node_modules/@tsonic/target-typescript", ["sourceCore", "targetApi", "tsts", "typeScriptRuntime"], "dist/index.js"),
-  packageComponent("tsts", "tools/tsonic/packages/tsts", "@tsonic/tsts", "node_modules/@tsonic/tsts", [], "dist/src/index.js", "committed"),
+  packageComponent("tsts", "tools/tsts-legacy/packages/tsts", "@tsonic/tsts", "node_modules/@tsonic/tsts", [], "dist/src/index.js"),
   packageComponent("typeScriptRuntime", "tools/typescript-runtime", "@tsonic/typescript-runtime", "node_modules/@tsonic/typescript-runtime", [], "dist/index.js"),
   component("binary", "gotots", "bin/gotots"),
   component("binary", "esbuild", "bin/esbuild"),
@@ -53,7 +65,7 @@ export const generatedGoRuntime = componentByKey.get("goRuntime");
 
 validateRegistry();
 
-function packageComponent(key, source, name, target, dependencies, entry, artifactSource = "built") {
+function packageComponent(key, source, name, target, dependencies, entry) {
   return Object.freeze({
     kind: "package",
     key,
@@ -62,7 +74,6 @@ function packageComponent(key, source, name, target, dependencies, entry, artifa
     target,
     dependencies: Object.freeze([...dependencies].sort(compareCodeUnits)),
     entry,
-    artifactSource,
   });
 }
 

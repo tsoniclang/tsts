@@ -83,7 +83,7 @@ test("callable implementations use exact source and body identities", async () =
     const contractRoot = dirname(contractPath);
     const contract = await readJson(contractPath);
     assert.deepEqual(contract.compilation, product.semantics, relativeContract);
-    assert.equal(contract.schemaVersion, 3, relativeContract);
+    assert.equal(contract.schemaVersion, 4, relativeContract);
     assert.match(contract.sourceProgramDigest, /^[0-9a-f]{64}$/u);
     sourcePrograms.add(contract.sourceProgramDigest);
     assert.match(contract.output, /^implementations\/tsts\/.+\.ts$/u);
@@ -120,6 +120,8 @@ test("callable implementations use exact source and body identities", async () =
       identities.add(callable.sourceIdentity);
       assert.match(callable.sourceBodyDigest, /^[0-9a-f]{64}$/u);
       assert.ok(callable.sourceSignature.length > 0);
+      assert.deepEqual(callable.sourceDependencies, [...new Set(callable.sourceDependencies)].sort());
+      assert.ok(!callable.sourceDependencies.includes(callable.sourceIdentity));
       assert.ok(callable.export.length > 0);
       assert.ok(callable.variant === "source" || callable.variant === "kernel");
     }
@@ -129,11 +131,11 @@ test("callable implementations use exact source and body identities", async () =
 
 test("product runner imports the selected semantic package", async () => {
   const product = await readJson(join(repositoryRoot, "gotots.json"));
-  const goMod = await readFile(join(repositoryRoot, "vendor/typescript-go/go.mod"), "utf8");
+  const goMod = await readFile(join(repositoryRoot, product.source.root, "go.mod"), "utf8");
   const modulePath = /^module\s+(\S+)$/mu.exec(goMod)?.[1];
   assert.notEqual(modulePath, undefined);
   const packagePath = product.source.package.replace(/^\.\//u, "");
-  const expectedImport = `./modules/${modulePath}/${packagePath}/main.js`;
+  const expectedImport = `./modules/${modulePath.replace(/[A-Z]/gu, letter => "!" + letter.toLowerCase())}/${packagePath}/main.js`;
   const runner = await readFile(join(repositoryRoot, "assembly/runner.ts"), "utf8");
   assert.ok(runner.includes(JSON.stringify(expectedImport)));
   assert.doesNotMatch(runner, stalePathIdentity);
@@ -165,7 +167,7 @@ function semanticSourcePath(packageContract) {
   const relativePackage = packageContract.importPath === packageContract.modulePath
     ? "_root"
     : packageContract.importPath.slice(packageContract.modulePath.length + 1);
-  return `target/packages/${packageContract.modulePath}${version}/${relativePackage}/package.ts`;
+  return `target/packages/${packageContract.modulePath.replace(/[A-Z]/gu, letter => "!" + letter.toLowerCase())}${version}/${relativePackage}/package.ts`;
 }
 
 async function readJson(path) {

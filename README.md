@@ -29,7 +29,10 @@ The selected product uses GoToTS's one fixed synchronous serial execution
 contract. The TypeScript target performs pointer, scalar, and representation
 lowering only; it does not run a post-generation effect analysis or repair
 callable execution. Any provider-facing asynchronous contract and any reached
-operation that would require suspension fail before publication.
+operation that would require suspension fail before publication. In project
+builds, the certified schedule finishes builders before collecting their
+results in report order. The generated compiler still owns graph ordering,
+building, cleaning, diagnostics and incremental state.
 
 Required target-neutral primitive facts are concretized by exact checked-node
 identity (`int64` to `bigint`, narrower numeric primitives to `number`, and so
@@ -39,15 +42,16 @@ strictly checked target output.
 
 ## Build
 
-Select the bootstrap inputs explicitly before building. The current callable
-contracts select the official `go1.26.4.linux-amd64.tar.gz` distribution
-(SHA-256 `1153d3d50e0ac764b447adfe05c2bcf08e889d42a02e0fe0259bd47f6733ad7f`).
-The automatically downloaded `golang.org/toolchain` package is a different
-distribution even when `go version` agrees: the exact source snapshot includes
-the complete Go root, not just its version or executable.
+Select the bootstrap inputs explicitly before building. The compiler source
+is Microsoft/TypeScript at `9cb19ed126c7a88004cb64ef52b2ecbf26f56b42`;
+the selected toolchain is the Linux amd64 build of golang/go at
+`8b66a5f5102d116d51deb9fcf0619e908ec192ac` (Go 1.28 development).
+Use a distribution root, not a Git worktree. The callable source identity
+covers the complete sealed Go root, not just the version or executable.
+A different build requires fresh source identities and recertification.
 
 ```sh
-export TSTS_GO_BUILDER=/path/to/go1.26.4/bin/go
+export TSTS_GO_BUILDER=/path/to/go-8b66a5f5/bin/go
 export TSTS_GO_MODULE_CACHE=/path/to/populated/go-module-cache
 export TSTS_NODE_BUILDER="$(command -v node)"
 export TSTS_NPM_CLI="$(readlink -f "$(command -v npm)")"
@@ -63,8 +67,12 @@ without changing the installed tools.
 
 ```sh
 git submodule update --init --recursive
+npm ci
 npm run build
 ```
+
+Run `npm ci` after a lockfile change as well. The assembly tests use the
+local esbuild binary before the product constructs its sealed toolchain.
 
 Canonical Tsonic-flavored TypeScript is sealed in `.temp/generated`.
 TypeScript-target output is written to `.temp/target`.
@@ -94,9 +102,9 @@ byte-exact with the verified, built toolchain's provider model (after toolchain
 construction); bundle-local declaration files
 contain only implementation-private dependencies.
 
-The target profile also pins measured product-acceptance denominators. They
-verify the target's independently fact-selected output; they never act as
-source-name allowlists or optimization selectors.
+The target profile pins separate expected counts for the compiler and the
+scalar fixture. Both use the same target settings. Counts check the emitted
+result, never select optimizations or source files.
 
 Run the smallest Go pointer -> canonical marker -> TSTS fact -> target AST ->
 executable TypeScript proof with:
@@ -105,6 +113,9 @@ executable TypeScript proof with:
 npm run check:scalar
 ```
 
+This compiles the Go pointer increment, strict-checks the target, and requires
+`Increment(10)` to return `11`. Its files stay under `.temp/scalar/`.
+
 Run the complete generated/native compiler differential with:
 
 ```sh
@@ -112,4 +123,6 @@ npm run check
 ```
 
 That command regenerates into `.temp/`, strict-typechecks the complete product,
-and performs runtime parity against pinned native TS-Go.
+and performs runtime parity against pinned native TS-Go. This includes
+incremental state reuse in both directions and `--build` with project
+references, a dependency edit, errors, cleaning and a reference cycle.

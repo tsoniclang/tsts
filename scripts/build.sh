@@ -116,9 +116,7 @@ run_measured_toolchain generation "$gotots" build -c "$root/gotots.json" \
   --tool-cache "$tool_cache_root"
 run_measured_toolchain target "$node" "$root/scripts/target.mjs" \
   "$root" \
-  "$root/.temp/generated" \
-  "$root/.temp/target" \
-  "$root/assembly/runner.ts" \
+  compiler \
   "$toolchain_digest" \
   "$toolchain_root"
 run_measured_toolchain typecheck \

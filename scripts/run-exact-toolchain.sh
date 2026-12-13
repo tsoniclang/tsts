@@ -47,7 +47,7 @@ exec "$host/env" -i \
   NPM_CONFIG_USERCONFIG="$state_root/npm-user.conf" \
   GOROOT="$go_root" GOPATH="${go_module_cache%/pkg/mod}" \
   GOMODCACHE="$go_module_cache" GOCACHE="$state_root/go-build" \
-  GO111MODULE=on GOAUTH=off GOENV=off GOFLAGS=-mod=readonly \
+  GO111MODULE=on GOAUTH=off GOENV=off GOFLAGS="-mod=readonly -buildvcs=false" \
   GOINSECURE= GONOPROXY=none GONOSUMDB='*' GOPRIVATE= GOPROXY=off \
   GOSUMDB=off GOTOOLCHAIN=local GOVCS=off GOWORK=off \
   "$@"

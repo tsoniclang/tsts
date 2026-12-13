@@ -20,13 +20,15 @@ import {
   describeNormalizedDistribution,
 } from "./runtime-distribution.mjs";
 
+import { compilerSource } from "./toolchain-registry.mjs";
+
 export const selectedSubmodules = Object.freeze([
   "tools/gotots",
   "tools/tsonic",
   "tools/tsonic-typescript",
   "tools/tsts-legacy",
   "tools/typescript-runtime",
-  "vendor/typescript-go",
+  compilerSource.repository,
 ]);
 export const nodeNpmExecutablePath = "bin/npm";
 

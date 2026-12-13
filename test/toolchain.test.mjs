@@ -12,7 +12,7 @@ import {
   symlink,
   writeFile,
 } from "node:fs/promises";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve } from "node:path";
 import test from "node:test";
 
 import { compareCodeUnits } from "../scripts/canonical-order.mjs";
@@ -25,6 +25,7 @@ import {
   exactToolchainEnvironment,
   prepareToolchainState,
 } from "../scripts/toolchain-environment.mjs";
+import { verifyPrinterSchema } from "../scripts/toolchain-javascript.mjs";
 import { assembleTypeScriptGoSource } from "../scripts/toolchain-snapshots.mjs";
 import {
   buildToolchain,
@@ -45,11 +46,28 @@ import {
 const digestA = "a".repeat(64);
 const digestB = "b".repeat(64);
 
+test("printer admission compares each source input against the selected Microsoft revision", async () => {
+  const fixture = await createToolchainFixture("printer-");
+  await verifyPrinterSchema(fixture.repositoryRoot);
+  for (const input of ["print/ast.json", "protocol.ts", "nodeflags.go"]) {
+    const path = join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/schema/tsgo", input);
+    const previous = await readFile(path);
+    await writeFile(path, "crossed");
+    await assert.rejects(verifyPrinterSchema(fixture.repositoryRoot), /differs from the selected Microsoft source/u);
+    await writeFile(path, previous);
+  }
+  await removeToolchainFixtures(fixture);
+});
+
 test("canonical build is deterministic, fresh, closed, and fully owned", async () => {
   const fixture = await createToolchainFixture("deterministic-");
   const staleDist = join(fixture.repositoryRoot, "tools", "tsonic-typescript", "dist");
   await mkdir(staleDist, { recursive: true });
   await writeFile(join(staleDist, "index.js"), "export const identity = 'stale';\n", "utf8");
+
+  const oldChecker = join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/dist/src");
+  await mkdir(oldChecker, { recursive: true });
+  await writeFile(join(oldChecker, "index.js"), "export const identity = 'stale';\n");
 
   const ambient = saveEnvironment([
     "PATH", "GOMODCACHE", "GOPROXY", "GOSUMDB", "GOENV", "GOFLAGS",
@@ -74,8 +92,9 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
   }
   const firstManifest = await readFile(join(first.root, "toolchain-manifest.json"), "utf8");
   assert.equal(first.packages.tsts.version, "0.1.1");
+  assert.match(await readFile(join(first.packages.tsts.root, "dist/src/index.js"), "utf8"), /@tsonic\/tsts:A/u);
   assert.equal(
-    await readFile(join(fixture.repositoryRoot, "tools/tsonic/packages/tsts/dist/src/index.js"), "utf8"),
+    await readFile(join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/dist/src/index.js"), "utf8"),
     await readFile(join(first.packages.tsts.root, "dist/src/index.js"), "utf8"),
   );
   assert.equal(first.manifest.schemaVersion, 5);
@@ -84,7 +103,7 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     first.manifest.goModules.modules.map(({ path, version }) => `${path}@${version}`),
     [
       "example.com/dependency@v1.2.3",
-      `github.com/microsoft/typescript-go@${first.manifest.tsgoAuthority.version}`,
+      `github.com/microsoft/TypeScript/tsc@${first.manifest.tsgoAuthority.version}`,
     ],
   );
   assert.deepEqual(
@@ -125,7 +144,7 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
       path === "vendor/typescript-go"
     ).gitlink,
   );
-  assert.equal(first.manifest.tsgoAuthority.module, "github.com/microsoft/typescript-go");
+  assert.equal(first.manifest.tsgoAuthority.module, "github.com/microsoft/TypeScript/tsc");
 
   const originalLocaleCompare = String.prototype.localeCompare;
   String.prototype.localeCompare = () => { throw new Error("locale ordering is forbidden"); };
@@ -144,7 +163,7 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     "utf8",
   );
   await writeFile(
-    join(fixture.repositoryRoot, "vendor", "typescript-go", "cmd", "tsgo", "main.go"),
+    join(fixture.repositoryRoot, "vendor", "typescript-go", "tsc", "cmd", "tsc", "main.go"),
     "package main\n\nfunc main() { panic(\"live mutation\") }\n",
     "utf8",
   );
@@ -157,7 +176,7 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     ),
     /:A/u,
   );
-  assert.match(await readFile(join(first.sourceRoot, "cmd", "tsgo", "main.go"), "utf8"), /func main\(\) \{\}/u);
+  assert.match(await readFile(join(first.sourceRoot, "cmd", "tsc", "main.go"), "utf8"), /func main\(\) \{\}/u);
   assert.deepEqual(
     await readdir(join(fixture.repositoryRoot, ".temp", "toolchain-builds")),
     [],
@@ -178,11 +197,11 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
   }
   const reopened = await openExact(fixture, handle);
   assert.equal(reopened.digest, handle.digest);
-  assert.match(run(reopened.binaries.go, ["version"], toolchainEnvironment(reopened)), /go1\.26\.4/u);
+  assert.match(run(reopened.binaries.go, ["version"], toolchainEnvironment(reopened)), /go1\.28-devel_12345678/u);
   assert.match(
     run(
       reopened.binaries.go,
-      ["list", "-deps", "-json", "./cmd/tsgo"],
+      ["list", "-deps", "-json", "./cmd/tsc"],
       toolchainEnvironment(reopened),
       reopened.sourceRoot,
     ),
@@ -195,7 +214,7 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
   );
   assert.equal(
     run(reopened.binaries.esbuild, ["--version"], toolchainEnvironment(reopened)).trim(),
-    "0.28.0",
+    "0.28.2",
   );
 
   const module = reopened.manifest.goModules.modules[0];
@@ -211,7 +230,7 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
     join(reopened.goRoot, "src", "identity.txt"),
     join(reopened.goModuleCache, module.sourceRoot, module.sourceFiles[0]),
     join(reopened.goModuleCache, module.metadata.zip),
-    join(reopened.sourceRoot, "cmd", "tsgo", "main.go"),
+    join(reopened.sourceRoot, "cmd", "tsc", "main.go"),
     join(reopened.distributionRoot, "gostdlib", "node_modules", "@types", "node", "index.d.ts"),
     join(reopened.distributionRoot, "gostdlib", "node_modules", "@tsonic", "core", "types.d.ts"),
     join(reopened.distributionRoot, "gostdlib", "node_modules", "@gotots", "abi", "layout.d.ts"),
@@ -263,6 +282,12 @@ test("construction rejects incomplete, escaping, colliding, and duplicate inputs
   const missing = await createToolchainFixture("missing-");
   fixtures.push(missing);
   await assert.rejects(buildToolchain(missing.repositoryRoot, {}), /Explicit Go, Go module cache, Node, npm/u);
+
+  for (const invalid of [{ root: "vendor/typescript-go" }, { package: "./cmd/tsgo" }]) {
+    const stale = await createToolchainFixture("stale-compiler-", invalid);
+    fixtures.push(stale);
+    await assert.rejects(buildToolchain(stale.repositoryRoot, buildOptions(stale)), /pinned compiler command/u);
+  }
 
   const escapingGo = await createToolchainFixture("escaping-go-");
   fixtures.push(escapingGo);
@@ -424,6 +449,7 @@ test("product consumers have one immutable path and a closed environment", async
   assert.equal(environment.GOPROXY, "off");
   assert.equal(environment.GOSUMDB, "off");
   assert.equal(environment.GOENV, "off");
+  assert.equal(environment.GOFLAGS, "-mod=readonly -buildvcs=false");
   assert.equal(environment.HOME, "/state/home");
   assert.equal(environment.NODE_OPTIONS, `--max-old-space-size=${process.env.TSTS_NODE_OLD_SPACE_MIB}`);
   assert.equal(environment.GOMEMLIMIT, process.env.TSTS_GO_MEMORY_LIMIT);
@@ -553,6 +579,7 @@ test("exact toolchain retains the guarded process envelope", async () => {
   await writeFile(probe, `#!/bin/sh
 printf 'GOMEMLIMIT=%s\n' "$GOMEMLIMIT"
 printf 'GOMAXPROCS=%s\n' "$GOMAXPROCS"
+printf 'GOFLAGS=%s\n' "$GOFLAGS"
 printf 'NODE_OPTIONS=%s\n' "$NODE_OPTIONS"
 printf 'PATH=%s\n' "$PATH"
 printf 'AMBIENT=%s\n' "\${AMBIENT_POISON-}"
@@ -576,6 +603,7 @@ printf 'AMBIENT=%s\n' "\${AMBIENT_POISON-}"
   assert.equal(result.stdout, [
     "GOMEMLIMIT=4GiB",
     "GOMAXPROCS=2",
+    "GOFLAGS=-mod=readonly -buildvcs=false",
     "NODE_OPTIONS=--max-old-space-size=10240",
     `PATH=${join(nodeRoot, "bin")}:${join(goRoot, "bin")}`,
     "AMBIENT=",
@@ -642,7 +670,7 @@ test("real external module closure rebuilds and loads offline", async () => {
   });
   assert.ok(modules.modules.some((module) => module.path === "github.com/zeebo/xxh3"));
   assert.ok(modules.modules.some((module) =>
-    module.path === "github.com/microsoft/typescript-go" &&
+    module.path === "github.com/microsoft/TypeScript/tsc" &&
     module.uses.includes("typescript-go-tool")
   ));
   await assembleTypeScriptGoSource({
@@ -654,6 +682,14 @@ test("real external module closure rebuilds and loads offline", async () => {
     authorityEnvironment: exactAuthorityEnvironment(resolve(realHostUtilities), stateRoot),
     goModules: modules,
   });
+  const cache = await readdir(targetCache, { recursive: true, withFileTypes: true });
+  const members = new Set(modules.files);
+  for (const entry of cache) {
+    if (entry.isDirectory()) continue;
+    const path = relative(targetCache, join(entry.parentPath, entry.name));
+    assert.ok(members.delete(path), `Unowned file in offline Go cache: ${path}`);
+  }
+  assert.equal(members.size, 0, "selected module files disappeared from the offline cache");
   await removeSuccessfulScratchTree(resolve("."), root);
 });
 

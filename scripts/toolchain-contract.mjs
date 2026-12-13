@@ -32,6 +32,7 @@ import {
   componentByKey,
   distributionPackageComponents,
   packageComponents,
+  compilerSource,
 } from "./toolchain-registry.mjs";
 
 export const toolchainManifestName = "toolchain-manifest.json";
@@ -559,11 +560,11 @@ function validateTsgoAuthority(authority, selection) {
     "TypeScript-Go executable authority",
   );
   const selected = selection.submodules.find((record) =>
-    record.path === "vendor/typescript-go"
+    record.path === compilerSource.repository
   )?.gitlink;
   if (
-    authority.package !== "github.com/microsoft/typescript-go/cmd/tsgo" ||
-    authority.module !== "github.com/microsoft/typescript-go" ||
+    authority.package !== compilerSource.package ||
+    authority.module !== compilerSource.module ||
     authority.sourceRevision !== selected ||
     typeof authority.version !== "string" ||
     !authority.version.endsWith(`-${selected.slice(0, 12)}`) ||

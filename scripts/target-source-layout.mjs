@@ -1,3 +1,5 @@
+import { join } from "node:path";
+
 import { compareCodeUnits } from "./canonical-order.mjs";
 import { componentByKey } from "./toolchain-registry.mjs";
 
@@ -5,6 +7,27 @@ const canonicalRuntimePrefix = "runtime/";
 const installedRuntimePrefix = "node_modules/@gotots/runtime/";
 
 export const targetRunnerPath = "runner.ts";
+
+export function selectTargetAssembly(repositoryRoot, subject, acceptance) {
+  switch (subject) {
+    case "compiler":
+      return Object.freeze({
+        canonicalRoot: join(repositoryRoot, ".temp", "generated"),
+        targetRoot: join(repositoryRoot, ".temp", "target"),
+        runnerSource: join(repositoryRoot, "assembly", targetRunnerPath),
+        acceptance: acceptance.compiler,
+      });
+    case "scalar":
+      return Object.freeze({
+        canonicalRoot: join(repositoryRoot, ".temp", "scalar", "canonical"),
+        targetRoot: join(repositoryRoot, ".temp", "scalar", "target"),
+        runnerSource: join(repositoryRoot, "test", "scalar", targetRunnerPath),
+        acceptance: acceptance.scalar,
+      });
+    default:
+      throw new Error(`Unknown target assembly '${subject}'`);
+  }
+}
 
 export function createTargetSourceLayout(canonicalSources) {
   const canonicalSet = new Set(canonicalSources);

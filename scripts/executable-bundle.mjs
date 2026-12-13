@@ -39,8 +39,8 @@ export async function bundleExecutable({
   await mkdir(stagedRoot, { recursive: true });
 
   const version = executeBundler(bundler.path, ["--version"], outputRoot).trim();
-  if (version !== "0.28.0") {
-    throw new Error(`Selected esbuild version '${version}' is not 0.28.0`);
+  if (version !== "0.28.2") {
+    throw new Error(`Selected esbuild version '${version}' is not 0.28.2`);
   }
   executeBundler(bundler.path, [
     "runner.js",
@@ -236,7 +236,7 @@ function validateManifest(manifest) {
       Object.keys(manifest.bundler).sort(compareCodeUnits),
       ["digest", "key", "version"],
     ) ||
-    manifest.bundler.key !== "esbuild" || manifest.bundler.version !== "0.28.0" ||
+    manifest.bundler.key !== "esbuild" || manifest.bundler.version !== "0.28.2" ||
     !isDigest(manifest.bundler.digest)
   ) {
     throw new Error("Executable bundle bundler identity is invalid");

@@ -6,7 +6,7 @@
     "moduleVersion": "v1.1.0"
   },
   "build": {
-    "goVersion": "go1.26.4",
+    "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
     "goos": "linux",
     "goarch": "amd64",
     "cgoEnabled": false,
@@ -24,23 +24,11 @@
     "runtime-contract.d.ts"
   ],
   "equivalenceEnvelope": {
-    "kind": "internal-algorithm",
-    "relaxedBehavior": "XXH3's exact digest values are replaced by a deterministic internal digest whose public 128-bit words retain exact uint64 carriers under the fixed64-bigint profile; canonical Go strings and byte slices hash the same bytes, including invalid UTF-8 and segmented writes.",
-    "preservedObservables": [
-      "Uint128 copy assignment equality storage and canonical byte projection remain coherent",
-      "equal byte or string sequences produce equal digests",
-      "hash state reset and incremental writes are deterministic",
-      "one-shot and incremental hashing produce identical digests",
-      "unequal representative and adversarial inputs remain distinguishable"
-    ],
-    "evidence": [
-      "generated TS-Go compiler runtime differential",
-      "hash collision corpus",
-      "streaming and one-shot differential"
-    ]
+    "kind": "exact"
   },
   "exports": [
     "$initialize",
+    "Hash128",
     "HashString128",
     "Hasher",
     "New",

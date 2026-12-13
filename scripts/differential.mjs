@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 
@@ -57,49 +57,131 @@ function relativeFiles(root, directory = "") {
   return result.sort(compareCodeUnits);
 }
 
-async function verifyEmit(source) {
+function compareInvocations(label, native, generated) {
+  assert.equal(native.signal, null, `${label}: native compiler was terminated`);
+  assert.equal(generated.signal, null, `${label}: generated compiler was terminated`);
+  assert.equal(generated.status, native.status, `${label}: exit status differs`);
+  assert.equal(generated.stdout, native.stdout, `${label}: stdout differs`);
+  assert.equal(generated.stderr, native.stderr, `${label}: stderr differs`);
+}
+
+function snapshot(output, expectedFiles) {
+  const files = relativeFiles(output);
+  assert.deepEqual(files, expectedFiles, "emit: unexpected fixture outputs");
+  return files.map(path => readFileSync(join(output, path)));
+}
+
+async function verifyEmit(inputs, expectedFiles, incremental = false) {
   const scratchRoot = join(repositoryRoot, ".temp", "differential");
   mkdirSync(scratchRoot, { recursive: true });
   const runRoot = mkdtempSync(join(scratchRoot, "emit-"));
-  const nativeOutput = join(runRoot, "native");
-  const generatedOutput = join(runRoot, "generated");
-  mkdirSync(nativeOutput);
-  mkdirSync(generatedOutput);
-  const commonArguments = ["--pretty", "false", source];
-  const native = execute(nativeCompiler, [
-    ...commonArguments,
-    "--singleThreaded",
-    "--outDir",
-    nativeOutput,
-  ]);
-  const generated = execute(process.execPath, [
-    generatedCompiler,
-    ...commonArguments,
-    "--outDir",
-    generatedOutput,
-  ]);
-  assert.equal(native.signal, null, "emit: native compiler was terminated");
-  assert.equal(generated.signal, null, "emit: generated compiler was terminated");
-  assert.equal(generated.status, native.status, "emit: exit status differs");
-  assert.equal(generated.stdout, native.stdout, "emit: stdout differs");
-  assert.equal(generated.stderr, native.stderr, "emit: stderr differs");
-  assert.equal(native.status, 0, "emit: valid fixture did not compile");
-
-  const nativeFiles = relativeFiles(nativeOutput);
-  const generatedFiles = relativeFiles(generatedOutput);
-  assert.deepEqual(generatedFiles, nativeFiles, "emit: output file set differs");
-  assert.notEqual(nativeFiles.length, 0, "emit: no output files were produced");
-  for (const relative of nativeFiles) {
-    assert.deepEqual(
-      readFileSync(join(generatedOutput, relative)),
-      readFileSync(join(nativeOutput, relative)),
-      `emit: ${relative} differs`,
-    );
+  const output = join(runRoot, "out");
+  const common = ["--pretty", "false", ...inputs, "--outDir", output];
+  if (incremental) {
+    common.push("--incremental", "--tsBuildInfoFile", join(output, "tsconfig.tsbuildinfo"), "--listEmittedFiles");
+  }
+  const runNative = () => execute(nativeCompiler, [...common, "--singleThreaded"]);
+  const runGenerated = () => execute(process.execPath, [generatedCompiler, ...common]);
+  mkdirSync(output);
+  const native = runNative();
+  assert.equal(native.status, 0, native.stdout + native.stderr);
+  const expected = snapshot(output, expectedFiles);
+  function verifyFiles(label) {
+    const actual = snapshot(output, expectedFiles);
+    for (const [index, path] of expectedFiles.entries()) {
+      assert.equal(actual[index].equals(expected[index]), true, `${label}: ${path} differs`);
+    }
+  }
+  function verifyWarm(label, run) {
+    const result = run();
+    assert.equal(result.signal, null, `${label}: terminated`);
+    assert.equal(result.status, 0, `${label}: compilation failed`);
+    assert.equal(result.stdout, "", `${label}: unchanged project emitted files`);
+    assert.equal(result.stderr, "", `${label}: unexpected errors`);
+    verifyFiles(label);
+  }
+  if (incremental) {
+    assert.notEqual(native.stdout, "", "incremental: native cold run did not emit");
+    verifyWarm("native reuse", runNative);
+    verifyWarm("generated reading native state", runGenerated);
+  }
+  renameSync(output, join(runRoot, "native"));
+  mkdirSync(output);
+  const generated = runGenerated();
+  compareInvocations("emit", native, generated);
+  verifyFiles("emit");
+  if (incremental) {
+    verifyWarm("generated reuse", runGenerated);
+    verifyWarm("native reading generated state", runNative);
   }
   console.log(
-    `emit: ${nativeFiles.length} byte-identical file(s) native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
+    `${incremental ? "incremental + cross-reuse" : "emit"}: ${expectedFiles.length} byte-identical file(s) native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
   );
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
+}
+
+async function verifySolutionBuild() {
+  const scratch = mkdtempSync(join(repositoryRoot, ".temp", "solution-"));
+  const projectRoot = join(scratch, "project");
+  const output = join(projectRoot, "out");
+  const sources = join(repositoryRoot, "test", "fixtures");
+  const units = ["labels", "main", "peer"];
+  const files = units.flatMap(unit => [
+    `${unit}.d.ts`, `${unit}.js`, `${unit}.tsbuildinfo`,
+  ]);
+  function configure(unit, dependencies) {
+    writeFileSync(join(projectRoot, `${unit}.json`), JSON.stringify({
+      compilerOptions: {
+        strict: true, composite: true, target: "ES2022", module: "ESNext",
+        moduleResolution: "Bundler", types: [], noEmitOnError: true, outDir: "./out",
+      },
+      files: [`${unit}.ts`],
+      references: dependencies.map(name => ({ path: `./${name}.json` })),
+    }));
+  }
+  function run(launch) {
+    mkdirSync(projectRoot);
+    for (const unit of units) {
+      const source = unit === "peer"
+        ? join(sources, "valid", "main.ts")
+        : join(sources, "project", "src", `${unit}.ts`);
+      copyFileSync(source, join(projectRoot, `${unit}.ts`));
+      configure(unit, unit === "main" ? ["labels"] : []);
+    }
+    const args = ["--build", join(projectRoot, "main.json"), join(projectRoot, "peer.json"), "--pretty", "false"];
+    function build(label, clean = false) {
+      const result = launch([...args, clean ? "--clean" : "--listEmittedFiles"]);
+      return { label, result, bytes: snapshot(output, clean ? [] : files) };
+    }
+    const initial = build("initial");
+    const unchanged = build("unchanged");
+    writeFileSync(join(projectRoot, "labels.ts"), 'export type State = "done";\nexport function label(state: State): string { return state; }\n');
+    const changed = build("changed");
+    copyFileSync(join(sources, "semantic", "main.ts"), join(projectRoot, "peer.ts"));
+    const invalid = build("invalid");
+    const cleaned = build("clean", true);
+    configure("labels", ["main"]);
+    const cycle = launch(args);
+    return { steps: [initial, unchanged, changed, invalid, cleaned], cycle };
+  }
+  const native = run(args => execute(nativeCompiler, [...args, "--singleThreaded"]));
+  renameSync(projectRoot, join(scratch, "native"));
+  const generated = run(args => execute(process.execPath, [generatedCompiler, ...args]));
+  for (const [index, { label, result, bytes }] of native.steps.entries()) {
+    const actual = generated.steps[index];
+    compareInvocations(`build ${label}`, result, actual.result);
+    assert.equal(result.status === 0, label !== "invalid", `build ${label}: ${result.stdout}`);
+    for (const [position, expected] of bytes.entries()) {
+      assert.ok(actual.bytes[position].equals(expected), `build ${label}: ${files[position]} differs`);
+    }
+  }
+  assert.equal(native.steps[1].result.stdout, "", "unchanged build must not emit");
+  assert.ok(!native.steps[0].bytes[0].equals(native.steps[2].bytes[0]), "edit must change the library declaration");
+  assert.match(native.steps[3].result.stdout, /TS2322:/u);
+  compareInvocations("build cycle", native.cycle, generated.cycle);
+  assert.match(native.cycle.stdout, /TS6202:/u);
+  await removeSuccessfulScratchTree(repositoryRoot, scratch);
+  console.log("build: referenced projects, reuse, edit, diagnostic, clean and cycle match");
 }
 
 for (const fixture of ["valid", "syntax", "semantic"]) {
@@ -108,14 +190,10 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
   const native = execute(nativeCompiler, [...compilerArguments, "--singleThreaded"]);
   const generated = execute(process.execPath, [generatedCompiler, ...compilerArguments]);
 
-  assert.equal(native.signal, null, `${fixture}: native compiler was terminated`);
-  assert.equal(generated.signal, null, `${fixture}: generated compiler was terminated`);
-  assert.equal(generated.status, native.status, `${fixture}: exit status differs`);
-  assert.equal(generated.stdout, native.stdout, `${fixture}: stdout differs`);
-  assert.equal(generated.stderr, native.stderr, `${fixture}: stderr differs`);
+  compareInvocations(fixture, native, generated);
   if (fixture === "valid") {
     assert.equal(native.status, 0, "valid fixture did not compile");
-    await verifyEmit(source);
+    await verifyEmit([source], ["main.js"]);
   } else {
     assert.notEqual(native.status, 0, `${fixture}: diagnostic fixture unexpectedly compiled`);
     assert.notEqual(native.stdout + native.stderr, "", `${fixture}: no diagnostic was produced`);
@@ -125,3 +203,9 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
     `${fixture}: status=${native.status} native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
   );
 }
+
+const project = ["--project", join(repositoryRoot, "test", "fixtures", "project")];
+const artifacts = ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"];
+await verifyEmit(project, artifacts);
+await verifyEmit(project, [...artifacts, "tsconfig.tsbuildinfo"], true);
+await verifySolutionBuild();

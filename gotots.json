@@ -4,8 +4,8 @@
     "root": "tools/gotots"
   },
   "source": {
-    "root": "vendor/typescript-go",
-    "package": "./cmd/tsgo",
+    "root": "vendor/typescript-go/tsc",
+    "package": "./cmd/tsc",
     "mode": "main"
   },
   "go": {
@@ -32,7 +32,7 @@
       "implementations/xxh3/contract.json"
     ],
     "callables": [
-      "implementations/hotpaths/checker/contract.json",
+      "implementations/build-order/contract.json",
       "implementations/hotpaths/core/contract.json"
     ]
   },

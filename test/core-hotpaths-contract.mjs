@@ -25,7 +25,8 @@ const { Arena } = await import(
       "modules",
       "github.com",
       "microsoft",
-      "typescript-go",
+      "!type!script",
+      "tsc",
       "internal",
       "core",
       "arena.js",
@@ -51,7 +52,10 @@ const { location, sameLocation } = await import(
   ).href
 );
 
-const identity = (value) => value;
+const { LinkStore } = await import(
+  pathToFileURL(join(outputRoot, "modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js")).href
+);
+const { GoMap } = await import(pathToFileURL(join(runtimeRoot, "map.js")).href);
 const arena = Arena.$fromStorage({ data: RuntimeSlice.make(0, 2, 0) });
 const arenaPointer = location(arena);
 const initialData = Arena.$storageOf(arena).data;
@@ -105,6 +109,25 @@ assert.deepEqual(second.value, { count: 0 });
 second.value.count = 13;
 assert.equal(first.value.count, 11);
 
+const store = LinkStore.$fromStorage({ entries: GoMap.nil(undefined), arena: Arena.$storageOf(arena) });
+const storePointer = location(store);
+let maps = 0;
+function lookup(key) {
+  return linkStoreGet(
+    storePointer, forbidden, forbidden, forbidden, forbidden, forbidden, forbidden,
+    zero => { maps += 1; return GoMap.make(zero, 0, []); },
+    forbidden, () => ({ count: 0 }), key,
+  );
+}
+const entry = lookup(4);
+assert.equal(entry.value.count, 0);
+entry.value.count = 12;
+assert.equal(sameLocation(entry, lookup(4)), true);
+assert.equal(lookup(4).value.count, 12);
+assert.equal(sameLocation(entry, lookup(5)), false);
+assert.equal(lookup(5).value.count, 0);
+assert.equal(maps, 1);
+
 assert.equal(Arena.$storageOf(arena).data, initialData);
 assert.equal(initialData.length, 0);
 assert.equal(forbiddenCapabilityCalls, 0);
@@ -130,6 +153,7 @@ async function nativeCoreNilMessages(rootArgument) {
     root,
     "vendor",
     "typescript-go",
+    "tsc",
     "internal",
     "core",
   );

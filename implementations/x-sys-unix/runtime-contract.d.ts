@@ -62,7 +62,6 @@ declare module "@gotots/runtime/scalars.js" {
 }
 
 declare module "@gotots/runtime/slice.js" {
-  import type { Pointer } from "@tsonic/core/types.js";
 
   export class RuntimeSlice<T> {
     readonly length: number;
@@ -71,72 +70,6 @@ declare module "@gotots/runtime/slice.js" {
     get(index: number | bigint): T;
     set(index: number | bigint, value: T): void;
   }
-
-  export function goSliceAddress<T>(
-    source: RuntimeSlice<T>,
-    index: number | bigint,
-  ): Pointer<T>;
-}
-
-declare module "@gotots/gostdlib/internal/scalars.js" {
-  export type bool = boolean;
-  export type gostring = import("@gotots/runtime/string-value.js").GoString;
-  export type int = bigint;
-  export type int64 = bigint;
-  export type uint32 = bigint;
-  export type uintptr = bigint;
-  export type uint8 = bigint;
-}
-
-declare module "@gotots/gostdlib/io/fs.js" {
-  import type { uint32 } from "@gotots/gostdlib/internal/scalars.js";
-
-  export class FileMode {
-    readonly value: uint32;
-    constructor(value: uint32);
-  }
-
-  export interface FileInfo {
-    IsDir(): boolean;
-    Mode(): FileMode;
-    Size(): bigint;
-  }
-}
-
-declare module "@gotots/gostdlib/os.js" {
-  import type { GoError } from "@gotots/runtime/interface-value.js";
-  import type { RuntimeSlice } from "@gotots/runtime/slice.js";
-  import type { GoString } from "@gotots/runtime/string-value.js";
-  import type { FileMode, FileInfo } from "@gotots/gostdlib/io/fs.js";
-
-  export class File {
-    static Close(receiver: File | undefined): GoError | undefined;
-    static Fd(receiver: File | undefined): bigint;
-    static Read(
-      receiver: File | undefined,
-      buffer: RuntimeSlice<number>,
-    ): [bigint, GoError | undefined];
-    static Write(
-      receiver: File | undefined,
-      buffer: RuntimeSlice<number>,
-    ): [bigint, GoError | undefined];
-  }
-
-  export function Lstat(name: GoString): [FileInfo | undefined, GoError | undefined];
-  export function Open(name: GoString): [File | undefined, GoError | undefined];
-  export function OpenFile(
-    name: GoString,
-    flags: bigint,
-    permissions: FileMode,
-  ): [File | undefined, GoError | undefined];
-  export function Stat(name: GoString): [FileInfo | undefined, GoError | undefined];
-}
-
-declare module "@gotots/gostdlib/path/filepath.js" {
-  import type { GoError } from "@gotots/runtime/interface-value.js";
-  import type { GoString } from "@gotots/runtime/string-value.js";
-
-  export function EvalSymlinks(path: GoString): [GoString, GoError | undefined];
 }
 
 declare module "@gotots/gostdlib/syscall.js" {

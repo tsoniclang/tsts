@@ -75,9 +75,7 @@ run_toolchain "$gotots" build -c "$root/test/scalar/gotots.json" \
   --tool-cache "$tool_cache_root"
 run_toolchain "$node" "$root/scripts/target.mjs" \
   "$root" \
-  "$root/.temp/scalar/canonical" \
-  "$root/.temp/scalar/target" \
-  "$root/test/scalar/runner.ts" \
+  scalar \
   "$toolchain_digest" \
   "$toolchain_root"
 run_toolchain "$tsgo" -p "$root/.temp/scalar/target/tsconfig.json"

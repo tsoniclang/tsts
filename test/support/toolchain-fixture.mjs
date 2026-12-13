@@ -18,8 +18,8 @@ const dependencyPath = "example.com/dependency";
 const dependencyVersion = "v1.2.3";
 const dependencySum = `h1:${createHash("sha256").update("dependency zip").digest("base64")}`;
 const dependencyGoModSum = `h1:${createHash("sha256").update("dependency go.mod").digest("base64")}`;
-const tsgoPath = "github.com/microsoft/typescript-go";
-const tsgoPackage = `${tsgoPath}/cmd/tsgo`;
+const tsgoPath = "github.com/microsoft/TypeScript/tsc";
+const tsgoPackage = `${tsgoPath}/cmd/tsc`;
 const tsgoSum = `h1:${createHash("sha256").update("typescript-go zip").digest("base64")}`;
 const tsgoGoModSum = `h1:${createHash("sha256").update("typescript-go go.mod").digest("base64")}`;
 
@@ -40,7 +40,7 @@ const selectedPackages = [
   ["tools/tsonic/packages/source-core", "@tsonic/source-core"],
   ["tools/tsonic/packages/target-api", "@tsonic/target-api"],
   ["tools/tsonic-typescript", "@tsonic/target-typescript"],
-  ["tools/tsonic/packages/tsts", "@tsonic/tsts"],
+  ["tools/tsts-legacy/packages/tsts", "@tsonic/tsts"],
   ["tools/typescript-runtime", "@tsonic/typescript-runtime"],
 ];
 
@@ -67,7 +67,7 @@ const packageDependencies = new Map([
   }],
 ]);
 
-export async function createToolchainFixture(prefix) {
+export async function createToolchainFixture(prefix, selection = {}) {
   await mkdir(scratchRoot, { recursive: true });
   const repositoryRoot = await mkdtemp(join(scratchRoot, prefix));
   runGit(repositoryRoot, ["init", "--quiet"]);
@@ -81,7 +81,7 @@ export async function createToolchainFixture(prefix) {
   await writeFile(join(repositoryRoot, "gotots.json"), `${JSON.stringify({
     schemaVersion: 4,
     distribution: { root: "tools/gotots" },
-    source: { root: "vendor/typescript-go", package: "./cmd/tsgo", mode: "main" },
+    source: { root: "vendor/typescript-go/tsc", package: "./cmd/tsc", mode: "main", ...selection },
     go: { goos: "linux", goarch: "amd64", cgo: false, tags: ["noasm"] },
     semantics: { integers: "number", evaluationOrder: "direct" },
     providers: { standardLibrary: true, externals: true },
@@ -131,7 +131,7 @@ export async function createToolchainFixture(prefix) {
   await mkdir(join(goRoot, "pkg", "tool", "linux_amd64"), { recursive: true });
   await mkdir(join(goRoot, "src"), { recursive: true });
   await mkdir(join(goRoot, "libexec"), { recursive: true });
-  await writeFile(join(goRoot, "VERSION"), "go1.26.4\n", "utf8");
+  await writeFile(join(goRoot, "VERSION"), "go1.28-devel_12345678 Fri Dec 11 16:23:03 2026 -0800\n", "utf8");
   await writeFile(join(goRoot, "src", "identity.txt"), "fixture Go source\n", "utf8");
   await symlink("VERSION", join(goRoot, "version-link"));
   await symlink("src", join(goRoot, "source-link"));
@@ -242,9 +242,11 @@ async function createPackage(root, name) {
   }, undefined, 2)}\n`, "utf8");
   await writeFile(join(root, "tsconfig.json"), "{}\n", "utf8");
   if (name === "@tsonic/tsts") {
-    await mkdir(join(root, "dist/src"), { recursive: true });
-    await writeFile(join(root, "dist/src/index.js"), 'export const identity = "@tsonic/tsts:A";\n');
-    await writeFile(join(root, "dist/src/index.d.ts"), 'export declare const identity: string;\n');
+    await mkdir(join(root, "tools", "package"), { recursive: true });
+    await writeFile(join(root, "tools", "package", "copy-bundled-libraries.mjs"), `
+      import { readFileSync } from "node:fs";
+      readFileSync(new URL("../../dist/src/index.js", import.meta.url));
+    `);
   }
 }
 
@@ -267,10 +269,22 @@ async function createDistributionInputs(repositoryRoot) {
   })}\n`, "utf8");
   await writeFile(join(runtime, "array.ts"), "export const array = 1;\n", "utf8");
   await writeFile(join(runtime, "tsconfig.json"), "{}\n", "utf8");
-  const vendor = join(repositoryRoot, "vendor", "typescript-go");
-  await mkdir(join(vendor, "cmd", "tsgo"), { recursive: true });
-  await writeFile(join(vendor, "cmd", "tsgo", "main.go"), "package main\n\nfunc main() {}\n", "utf8");
-  await writeFile(join(vendor, "go.mod"), moduleText("fixture.invalid/typescript-go"), "utf8");
+  for (const [input, source] of [
+    ["print/ast.json", "tools/scripts/tsc/ast.json"],
+    ["protocol.ts", "packages/typescript/src/api/node/protocol.ts"],
+    ["nodeflags.go", "tsc/internal/ast/nodeflags.go"],
+  ]) {
+    const wire = join(repositoryRoot, "tools/tsts-legacy/packages/tsts/schema/tsgo", input);
+    const upstream = join(repositoryRoot, "vendor/typescript-go", source);
+    for (const path of [wire, upstream]) {
+      await mkdir(dirname(path), { recursive: true });
+      await writeFile(path, source);
+    }
+  }
+  const vendor = join(repositoryRoot, "vendor", "typescript-go", "tsc");
+  await mkdir(join(vendor, "cmd", "tsc"), { recursive: true });
+  await writeFile(join(vendor, "cmd", "tsc", "main.go"), "package main\n\nfunc main() {}\n", "utf8");
+  await writeFile(join(vendor, "go.mod"), moduleText(tsgoPath), "utf8");
   await writeFile(join(vendor, "go.sum"), sumText(), "utf8");
 }
 
@@ -279,7 +293,7 @@ async function createGoToTsPin(repositoryRoot, vendorGitlink) {
   const version = tsgoVersion(vendorGitlink);
   await writeFile(
     join(root, "go.mod"),
-    `${moduleText("fixture.invalid/gotots")}\nrequire (\n\tgithub.com/microsoft/typescript-go ${version} // indirect\n)\n\ntool github.com/microsoft/typescript-go/cmd/tsgo\n`,
+    `${moduleText("fixture.invalid/gotots")}\nrequire (\n\tgithub.com/microsoft/TypeScript/tsc ${version} // indirect\n)\n\ntool github.com/microsoft/TypeScript/tsc/cmd/tsc\n`,
     "utf8",
   );
   await writeFile(join(root, "go.sum"), sumText(), "utf8");
@@ -290,8 +304,8 @@ async function createGoToTsPin(repositoryRoot, vendorGitlink) {
   await mkdir(dirname(schema), { recursive: true });
   await writeFile(schema, `${JSON.stringify({
     schemaVersion: 1,
-    module: "github.com/microsoft/typescript-go",
-    toolPackage: "github.com/microsoft/typescript-go/cmd/tsgo",
+    module: "github.com/microsoft/TypeScript/tsc",
+    toolPackage: "github.com/microsoft/TypeScript/tsc/cmd/tsc",
     toolVersion: version,
     toolSum: tsgoSum,
     revision: vendorGitlink,
@@ -315,13 +329,14 @@ async function createGoModuleCache(root, vendorGitlink) {
     version: tsgoVersion(vendorGitlink),
     sum: tsgoSum,
     goMod: moduleText(tsgoPath),
-    files: { "cmd/tsgo/main.go": "package main\n\nfunc main() {}\n" },
+    files: { "cmd/tsc/main.go": "package main\n\nfunc main() {}\n" },
   });
 }
 
 async function createCachedModule(root, selected) {
-  const source = join(root, `${selected.path}@${selected.version}`);
-  const metadata = join(root, "cache", "download", selected.path, "@v");
+  const cachePath = selected.path.replace(/[A-Z]/gu, letter => "!" + letter.toLowerCase());
+  const source = join(root, `${cachePath}@${selected.version}`);
+  const metadata = join(root, "cache", "download", cachePath, "@v");
   await mkdir(source, { recursive: true });
   await mkdir(metadata, { recursive: true });
   await writeFile(join(source, "go.mod"), selected.goMod, "utf8");
@@ -343,7 +358,7 @@ function moduleText(name, requireDependency = true) {
   const requirement = requireDependency
     ? `\nrequire ${dependencyPath} ${dependencyVersion}\n`
     : "";
-  return `module ${name}\n\ngo 1.26.4\n${requirement}`;
+  return `module ${name}\n\ngo 1.27\n${requirement}`;
 }
 
 function sumText() {
@@ -382,8 +397,9 @@ const controlPath = join(cache, "fixture-control.json");
 const control = existsSync(controlPath) ? JSON.parse(readFileSync(controlPath, "utf8")) : {};
 const moduleRoot = join(cache, modulePath + "@" + version);
 const metadataRoot = join(cache, "cache", "download", modulePath, "@v");
-const toolModuleRoot = join(cache, toolModulePath + "@" + toolVersion);
-const toolMetadataRoot = join(cache, "cache", "download", toolModulePath, "@v");
+const toolCachePath = "github.com/microsoft/!type!script/tsc";
+const toolModuleRoot = join(cache, toolCachePath + "@" + toolVersion);
+const toolMetadataRoot = join(cache, "cache", "download", toolCachePath, "@v");
 const moduleRecord = (sum = selectedSum) => ({
   Path: modulePath, Version: version, Dir: moduleRoot,
   GoMod: join(metadataRoot, version + ".mod"), Sum: sum, GoModSum: selectedGoModSum,
@@ -393,17 +409,17 @@ const toolModuleRecord = () => ({
   GoMod: join(toolMetadataRoot, toolVersion + ".mod"), Sum: toolSum, GoModSum: toolGoModSum,
 });
 if (args[0] === "version" && args[1] === "-m") {
-  process.stdout.write(args[2] + ": go1.26.4\\n");
+  process.stdout.write(args[2] + ": go1.28-devel_12345678 Fri Dec 11 16:23:03 2026 -0800\\n");
   process.stdout.write("\\tpath\\t" + toolPackage + "\\n");
   process.stdout.write("\\tmod\\t" + toolModulePath + "\\t" + toolVersion + "\\t" + toolSum + "\\n");
   process.exit(0);
 }
 if (args[0] === "version") {
-  process.stdout.write("go version go1.26.4 linux/amd64\\n");
+  process.stdout.write("go version go1.28-devel_12345678 Fri Dec 11 16:23:03 2026 -0800 linux/amd64\\n");
   process.exit(0);
 }
 if (args[0] === "env" && args[1] === "-json") {
-  const values = { GOVERSION: "go1.26.4", GOROOT: root,
+  const values = { GOVERSION: "go1.28-devel_12345678 Fri Dec 11 16:23:03 2026 -0800", GOROOT: root,
     GOTOOLDIR: join(root, "pkg", "tool", "linux_amd64"), GOHOSTOS: "linux", GOHOSTARCH: "amd64" };
   process.stdout.write(JSON.stringify(Object.fromEntries(args.slice(2).map((name) => [name, values[name]]))));
   process.exit(0);
@@ -425,22 +441,22 @@ if (args[0] === "mod" && args[1] === "download") {
 if (args[0] === "mod" && args[1] === "edit" && args[2] === "-json") {
   process.stdout.write(JSON.stringify({
     Module: { Path: "fixture.invalid/gotots" },
-    Go: "1.26.4",
+    Go: "1.27",
     Require: [{
-      Path: "github.com/microsoft/typescript-go",
+      Path: "github.com/microsoft/TypeScript/tsc",
       Version: ${JSON.stringify(tsgoVersion(vendorGitlink))},
       Indirect: true,
     }],
     Replace: null,
-    Tool: [{ Path: "github.com/microsoft/typescript-go/cmd/tsgo" }],
+    Tool: [{ Path: "github.com/microsoft/TypeScript/tsc/cmd/tsc" }],
   }));
   process.exit(0);
 }
 if (args[0] === "list") {
   if (args.includes(toolPackage)) {
-    process.stdout.write(JSON.stringify({ ImportPath: toolPackage, Dir: join(toolModuleRoot, "cmd", "tsgo"), GoFiles: ["main.go"], Module: toolModuleRecord() }) + "\\n");
+    process.stdout.write(JSON.stringify({ ImportPath: toolPackage, Dir: join(toolModuleRoot, "cmd", "tsc"), GoFiles: ["main.go"], Module: toolModuleRecord() }) + "\\n");
   } else {
-    process.stdout.write(JSON.stringify({ ImportPath: "fixture.invalid/main/cmd/tsgo", Dir: join(process.cwd(), "cmd", "tsgo"), GoFiles: ["main.go"], Module: { Main: true, Dir: process.cwd() } }) + "\\n");
+    process.stdout.write(JSON.stringify({ ImportPath: "fixture.invalid/main/cmd/tsc", Dir: join(process.cwd(), "cmd", "tsc"), GoFiles: ["main.go"], Module: { Main: true, Dir: process.cwd() } }) + "\\n");
   }
   process.stdout.write(JSON.stringify({ ImportPath: modulePath, Dir: moduleRoot, GoFiles: ["dependency.go"], Module: moduleRecord() }) + "\\n");
   if (control.collision) process.stdout.write(JSON.stringify({ ImportPath: modulePath + "/collision", Dir: moduleRoot, GoFiles: ["dependency.go"], Module: moduleRecord("h1:BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB=") }) + "\\n");
@@ -451,11 +467,11 @@ if (args[0] === "build") {
   const target = args.at(-1);
   mkdirSync(dirname(output), { recursive: true });
   if (target === toolPackage) {
-    const expectedModule = "module tsts.invalid/tool-builder\\n\\ngo 1.26.4\\n\\nrequire " + toolModulePath + " " + toolVersion + "\\n";
+    const expectedModule = "module tsts.invalid/tool-builder\\n\\ngo 1.27\\n\\nrequire " + toolModulePath + " " + toolVersion + "\\n";
     if (readFileSync(join(process.cwd(), "go.mod"), "utf8") !== expectedModule ||
         readFileSync(join(process.cwd(), "go.sum"), "utf8") !== ${JSON.stringify(toolBuildSumText(vendorGitlink))} ||
         args.some((value) => value.includes("@")) || process.env.GOPROXY !== "off" ||
-        process.env.GOSUMDB !== "off" || process.env.GOFLAGS !== "-mod=readonly") {
+        process.env.GOSUMDB !== "off" || process.env.GOFLAGS !== "-mod=readonly -buildvcs=false") {
       process.stderr.write("unsealed TypeScript-Go build invocation\\n");
       process.exit(3);
     }
@@ -530,7 +546,7 @@ if (args.includes("ci")) {
   if (!prefix.includes("/tools/")) {
     const esbuild = join(prefix, "node_modules", "esbuild", "bin", "esbuild");
     mkdirSync(dirname(esbuild), { recursive: true });
-    writeFileSync(esbuild, "#!/usr/bin/env node\\nprocess.stdout.write('0.28.0\\\\n');\\n");
+    writeFileSync(esbuild, "#!/usr/bin/env node\\nprocess.stdout.write('0.28.2\\\\n');\\n");
     chmodSync(esbuild, 0o755);
   }
   if (prefix.endsWith("/tools/gotots/gostdlib")) {
@@ -545,6 +561,8 @@ if (args.includes("ci")) {
   process.exit(0);
 }
 if (args.includes("core:resolve")) {
+  const nested = spawnSync("npm", ["--version"], { encoding: "utf8", env: process.env });
+  if (nested.status !== 0 || nested.stdout.trim() !== "10.0.0") process.exit(3);
   for (const [name, files, peerDependencies] of [
     ["@tsonic/core", ["lang.d.ts", "lang.js", "types.d.ts", "types.js"], {}],
     ["@gotots/abi", ["layout.d.ts", "layout.js"], { "@tsonic/core": "0.0.0" }],
@@ -556,22 +574,5 @@ if (args.includes("core:resolve")) {
   }
   process.exit(0);
 }
-if (!args.includes("build")) process.exit(2);
-const nested = spawnSync("npm", ["--version"], { encoding: "utf8", env: process.env });
-if (nested.status !== 0 || nested.stdout.trim() !== "10.0.0") process.exit(3);
-const roots = [prefix];
-for (const root of roots) {
-  const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
-  let selected = root;
-  while (selected !== dirname(selected)) {
-    try {
-      const identity = readFileSync(join(selected, "selection.txt"), "utf8").trim();
-      const entry = resolve(root, manifest.main);
-      mkdirSync(dirname(entry), { recursive: true });
-      writeFileSync(entry, "export const identity = " + JSON.stringify(manifest.name + ":" + identity) + ";\\n");
-      writeFileSync(entry.replace(/\\.js$/u, ".d.ts"), "export declare const identity: string;\\n");
-      break;
-    } catch { selected = dirname(selected); }
-  }
-}
+process.exit(2);
 `;

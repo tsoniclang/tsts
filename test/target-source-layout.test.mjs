@@ -4,8 +4,31 @@ import test from "node:test";
 import {
   canonicalTargetSourcePath,
   createTargetSourceLayout,
+  selectTargetAssembly,
   withProviderDeclarationArtifacts,
 } from "../scripts/target-source-layout.mjs";
+
+test("the selected input fixes its own roots, runner and acceptance", () => {
+  const rows = { compiler: { pointerKeyMapCount: 74 }, scalar: { pointerKeyMapCount: 0 } };
+  const compiler = selectTargetAssembly("/repo", "compiler", rows);
+  const scalar = selectTargetAssembly("/repo", "scalar", rows);
+  assert.deepEqual(compiler, {
+    canonicalRoot: "/repo/.temp/generated",
+    targetRoot: "/repo/.temp/target",
+    runnerSource: "/repo/assembly/runner.ts",
+    acceptance: rows.compiler,
+  });
+  assert.deepEqual(scalar, {
+    canonicalRoot: "/repo/.temp/scalar/canonical",
+    targetRoot: "/repo/.temp/scalar/target",
+    runnerSource: "/repo/test/scalar/runner.ts",
+    acceptance: rows.scalar,
+  });
+  assert.throws(() => { scalar.targetRoot = compiler.targetRoot; }, TypeError);
+  for (const subject of [compiler.canonicalRoot, scalar.runnerSource, "other", undefined]) {
+    assert.throws(() => selectTargetAssembly("/repo", subject, rows), /Unknown target assembly/u);
+  }
+});
 
 test("target source layout roots every canonical module exactly once", () => {
   const layout = createTargetSourceLayout([
