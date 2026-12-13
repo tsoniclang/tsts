@@ -12,7 +12,7 @@
   },
   "acceptance": {
     "pointerKeyMapCount": 74,
-    "dominatingNilCheckEliminationCount": 7852,
+    "dominatingNilCheckEliminationCount": 7873,
     "sourcePrimitiveTypeReferenceCount": 16356,
     "sourcePrimitiveImportBindingCount": 93
   },

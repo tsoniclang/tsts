@@ -161,7 +161,7 @@ measured target optimizations. These values never select source or permit an
 optimization: the target decides solely from finalized facts and emits its own
 count. TSTS exact-joins that count before installing output. The current pinned
 product accepts exactly 74 complete canonical pointer-key map rewrites and
-7,852 eliminated dominated nil checks. It also accepts exactly 16,356 neutral
+7,873 eliminated dominated nil checks. It also accepts exactly 16,356 neutral
 primitive type-reference rewrites and 93 fully consumed type-only marker
 bindings. A source, compiler, or target-pin change that produces any other
 denominator must be re-reviewed and recertified rather than silently widening
@@ -171,8 +171,8 @@ or primitive-evidence join preserves the unpublished printed candidate for
 inspection and leaves the previously published product untouched.
 
 Of these pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,532 candidate nil checks, 45,747 remain outside the
-optimization. The other 10,785 include 2,933 first checks that remain in
+the checker. Of 56,532 candidate nil checks, 45,717 remain outside the
+optimization. The other 10,815 include 2,942 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 
@@ -284,6 +284,9 @@ labeled tuple spreads into a fixed-arity call, both with matching elements
 and with a wrong element type, to exercise the checker's synthetic arguments.
 Project mode must load a real configuration, find its inputs, resolve an
 import and produce the exact JavaScript, declaration and source map files.
+Incremental project checks require identical cold file lists and bytes,
+including the build state. Both compilers must reuse their own state and the
+other compiler's state without emitting files, diagnostics or changing bytes.
 Generation, typecheck, startup, minimal-compilation time, peak RSS, source
 size, and output size are reported at the exact pins.
 

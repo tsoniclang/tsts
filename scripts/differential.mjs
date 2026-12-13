@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 
@@ -57,48 +57,65 @@ function relativeFiles(root, directory = "") {
   return result.sort(compareCodeUnits);
 }
 
-async function verifyEmit(inputs, expectedFiles) {
+function compareInvocations(label, native, generated) {
+  assert.equal(native.signal, null, `${label}: native compiler was terminated`);
+  assert.equal(generated.signal, null, `${label}: generated compiler was terminated`);
+  assert.equal(generated.status, native.status, `${label}: exit status differs`);
+  assert.equal(generated.stdout, native.stdout, `${label}: stdout differs`);
+  assert.equal(generated.stderr, native.stderr, `${label}: stderr differs`);
+}
+
+function snapshot(output, expectedFiles) {
+  const files = relativeFiles(output);
+  assert.deepEqual(files, expectedFiles, "emit: unexpected fixture outputs");
+  return files.map(path => readFileSync(join(output, path)));
+}
+
+async function verifyEmit(inputs, expectedFiles, incremental = false) {
   const scratchRoot = join(repositoryRoot, ".temp", "differential");
   mkdirSync(scratchRoot, { recursive: true });
   const runRoot = mkdtempSync(join(scratchRoot, "emit-"));
-  const nativeOutput = join(runRoot, "native");
-  const generatedOutput = join(runRoot, "generated");
-  mkdirSync(nativeOutput);
-  mkdirSync(generatedOutput);
-  const commonArguments = ["--pretty", "false", ...inputs];
-  const native = execute(nativeCompiler, [
-    ...commonArguments,
-    "--singleThreaded",
-    "--outDir",
-    nativeOutput,
-  ]);
-  const generated = execute(process.execPath, [
-    generatedCompiler,
-    ...commonArguments,
-    "--outDir",
-    generatedOutput,
-  ]);
-  assert.equal(native.signal, null, "emit: native compiler was terminated");
-  assert.equal(generated.signal, null, "emit: generated compiler was terminated");
+  const output = join(runRoot, "out");
+  const common = ["--pretty", "false", ...inputs, "--outDir", output];
+  if (incremental) {
+    common.push("--incremental", "--tsBuildInfoFile", join(output, "tsconfig.tsbuildinfo"), "--listEmittedFiles");
+  }
+  const runNative = () => execute(nativeCompiler, [...common, "--singleThreaded"]);
+  const runGenerated = () => execute(process.execPath, [generatedCompiler, ...common]);
+  mkdirSync(output);
+  const native = runNative();
   assert.equal(native.status, 0, native.stdout + native.stderr);
-  assert.equal(generated.status, native.status, "emit: exit status differs");
-  assert.equal(generated.stdout, native.stdout, "emit: stdout differs");
-  assert.equal(generated.stderr, native.stderr, "emit: stderr differs");
-  assert.equal(native.status, 0, "emit: valid fixture did not compile");
-
-  const nativeFiles = relativeFiles(nativeOutput);
-  const generatedFiles = relativeFiles(generatedOutput);
-  assert.deepEqual(generatedFiles, nativeFiles, "emit: output file set differs");
-  assert.deepEqual(nativeFiles, expectedFiles, "emit: unexpected fixture outputs");
-  for (const relative of nativeFiles) {
-    assert.deepEqual(
-      readFileSync(join(generatedOutput, relative)),
-      readFileSync(join(nativeOutput, relative)),
-      `emit: ${relative} differs`,
-    );
+  const expected = snapshot(output, expectedFiles);
+  function verifyFiles(label) {
+    const actual = snapshot(output, expectedFiles);
+    for (const [index, path] of expectedFiles.entries()) {
+      assert.equal(actual[index].equals(expected[index]), true, `${label}: ${path} differs`);
+    }
+  }
+  function verifyWarm(label, run) {
+    const result = run();
+    assert.equal(result.signal, null, `${label}: terminated`);
+    assert.equal(result.status, 0, `${label}: compilation failed`);
+    assert.equal(result.stdout, "", `${label}: unchanged project emitted files`);
+    assert.equal(result.stderr, "", `${label}: unexpected errors`);
+    verifyFiles(label);
+  }
+  if (incremental) {
+    assert.notEqual(native.stdout, "", "incremental: native cold run did not emit");
+    verifyWarm("native reuse", runNative);
+    verifyWarm("generated reading native state", runGenerated);
+  }
+  renameSync(output, join(runRoot, "native"));
+  mkdirSync(output);
+  const generated = runGenerated();
+  compareInvocations("emit", native, generated);
+  verifyFiles("emit");
+  if (incremental) {
+    verifyWarm("generated reuse", runGenerated);
+    verifyWarm("native reading generated state", runNative);
   }
   console.log(
-    `emit: ${nativeFiles.length} byte-identical file(s) native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
+    `${incremental ? "incremental + cross-reuse" : "emit"}: ${expectedFiles.length} byte-identical file(s) native=${native.elapsedMilliseconds}ms generated=${generated.elapsedMilliseconds}ms`,
   );
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
 }
@@ -109,11 +126,7 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
   const native = execute(nativeCompiler, [...compilerArguments, "--singleThreaded"]);
   const generated = execute(process.execPath, [generatedCompiler, ...compilerArguments]);
 
-  assert.equal(native.signal, null, `${fixture}: native compiler was terminated`);
-  assert.equal(generated.signal, null, `${fixture}: generated compiler was terminated`);
-  assert.equal(generated.status, native.status, `${fixture}: exit status differs`);
-  assert.equal(generated.stdout, native.stdout, `${fixture}: stdout differs`);
-  assert.equal(generated.stderr, native.stderr, `${fixture}: stderr differs`);
+  compareInvocations(fixture, native, generated);
   if (fixture === "valid") {
     assert.equal(native.status, 0, "valid fixture did not compile");
     await verifyEmit([source], ["main.js"]);
@@ -127,7 +140,7 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
   );
 }
 
-await verifyEmit(
-  ["--project", join(repositoryRoot, "test", "fixtures", "project")],
-  ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"],
-);
+const project = ["--project", join(repositoryRoot, "test", "fixtures", "project")];
+const artifacts = ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"];
+await verifyEmit(project, artifacts);
+await verifyEmit(project, [...artifacts, "tsconfig.tsbuildinfo"], true);
