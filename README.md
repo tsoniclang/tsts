@@ -64,8 +64,12 @@ without changing the installed tools.
 
 ```sh
 git submodule update --init --recursive
+npm ci
 npm run build
 ```
+
+Run `npm ci` after a lockfile change as well. The assembly tests use the
+local esbuild binary before the product constructs its sealed toolchain.
 
 Canonical Tsonic-flavored TypeScript is sealed in `.temp/generated`.
 TypeScript-target output is written to `.temp/target`.
