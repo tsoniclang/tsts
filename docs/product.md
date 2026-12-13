@@ -164,7 +164,7 @@ the target's independent decisions; they never select an optimization.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,873 | 16,356 | 93 | 348 |
+| Compiler | 74 | 7,872 | 16,356 | 93 | 348 |
 | Scalar increment | 0 | 0 | 19 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -175,8 +175,8 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,532 candidate nil checks, 45,717 remain outside the
-optimization. The other 10,815 include 2,942 first checks that remain in
+the checker. Of 56,518 candidate nil checks, 45,705 remain outside the
+optimization. The other 10,813 include 2,941 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 
@@ -250,7 +250,7 @@ The generated package implementation and every generated package body are
 absent when the bundle is selected. Consumers retain ordinary generated
 imports and source-facing signatures.
 
-Performance substitutions for product-only hot paths are complete callable
+Product-specific scheduling and hot-path substitutions are complete callable
 body replacements under `implementations/`. Each one exact-joins the
 load-owned selected-source snapshot, canonical Go callable identity, generated
 TypeScript signature, and canonical source-body digest before the translated
@@ -260,7 +260,24 @@ GoToTS or TypeScript-target profile. Neither class may patch generated text:
 its result becomes visible only by regenerating the complete transient product
 and passing the differential gates.
 
-The selected callable set is exactly `Arena.New` and `LinkStore.Get`.
+Each schema-4 callable contract declares the exact source helpers its
+implementation needs. The scheduler names the eight original methods it
+calls. The core replacements require none. No helper is selected by its
+TypeScript spelling or by a wildcard.
+
+The project build scheduler selects `Orchestrator.buildOrCleanOrder`. The
+native CLI starts a goroutine that waits on each task's completion before
+reporting in project order. An immediate serial call would block before
+starting the first builder. The synchronous CLI calls the generated
+`rangeTasks` and `buildOrCleanProject` in dependency schedule order, then
+receives completed tasks and calls the generated report methods in the
+requested order. It retains each pending task result until its turn. Private
+overlap of reporting and building is not observable in the supported CLI;
+task channels, cancellation, circularity, diagnostics and final status are
+not replaced by a second project builder. The ordinary Go channel contract
+still rejects operations that would block.
+
+The two core substitutions are `Arena.New` and `LinkStore.Get`.
 `Arena.New` returns
 one fresh zero-valued pointer cell directly: its Go backing slice is private,
 its capacity and allocation order are unobservable, and retaining the same

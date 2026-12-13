@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 3,
+  "schemaVersion": 4,
   "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
   "package": {
     "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
@@ -42,6 +42,7 @@
       "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.Arena[T]|name=New",
       "sourceSignature": "func() *T|params=|results=",
       "sourceBodyDigest": "b0cc481f9269325fd81af5b454b7a838f89ece73e5aeac767dee03265a48572d",
+      "sourceDependencies": [],
       "variant": "kernel",
       "export": "arenaNew"
     },
@@ -49,6 +50,7 @@
       "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.LinkStore[K, V]|name=Get",
       "sourceSignature": "func(key K) *V|params=key|results=",
       "sourceBodyDigest": "d40d019ea9ca67d5ba966cad2efbbf67e8f93a4c50a1d8a680de5e4fd6aac873",
+      "sourceDependencies": [],
       "variant": "kernel",
       "export": "linkStoreGet"
     }

@@ -32,6 +32,7 @@
       "implementations/xxh3/contract.json"
     ],
     "callables": [
+      "implementations/build-order/contract.json",
       "implementations/hotpaths/core/contract.json"
     ]
   },

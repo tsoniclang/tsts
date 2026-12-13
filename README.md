@@ -29,7 +29,10 @@ The selected product uses GoToTS's one fixed synchronous serial execution
 contract. The TypeScript target performs pointer, scalar, and representation
 lowering only; it does not run a post-generation effect analysis or repair
 callable execution. Any provider-facing asynchronous contract and any reached
-operation that would require suspension fail before publication.
+operation that would require suspension fail before publication. In project
+builds, the certified schedule finishes builders before collecting their
+results in report order. The generated compiler still owns graph ordering,
+building, cleaning, diagnostics and incremental state.
 
 Required target-neutral primitive facts are concretized by exact checked-node
 identity (`int64` to `bigint`, narrower numeric primitives to `number`, and so
@@ -120,4 +123,6 @@ npm run check
 ```
 
 That command regenerates into `.temp/`, strict-typechecks the complete product,
-and performs runtime parity against pinned native TS-Go.
+and performs runtime parity against pinned native TS-Go. This includes
+incremental state reuse in both directions and `--build` with project
+references, a dependency edit, errors, cleaning and a reference cycle.

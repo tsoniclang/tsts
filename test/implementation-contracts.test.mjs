@@ -83,7 +83,7 @@ test("callable implementations use exact source and body identities", async () =
     const contractRoot = dirname(contractPath);
     const contract = await readJson(contractPath);
     assert.deepEqual(contract.compilation, product.semantics, relativeContract);
-    assert.equal(contract.schemaVersion, 3, relativeContract);
+    assert.equal(contract.schemaVersion, 4, relativeContract);
     assert.match(contract.sourceProgramDigest, /^[0-9a-f]{64}$/u);
     sourcePrograms.add(contract.sourceProgramDigest);
     assert.match(contract.output, /^implementations\/tsts\/.+\.ts$/u);
@@ -120,6 +120,8 @@ test("callable implementations use exact source and body identities", async () =
       identities.add(callable.sourceIdentity);
       assert.match(callable.sourceBodyDigest, /^[0-9a-f]{64}$/u);
       assert.ok(callable.sourceSignature.length > 0);
+      assert.deepEqual(callable.sourceDependencies, [...new Set(callable.sourceDependencies)].sort());
+      assert.ok(!callable.sourceDependencies.includes(callable.sourceIdentity));
       assert.ok(callable.export.length > 0);
       assert.ok(callable.variant === "source" || callable.variant === "kernel");
     }

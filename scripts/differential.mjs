@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { performance } from "node:perf_hooks";
 
@@ -120,6 +120,70 @@ async function verifyEmit(inputs, expectedFiles, incremental = false) {
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
 }
 
+async function verifySolutionBuild() {
+  const scratch = mkdtempSync(join(repositoryRoot, ".temp", "solution-"));
+  const projectRoot = join(scratch, "project");
+  const output = join(projectRoot, "out");
+  const sources = join(repositoryRoot, "test", "fixtures");
+  const units = ["labels", "main", "peer"];
+  const files = units.flatMap(unit => [
+    `${unit}.d.ts`, `${unit}.js`, `${unit}.tsbuildinfo`,
+  ]);
+  function configure(unit, dependencies) {
+    writeFileSync(join(projectRoot, `${unit}.json`), JSON.stringify({
+      compilerOptions: {
+        strict: true, composite: true, target: "ES2022", module: "ESNext",
+        moduleResolution: "Bundler", types: [], noEmitOnError: true, outDir: "./out",
+      },
+      files: [`${unit}.ts`],
+      references: dependencies.map(name => ({ path: `./${name}.json` })),
+    }));
+  }
+  function run(launch) {
+    mkdirSync(projectRoot);
+    for (const unit of units) {
+      const source = unit === "peer"
+        ? join(sources, "valid", "main.ts")
+        : join(sources, "project", "src", `${unit}.ts`);
+      copyFileSync(source, join(projectRoot, `${unit}.ts`));
+      configure(unit, unit === "main" ? ["labels"] : []);
+    }
+    const args = ["--build", join(projectRoot, "main.json"), join(projectRoot, "peer.json"), "--pretty", "false"];
+    function build(label, clean = false) {
+      const result = launch([...args, clean ? "--clean" : "--listEmittedFiles"]);
+      return { label, result, bytes: snapshot(output, clean ? [] : files) };
+    }
+    const initial = build("initial");
+    const unchanged = build("unchanged");
+    writeFileSync(join(projectRoot, "labels.ts"), 'export type State = "done";\nexport function label(state: State): string { return state; }\n');
+    const changed = build("changed");
+    copyFileSync(join(sources, "semantic", "main.ts"), join(projectRoot, "peer.ts"));
+    const invalid = build("invalid");
+    const cleaned = build("clean", true);
+    configure("labels", ["main"]);
+    const cycle = launch(args);
+    return { steps: [initial, unchanged, changed, invalid, cleaned], cycle };
+  }
+  const native = run(args => execute(nativeCompiler, [...args, "--singleThreaded"]));
+  renameSync(projectRoot, join(scratch, "native"));
+  const generated = run(args => execute(process.execPath, [generatedCompiler, ...args]));
+  for (const [index, { label, result, bytes }] of native.steps.entries()) {
+    const actual = generated.steps[index];
+    compareInvocations(`build ${label}`, result, actual.result);
+    assert.equal(result.status === 0, label !== "invalid", `build ${label}: ${result.stdout}`);
+    for (const [position, expected] of bytes.entries()) {
+      assert.ok(actual.bytes[position].equals(expected), `build ${label}: ${files[position]} differs`);
+    }
+  }
+  assert.equal(native.steps[1].result.stdout, "", "unchanged build must not emit");
+  assert.ok(!native.steps[0].bytes[0].equals(native.steps[2].bytes[0]), "edit must change the library declaration");
+  assert.match(native.steps[3].result.stdout, /TS2322:/u);
+  compareInvocations("build cycle", native.cycle, generated.cycle);
+  assert.match(native.cycle.stdout, /TS6202:/u);
+  await removeSuccessfulScratchTree(repositoryRoot, scratch);
+  console.log("build: referenced projects, reuse, edit, diagnostic, clean and cycle match");
+}
+
 for (const fixture of ["valid", "syntax", "semantic"]) {
   const source = join(repositoryRoot, "test", "fixtures", fixture, "main.ts");
   const compilerArguments = ["--noEmit", "--pretty", "false", source];
@@ -144,3 +208,4 @@ const project = ["--project", join(repositoryRoot, "test", "fixtures", "project"
 const artifacts = ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"];
 await verifyEmit(project, artifacts);
 await verifyEmit(project, [...artifacts, "tsconfig.tsbuildinfo"], true);
+await verifySolutionBuild();
