@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "distribution": {
     "root": "../../tools/gotots"
   },
@@ -23,8 +23,7 @@
     "externals": false
   },
   "implementations": {
-    "packages": [],
-    "callables": []
+    "packages": []
   },
   "output": {
     "directory": "../../.temp/scalar/canonical"

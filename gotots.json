@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 4,
+  "schemaVersion": 5,
   "distribution": {
     "root": "tools/gotots"
   },
@@ -31,10 +31,7 @@
       "implementations/x-sys-unix/contract.json",
       "implementations/xxh3/contract.json"
     ],
-    "callables": [
-      "implementations/build-order/contract.json",
-      "implementations/hotpaths/core/contract.json"
-    ]
+    "root": "implementations/callables"
   },
   "output": {
     "directory": ".temp/generated"

@@ -118,7 +118,7 @@ assert.equal(oracle.stdout, selected.expected);
 const distribution = await createDistributionWorkspace(toolchain, join(runRoot, "distribution"));
 const config = join(runRoot, "gotots.json");
 await writeFile(config, JSON.stringify({
-  schemaVersion: 4,
+  schemaVersion: 5,
   distribution: { root: distribution },
   source: { root: sourceRoot, package: selected.package, mode: selected.mode },
   go: toolchain.manifest.profile,

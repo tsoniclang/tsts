@@ -1,0 +1,13 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "The synchronous single-threaded CLI finishes the selected builders before reporting their results, instead of starting a reporting goroutine before the builders. Only the private overlap of construction and reporting is removed.",
+  "preservedObservables": [
+    "Use the generated dependency schedule and build or clean each selected project once",
+    "Consume completed tasks in the original report order, including cycle errors, cancellation and final statistics",
+    "Match the native single-threaded CLI exit status, diagnostic streams and generated files"
+  ],
+  "evidence": [
+    "Exact source-program, method body, signature and checked implementation certification",
+    "Differential project builds, no-change reuse, edits, reporting order and cleanup against the pinned native compiler"
+  ]
+}

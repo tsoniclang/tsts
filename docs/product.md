@@ -265,7 +265,17 @@ GoToTS or TypeScript-target profile. Neither class may patch generated text:
 its result becomes visible only by regenerating the complete transient product
 and passing the differential gates.
 
-Each schema-4 callable contract declares the exact source helpers its
+The callable root is `implementations/callables`. Each directly exported
+function carries one fully qualified `@go import/path#declaration` JSDoc tag.
+Methods identify the declared value or pointer receiver; `kernel` requests
+the generic kernel ABI. Adjacent envelope files describe bounded intentional
+differences, not selection. The one generated `implementations.lock.json`
+is reviewed with changes to these modules or their selected Go snapshot.
+The pinned toolchain's `gotots implementations check` never modifies it.
+Use `gotots implementations update` with the same source and tool selection
+as generation, then review and run the complete product gates.
+
+Each schema-5 callable contract declares via qualified `@goUses` tags the exact source helpers its
 implementation needs. The scheduler names the eight original methods it
 calls. The core replacements require none. No helper is selected by its
 TypeScript spelling or by a wildcard.

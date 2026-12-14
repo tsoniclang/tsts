@@ -1,0 +1,120 @@
+{
+  "modules": [
+    {
+      "schemaVersion": 5,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/execute/build",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "015576f420a241e070a46ec622621a6d2d241eb236ae4e669df2ed1881011c87",
+      "source": "tsts/build-order.ts",
+      "output": "implementations/tsts/build-order.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The synchronous single-threaded CLI finishes the selected builders before reporting their results, instead of starting a reporting goroutine before the builders. Only the private overlap of construction and reporting is removed.",
+        "preservedObservables": [
+          "Use the generated dependency schedule and build or clean each selected project once",
+          "Consume completed tasks in the original report order, including cycle errors, cancellation and final statistics",
+          "Match the native single-threaded CLI exit status, diagnostic streams and generated files"
+        ],
+        "evidence": [
+          "Exact source-program, method body, signature and checked implementation certification",
+          "Differential project builds, no-change reuse, edits, reporting order and cleanup against the pinned native compiler"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=buildOrCleanOrder",
+          "sourceSignature": "func(ctx context.Context, order []*github.com/microsoft/TypeScript/tsc/internal/execute/build.BuildTask) *github.com/microsoft/TypeScript/tsc/internal/execute/build.OrchestratorResult|params=ctx,order|results=",
+          "sourceBodyDigest": "b9ad64c01ed8233160ea1af6e232175b79f244a6ebe1117cf756a30c9ae24e05",
+          "sourceDependencies": [
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.BuildTask|name=report",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.OrchestratorResult|name=report",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=buildOrCleanProject",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=computeScheduleOrder",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=createBuilderStatusReporter",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=createDiagnosticReporter",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=rangeTasks",
+            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=relativeFileName"
+          ],
+          "variant": "source",
+          "export": "buildOrCleanOrder"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 5,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "876c38db93e38e8fc08dd8ff1b7b5c5c954500505befca357b5336a9085cc0a4",
+      "source": "tsts/core-hotpaths.ts",
+      "output": "implementations/tsts/core-hotpaths.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "Arena.New and LinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data; the private backing-slice capacity, growth, and allocation layout are not product-observable.",
+        "preservedObservables": [
+          "A nil Arena or LinkStore receiver raises the canonical Go nil-pointer runtime failure",
+          "Every successful allocation returns a distinct nonnil zero-valued pointer with stable alias identity and mutation",
+          "Repeated LinkStore lookup returns the same pointer and distinct keys receive distinct pointers",
+          "Generated compiler exit status stdout stderr and emitted TypeScript remain equivalent to pinned native TS-Go"
+        ],
+        "evidence": [
+          "Exact selected declaration signature and canonical source-body digest certification",
+          "Native-Go versus generated-TypeScript nil-receiver differential",
+          "Generated hot-path zero alias identity and distinct-allocation contract tests",
+          "Pinned TS-Go valid syntax-error semantic-error and emit runtime differential"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.Arena[T]|name=New",
+          "sourceSignature": "func() *T|params=|results=",
+          "sourceBodyDigest": "b0cc481f9269325fd81af5b454b7a838f89ece73e5aeac767dee03265a48572d",
+          "sourceDependencies": [],
+          "variant": "kernel",
+          "export": "arenaNew"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.LinkStore[K, V]|name=Get",
+          "sourceSignature": "func(key K) *V|params=key|results=",
+          "sourceBodyDigest": "d40d019ea9ca67d5ba966cad2efbbf67e8f93a4c50a1d8a680de5e4fd6aac873",
+          "sourceDependencies": [],
+          "variant": "kernel",
+          "export": "linkStoreGet"
+        }
+      ]
+    }
+  ]
+}

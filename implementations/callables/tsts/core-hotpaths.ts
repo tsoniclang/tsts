@@ -8,6 +8,7 @@ import type { Arena } from "../../modules/github.com/microsoft/!type!script/tsc/
 import { GoPanic } from "@gotots/runtime/panic.js";
 import { allocatePointer, loadPointer } from "@tsonic/core/lang.js";
 
+/** @go github.com/microsoft/TypeScript/tsc/internal/core#(*Arena).New kernel */
 export function arenaNew<T>(
   arenaPointer: Pointer<Arena<T>> | undefined,
   _sliceCapacity: (slice: RuntimeSlice<GoContainerStorage<T>>) => int,
@@ -30,6 +31,7 @@ export function arenaNew<T>(
   return allocatePointer(zeroValue());
 }
 
+/** @go github.com/microsoft/TypeScript/tsc/internal/core#(*LinkStore).Get kernel */
 export function linkStoreGet<K, V>(
   storePointer: Pointer<LinkStore<K, V>> | undefined,
   _sliceCapacity: (slice: RuntimeSlice<GoContainerStorage<V>>) => int,
