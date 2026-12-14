@@ -78,7 +78,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "8bc1dbf66778c88b3b97d836d65a1d77c3becae01813feafd93525be20d2eefd",
+      "sourceDigest": "85f76b4ae86d28bafb2f5ad4c14356b89575ba091172a62599c216a090d5afb1",
       "source": "tsts/core-hotpaths.ts",
       "output": "implementations/tsts/core-hotpaths.ts",
       "equivalenceEnvelope": {

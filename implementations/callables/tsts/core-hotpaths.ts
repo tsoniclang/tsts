@@ -72,9 +72,8 @@ export function linkStoreGet<K, V>(
   return value;
 }
 
-const pageSize = 256;
 type Link<V> = Pointer<V> | undefined;
-type Page<V> = Pointer<GoArray<Link<V>, typeof pageSize>> | undefined;
+type Page<V> = Pointer<GoArray<Link<V>, 256>> | undefined;
 type Pages<V> = RuntimeSlice<Page<V>>;
 
 function growPages<V>(pages: Pages<V>, length: number): Pages<V> {
@@ -106,6 +105,15 @@ export function pagedLinkStoreGet<V>(
   _zeroPage: () => Page<V>,
   key: uint64,
 ): Link<V> {
+  return pageLink(receiver, key, zeroValue);
+}
+
+function pageLink<V>(
+  receiver: Pointer<PagedLinkStore<V>> | undefined,
+  key: uint64,
+  zeroValue: (() => V) | undefined,
+): Link<V> {
+  const pageSize = 256;
   const store = PagedLinkStore.$storageOf(loadPointer(
     receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"),
   ));
@@ -113,18 +121,20 @@ export function pagedLinkStoreGet<V>(
   const pageIndex = Math.floor(index / pageSize);
   let pages = store.pages;
   if (pageIndex >= pages.length) {
+    if (zeroValue === undefined) return undefined;
     pages = growPages(pages, pageIndex + 1);
     store.pages = pages;
   }
   let page = pages.get(pageIndex);
   if (page === undefined) {
+    if (zeroValue === undefined) return undefined;
     page = allocatePointer(GoArray.zero<Link<V>, typeof pageSize>(pageSize, undefined));
     pages.set(pageIndex, page);
   }
   const links = loadPointer(page);
   const slot = index % pageSize;
   let link = links.get(slot);
-  if (link === undefined) {
+  if (link === undefined && zeroValue !== undefined) {
     link = allocatePointer(zeroValue());
     links.set(slot, link);
   }
@@ -139,12 +149,5 @@ export function pagedLinkStoreTryGet<V>(
   _pageCount: (pages: Pages<V>) => int,
   key: uint64,
 ): Link<V> {
-  const pages = PagedLinkStore.$storageOf(loadPointer(
-    receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"),
-  )).pages;
-  const index = Number(key);
-  const pageIndex = Math.floor(index / pageSize);
-  if (pageIndex >= pages.length) return undefined;
-  const page = pages.get(pageIndex);
-  return page === undefined ? undefined : loadPointer(page).get(index % pageSize);
+  return pageLink(receiver, key, undefined);
 }
