@@ -307,6 +307,34 @@ arena. Both implementations receive the generated replacement signature.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
 
+The selected AST symbol table has one ordered slice of entries and one
+native position index. The index is local to the table, allocated on the
+first insertion, and maps the exact byte string to its zero-based ordinal.
+GoString.text returns one code unit per byte, including internal 0xFE names.
+Unicode decoding, normalized keys, symbol spelling as an alias key and
+reusing the Go probe table are incorrect. An empty map and a nil receiver
+have no hits. No indexed entry changes name in the selected compiler:
+the binder and checker initialize names before publication. Go's private
+index slice has no observer in this profile and remains nil.
+
+Insert and replace use the pinned makeEntry for name proxies. Replacement
+retains the ordinal. Delete closes the gap in index insertion order. Updating
+an existing key keeps its place, so each shifted slot reads its original
+successor before that successor can be overwritten.
+Clone owns an independent index and entry sequence but shares the symbols.
+Clear releases every reference. The generated KeyAt, SymbolAt, iterators,
+Get and Lookup still own key and symbol reads; lazy member instantiation
+remains the checker's responsibility. Verify the full mutation sequence,
+nil and alias semantics, byte collisions and both sides of the upstream
+linear cutoff against the pinned native package before sealing the CLI.
+
+StructuredType.getMember observes eager members first. For a lazy
+receiver the checker selects its existing layout and searches its member
+table. An already populated ordinal belongs to that receiver, not the
+shared layout. Return that symbol directly; only the pinned getPropertyAt
+may materialize an unresolved slot, including inherited properties.
+Never share one instantiation's symbols with another.
+
 The pinned VFS gives `decodeBytes` the immutable bytes of one successful
 file read. Only this private boundary may discard the original storage
 identity. Materialize the file once as a native byte string: each JavaScript

@@ -1,0 +1,13 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "Internal AST tables use a native exact byte-string position index instead of the private linear and open-addressed search layout. Entry capacity and probe slots are not observable in the compiler. Published symbol keys are stable.",
+  "preservedObservables": [
+    "Ordered entries, zero-based ordinals, distinct byte keys, absence and nil receiver behavior",
+    "Pinned makeEntry name proxies and symbol pointer identity",
+    "Replacement, AddIfAbsent, suffix renumbering after deletion, independent clones and clear"
+  ],
+  "evidence": [
+    "Native AST versus generated symbol-table differential including aliases, invalid UTF-8 and both sides of the original size boundary",
+    "Pinned compiler diagnostic, incremental, and emitted-output parity"
+  ]
+}

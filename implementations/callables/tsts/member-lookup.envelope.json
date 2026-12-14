@@ -1,0 +1,13 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "A populated property in the current lazy layout does not need a second lookup of its lazy state. A missing slot is still resolved by the selected checker.",
+  "preservedObservables": [
+    "Eager member precedence and the exact lazy member ordinal",
+    "Receiver-local symbol identity, including distinct instantiations of a shared layout",
+    "Absent members, propagated properties, inherited declarations and the original first-use instantiation"
+  ],
+  "evidence": [
+    "Pinned checker getMember signature and body digest",
+    "Native differential for repeated and inherited generic properties, diagnostics and declaration emit"
+  ]
+}
