@@ -9,10 +9,11 @@ import { removeSuccessfulScratchTree } from "../scripts/scratch-lifecycle.mjs";
 const root = resolve(process.argv[2]);
 const output = join(root, ".temp/target/out");
 const { GoString } = await import(pathToFileURL(join(output, "node_modules/@gotots/runtime/string-value.js")).href);
+const { GoPanic, GoRuntimePanicValue } = await import(pathToFileURL(join(output, "node_modules/@gotots/runtime/panic.js")).href);
 const { SymbolMap, Symbol: AstSymbol, NewSymbol, NewSymbolTableWithCapacity } = await import(
   pathToFileURL(join(output, "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js")).href
 );
-const { sameLocation } = await import(pathToFileURL(
+const { location, sameLocation } = await import(pathToFileURL(
   join(output, "node_modules/@tsonic/typescript-runtime/dist/location.js"),
 ).href);
 
@@ -20,6 +21,44 @@ const { $initialize } = await import(
   pathToFileURL(join(output, "packages/github.com/microsoft/!type!script/tsc/internal/ast/package.js")).href
 );
 $initialize();
+
+const checkerModule = join(output, "modules/github.com/microsoft/!type!script/tsc/internal/checker");
+const { Checker } = await import(pathToFileURL(join(checkerModule, "checker.js")).href);
+const {
+  LazyState, StructuredType, Type,
+  ObjectFlagsAnonymous$constant, ObjectFlagsClass$constant, ObjectFlagsInterface$constant,
+  ObjectFlagsReference$constant, ObjectFlagsTuple$constant,
+} = await import(pathToFileURL(join(checkerModule, "types.js")).href);
+const checker = location(Checker.$zero());
+const reference = ObjectFlagsReference$constant();
+for (const flags of [
+  reference, ObjectFlagsClass$constant(), ObjectFlagsInterface$constant(),
+  reference | ObjectFlagsTuple$constant(),
+]) {
+  const type = Checker.newObjectType(checker, flags, undefined);
+  const receiver = Type.AsStructuredType(type);
+  const constrained = Type.AsConstrainedType(type);
+  const owner = Type.AsTypeReference(type);
+  assert.equal(StructuredType.getLazyState(receiver), undefined);
+  for (let index = 0; index < 2; index++) {
+    const state = location(LazyState.$zero());
+    owner.value.lazy = state;
+    assert.equal(StructuredType.getLazyState(receiver) === state, true);
+    assert.equal(Type.AsTypeReference(type) === owner, true);
+    assert.equal(Type.AsStructuredType(type) === receiver, true);
+    assert.equal(Type.AsConstrainedType(type) === constrained, true);
+  }
+}
+const ordinary = Checker.newObjectType(checker, ObjectFlagsAnonymous$constant(), undefined);
+const ordinaryReceiver = Type.AsStructuredType(ordinary);
+assert.equal(StructuredType.getLazyState(ordinaryReceiver), undefined);
+ordinary.value.objectFlags = reference;
+for (const receiver of [ordinaryReceiver, undefined]) {
+  assert.throws(() => StructuredType.getLazyState(receiver), failure =>
+    failure instanceof GoPanic && failure.value instanceof GoRuntimePanicValue &&
+    failure.value.message === "invalid memory address or nil pointer dereference"
+  );
+}
 
 const names = ["", "\xfeindex", "\xffindex", "\xef\xbf\xbdindex", "__proto__", "a\x00b", "\xc3\xa9", "e\xcc\x81"];
 for (let index = 0; index < 36; index++) names.push("key" + index);

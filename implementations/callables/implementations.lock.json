@@ -78,22 +78,24 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "876c38db93e38e8fc08dd8ff1b7b5c5c954500505befca357b5336a9085cc0a4",
+      "sourceDigest": "8bc1dbf66778c88b3b97d836d65a1d77c3becae01813feafd93525be20d2eefd",
       "source": "tsts/core-hotpaths.ts",
       "output": "implementations/tsts/core-hotpaths.ts",
       "equivalenceEnvelope": {
         "kind": "internal-algorithm",
-        "relaxedBehavior": "Arena.New and LinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data; the private backing-slice capacity, growth, and allocation layout are not product-observable.",
+        "relaxedBehavior": "Arena.New, LinkStore.Get and PagedLinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data. The private allocation layout is unobservable. PagedLinkStore keys in this compiler are checker IDs below 2^24; page and slot arithmetic uses exact JavaScript numbers.",
         "preservedObservables": [
           "A nil Arena or LinkStore receiver raises the canonical Go nil-pointer runtime failure",
           "Every successful allocation returns a distinct nonnil zero-valued pointer with stable alias identity and mutation",
           "Repeated LinkStore lookup returns the same pointer and distinct keys receive distinct pointers",
+          "PagedLinkStore.Get and TryGet preserve nil receiver failures, sparse holes, copied slice aliasing, page boundaries and link identity; TryGet never populates a slot",
           "Generated compiler exit status stdout stderr and emitted TypeScript remain equivalent to pinned native TS-Go"
         ],
         "evidence": [
           "Exact selected declaration signature and canonical source-body digest certification",
           "Native-Go versus generated-TypeScript nil-receiver differential",
           "Generated hot-path zero alias identity and distinct-allocation contract tests",
+          "Native versus generated paged ID mutation trace, copied spare capacity and nonallocating miss tests",
           "Pinned TS-Go valid syntax-error semantic-error and emit runtime differential"
         ]
       },
@@ -113,6 +115,22 @@
           "sourceDependencies": [],
           "variant": "kernel",
           "export": "linkStoreGet"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=Get",
+          "sourceSignature": "func(key uint64) *V|params=key|results=",
+          "sourceBodyDigest": "acf7235fb4df5e94515982d52d88b9be99c2a2d524078dc8a192ea8cc9b4bba9",
+          "sourceDependencies": [],
+          "variant": "kernel",
+          "export": "pagedLinkStoreGet"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=TryGet",
+          "sourceSignature": "func(key uint64) *V|params=key|results=",
+          "sourceBodyDigest": "465117f477d309c296f7b4a92960021fd6ab62cb94a203b084a181b9dd6478fd",
+          "sourceDependencies": [],
+          "variant": "kernel",
+          "export": "pagedLinkStoreTryGet"
         }
       ]
     },
@@ -186,23 +204,35 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "3118acb9cec03e9a226aa740a9a608b41de5b2d85c64d1eb4fa18bf19f94ab5f",
+      "sourceDigest": "a72ccb7c427b41d72966345f0a3f2df1f6b8ec905800e8fca7e94c08aa2a455c",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {
         "kind": "internal-algorithm",
-        "relaxedBehavior": "A populated property in the current lazy layout does not need a second lookup of its lazy state. A missing slot is still resolved by the selected checker.",
+        "relaxedBehavior": "The embedded Type of an already-constructed StructuredType is addressed without recreating intermediate prefix locations. A populated property in the current lazy layout does not need a second lookup of its lazy state. A missing slot is still resolved by the selected checker.",
         "preservedObservables": [
           "Eager member precedence and the exact lazy member ordinal",
+          "Original object flags, Type.AsTypeReference kind check and current enclosing reference's lazy state",
           "Receiver-local symbol identity, including distinct instantiations of a shared layout",
           "Absent members, propagated properties, inherited declarations and the original first-use instantiation"
         ],
         "evidence": [
-          "Pinned checker getMember signature and body digest",
+          "Pinned checker getMember and getLazyState signatures and body digests",
+          "Constructed checker class, interface, tuple and generic reference mutation and ordinary object negative",
           "Native differential for repeated and inherited generic properties, diagnostics and declaration emit"
         ]
       },
       "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getLazyState",
+          "sourceSignature": "func() *github.com/microsoft/TypeScript/tsc/internal/checker.LazyState|params=|results=",
+          "sourceBodyDigest": "85aa7384868c99a659a1f63093fe2773e3601549062115a8cf56c6b9b1a08d1d",
+          "sourceDependencies": [
+            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.Type|name=AsTypeReference"
+          ],
+          "variant": "source",
+          "export": "getLazyState"
+        },
         {
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getMember",
           "sourceSignature": "func(name string) *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol|params=name|results=",

@@ -237,7 +237,9 @@ private runtime dependencies; no second `@tsonic/core` declaration owner is
 permitted.
 
 `implementations/xxh3` atomically replaces
-`github.com/zeebo/xxh3@v1.1.0` for this profile. Its unseeded 64- and 128-bit
+`github.com/zeebo/xxh3@v1.1.0` for this profile. Short keys use precomputed
+secret masks and unsigned 32-bit byte permutations. Whole words and products
+use bigint, including both halves of a 128-bit product. Its unseeded 64- and 128-bit
 results must match that Go implementation byte for byte. Incremental file
 versions and mapper identities serialize the digest; trace identifiers
 depend on Sum64, which is not in general the low word of Sum128. Hash128
@@ -295,7 +297,6 @@ task channels, cancellation, circularity, diagnostics and final status are
 not replaced by a second project builder. The ordinary Go channel contract
 still rejects operations that would block.
 
-The two core substitutions are `Arena.New` and `LinkStore.Get`.
 `Arena.New` returns
 one fresh zero-valued pointer cell directly: its Go backing slice is private,
 its capacity and allocation order are unobservable, and retaining the same
@@ -306,6 +307,16 @@ its entries map own each fresh value rather than retaining it through a second
 arena. Both implementations receive the generated replacement signature.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
+
+The checker routes node and symbol IDs below `maxPageLinkCount` (2²⁴),
+relative to `BlockIdOffset`, to `PagedLinkStore.Get` and `TryGet`.
+These kernels use exact number arithmetic on that range and retain the
+original slice of pointers to 256-entry pages. Copies share backing slots,
+including the space exposed by reslicing, up to reallocation. A missing
+page or link is allocated only by Get. A new link uses the same independent
+zero allocation as the other core kernels. There is no secondary index.
+Compare a boundary and mutation trace and nil receiver failures with Go;
+exercise holes, spare capacity and independent descriptor growth directly.
 
 The selected AST symbol table has one ordered slice of entries and one
 native position index. The index is local to the table, allocated on the
@@ -324,7 +335,11 @@ successor before that successor can be overwritten.
 Clone owns an independent index and entry sequence but shares the symbols.
 Clear releases every reference. The generated KeyAt, SymbolAt, iterators,
 Get and Lookup still own key and symbol reads; lazy member instantiation
-remains the checker's responsibility. Verify the full mutation sequence,
+remains the checker's responsibility. The checker constructs all enclosing
+locations when it creates the type. Reading lazy state addresses the embedded
+Type directly, retaining the selected object flags and AsTypeReference kind
+check without re-registering intermediate owners or caching a mutable result.
+Verify the full mutation sequence,
 nil and alias semantics, byte collisions and both sides of the upstream
 linear cutoff against the pinned native package before sealing the CLI.
 

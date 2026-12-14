@@ -1,16 +1,18 @@
 {
   "kind": "internal-algorithm",
-  "relaxedBehavior": "Arena.New and LinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data; the private backing-slice capacity, growth, and allocation layout are not product-observable.",
+  "relaxedBehavior": "Arena.New, LinkStore.Get and PagedLinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data. The private allocation layout is unobservable. PagedLinkStore keys in this compiler are checker IDs below 2^24; page and slot arithmetic uses exact JavaScript numbers.",
   "preservedObservables": [
     "A nil Arena or LinkStore receiver raises the canonical Go nil-pointer runtime failure",
     "Every successful allocation returns a distinct nonnil zero-valued pointer with stable alias identity and mutation",
     "Repeated LinkStore lookup returns the same pointer and distinct keys receive distinct pointers",
+    "PagedLinkStore.Get and TryGet preserve nil receiver failures, sparse holes, copied slice aliasing, page boundaries and link identity; TryGet never populates a slot",
     "Generated compiler exit status stdout stderr and emitted TypeScript remain equivalent to pinned native TS-Go"
   ],
   "evidence": [
     "Exact selected declaration signature and canonical source-body digest certification",
     "Native-Go versus generated-TypeScript nil-receiver differential",
     "Generated hot-path zero alias identity and distinct-allocation contract tests",
+    "Native versus generated paged ID mutation trace, copied spare capacity and nonallocating miss tests",
     "Pinned TS-Go valid syntax-error semantic-error and emit runtime differential"
   ]
 }

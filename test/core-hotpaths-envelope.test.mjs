@@ -11,7 +11,7 @@ test("core hot paths declare their bounded internal algorithm envelope", () => {
   assert.equal(contract.equivalenceEnvelope.kind, "internal-algorithm");
   assert.deepEqual(
     contract.callables.map((callable) => callable.export),
-    ["arenaNew", "linkStoreGet"],
+    ["arenaNew", "linkStoreGet", "pagedLinkStoreGet", "pagedLinkStoreTryGet"],
   );
   assert.ok(
     contract.equivalenceEnvelope.preservedObservables.some((observable) =>
