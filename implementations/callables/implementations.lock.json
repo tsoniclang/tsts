@@ -115,6 +115,55 @@
           "export": "linkStoreGet"
         }
       ]
+    },
+    {
+      "schemaVersion": 5,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/internal",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "e6a32ed0c4baf5730dc16695df2a60d57e6020df3574e119b53dbd50338e504e",
+      "source": "tsts/file-text.ts",
+      "output": "implementations/tsts/file-text.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The private immutable file read does not retain the backing byte array through unsafe.String. A native byte string owns the contents instead.",
+        "preservedObservables": [
+          "Exact Go bytes, offsets, embedded NULs and malformed UTF-8 are preserved after removing at most one UTF-8 BOM",
+          "UTF-16 byte order, complete units, surrogate replacement and re-encoding match the pinned decoder",
+          "The compiler reports the same diagnostics and emits the same file contents and source maps"
+        ],
+        "evidence": [
+          "Exact VFS decodeBytes signature and source-body digest certification",
+          "The generated file text contract checks byte contents and single-read storage with a non-zero offset",
+          "Pinned native compiler differential checks for diagnostics and emitted bytes"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/vfs/internal|kind=4|receiver=|name=decodeBytes",
+          "sourceSignature": "func(s string) (contents string, ok bool)|params=s|results=contents,ok",
+          "sourceBodyDigest": "573fda4943a394535dad1ec4e381e8b1a2c2d2fab1bdf1803df7cbc92bc1d756",
+          "sourceDependencies": [],
+          "variant": "source",
+          "export": "decodeBytes"
+        }
+      ]
     }
   ]
 }

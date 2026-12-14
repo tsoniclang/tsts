@@ -304,6 +304,16 @@ arena. Both implementations receive the generated replacement signature.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
 
+The pinned VFS gives `decodeBytes` the immutable bytes of one successful
+file read. Only this private boundary may discard the original storage
+identity. Materialize the file once as a native byte string: each JavaScript
+code unit represents one Go byte. Do not decode ordinary input as Unicode.
+Remove one UTF-8 BOM; for a UTF-16 BOM, read complete units in the indicated
+order and use the shared scalar encoder, including replacement of unmatched
+surrogates. Preserve a second BOM as content. Scanner byte positions,
+diagnostic columns and source maps remain the upstream compiler's decisions.
+General unsafe strings retain their region and address semantics.
+
 Checker comparison and sorting are translated from source. Same-parent
 comparison consults positions without opening source files. The final
 symbol tie-break reads actual IDs, which may be allocated on first use.

@@ -1,0 +1,14 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "The private immutable file read does not retain the backing byte array through unsafe.String. A native byte string owns the contents instead.",
+  "preservedObservables": [
+    "Exact Go bytes, offsets, embedded NULs and malformed UTF-8 are preserved after removing at most one UTF-8 BOM",
+    "UTF-16 byte order, complete units, surrogate replacement and re-encoding match the pinned decoder",
+    "The compiler reports the same diagnostics and emits the same file contents and source maps"
+  ],
+  "evidence": [
+    "Exact VFS decodeBytes signature and source-body digest certification",
+    "The generated file text contract checks byte contents and single-read storage with a non-zero offset",
+    "Pinned native compiler differential checks for diagnostics and emitted bytes"
+  ]
+}
