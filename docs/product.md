@@ -164,7 +164,7 @@ the target's independent decisions; they never select an optimization.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,872 | 16,356 | 93 | 348 |
+| Compiler | 74 | 7,899 | 16,356 | 93 | 348 |
 | Scalar increment | 0 | 0 | 19 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -175,10 +175,15 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,518 candidate nil checks, 45,705 remain outside the
-optimization. The other 10,813 include 2,941 first checks that remain in
+the checker. Of 56,518 candidate nil checks, 45,662 remain outside the
+optimization. The other 10,856 include 2,957 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
+For example, in the scanner the checked scanner pointer is the receiver
+of a string field access in `s.text.slice(s.pos)`. The receiver must be
+evaluated before the bound. The first pointer check remains; the second
+use can reuse the checked binding. Neither a check of the string bounds
+nor an independent pointer check may be removed on that basis.
 
 Each product build also translates GoToTS's package-state record fixture from
 the toolchain's exact pinned Git object. The real shared checker and TypeScript
