@@ -165,7 +165,7 @@ the target's independent decisions; they never select an optimization.
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Compiler | 74 | 7,834 | 16,352 | 93 | 348 |
-| Scalar increment | 0 | 0 | 19 | 2 | 0 |
+| Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
 must remain. Zero is a required result, not permission to omit evidence.

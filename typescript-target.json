@@ -21,7 +21,7 @@
     "scalar": {
       "pointerKeyMapCount": 0,
       "dominatingNilCheckEliminationCount": 0,
-      "sourcePrimitiveTypeReferenceCount": 19,
+      "sourcePrimitiveTypeReferenceCount": 15,
       "sourcePrimitiveImportBindingCount": 2,
       "representationTransportCallCount": 0
     }
