@@ -164,6 +164,149 @@
           "export": "decodeBytes"
         }
       ]
+    },
+    {
+      "schemaVersion": 5,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "3118acb9cec03e9a226aa740a9a608b41de5b2d85c64d1eb4fa18bf19f94ab5f",
+      "source": "tsts/member-lookup.ts",
+      "output": "implementations/tsts/member-lookup.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "A populated property in the current lazy layout does not need a second lookup of its lazy state. A missing slot is still resolved by the selected checker.",
+        "preservedObservables": [
+          "Eager member precedence and the exact lazy member ordinal",
+          "Receiver-local symbol identity, including distinct instantiations of a shared layout",
+          "Absent members, propagated properties, inherited declarations and the original first-use instantiation"
+        ],
+        "evidence": [
+          "Pinned checker getMember signature and body digest",
+          "Native differential for repeated and inherited generic properties, diagnostics and declaration emit"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getMember",
+          "sourceSignature": "func(name string) *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol|params=name|results=",
+          "sourceBodyDigest": "42be84cb17bc430fa7a34b84c7ebcd57f8e045053238201029eb05dff8a942f8",
+          "sourceDependencies": [
+            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getLazyState",
+            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getPropertyAt"
+          ],
+          "variant": "source",
+          "export": "getMember"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 5,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "3ad7004be4cce968ba057953fe4797e1dabbc59a3e2a72198ceb7da655a79f90",
+      "source": "tsts/symbol-table.ts",
+      "output": "implementations/tsts/symbol-table.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "Internal AST tables use a native exact byte-string position index instead of the private linear and open-addressed search layout. Entry capacity and probe slots are not observable in the compiler. Published symbol keys are stable.",
+        "preservedObservables": [
+          "Ordered entries, zero-based ordinals, distinct byte keys, absence and nil receiver behavior",
+          "Pinned makeEntry name proxies and symbol pointer identity",
+          "Replacement, AddIfAbsent, suffix renumbering after deletion, independent clones and clear"
+        ],
+        "evidence": [
+          "Native AST versus generated symbol-table differential including aliases, invalid UTF-8 and both sides of the original size boundary",
+          "Pinned compiler diagnostic, incremental, and emitted-output parity"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Clear",
+          "sourceSignature": "func()|params=|results=",
+          "sourceBodyDigest": "c6ba675a4e23b4d3b5728fb64bd9de3b3709a4fbecbbe5029a39c2de9f52271e",
+          "sourceDependencies": [],
+          "variant": "source",
+          "export": "clear"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Clone",
+          "sourceSignature": "func() github.com/microsoft/TypeScript/tsc/internal/ast.SymbolTable|params=|results=",
+          "sourceBodyDigest": "ceb1fa102cafededd1e6932e1cdba61e1d93586e46bc6a0f010d40c5b2c5f268",
+          "sourceDependencies": [],
+          "variant": "source",
+          "export": "clone"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Delete",
+          "sourceSignature": "func(key string)|params=key|results=",
+          "sourceBodyDigest": "71784655e2ab0aa19e8acb4780fa45eb6b9e0a14e3155c4fccf8aece5ca3a844",
+          "sourceDependencies": [
+            "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=KeyAt"
+          ],
+          "variant": "source",
+          "export": "remove"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Find",
+          "sourceSignature": "func(key string) int|params=key|results=",
+          "sourceBodyDigest": "f77fe06226e78240e924d3f287d8f1506879e54c08ad2b19af87fd5c97c8f7a5",
+          "sourceDependencies": [],
+          "variant": "source",
+          "export": "find"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=setOrAdd",
+          "sourceSignature": "func(key string, symbol *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol, replace bool) bool|params=key,symbol,replace|results=",
+          "sourceBodyDigest": "17dfdd44a1d95001fb80d30e26dd312c2858cd3769871f42636188a38e511315",
+          "sourceDependencies": [
+            "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=makeEntry"
+          ],
+          "variant": "source",
+          "export": "setOrAdd"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=NewSymbolTableWithCapacity",
+          "sourceSignature": "func(capacity int) github.com/microsoft/TypeScript/tsc/internal/ast.SymbolTable|params=capacity|results=",
+          "sourceBodyDigest": "0f11d32ac18d93293190b8668a2894683f394b223e6bed9dd827c980ebcc6e76",
+          "sourceDependencies": [],
+          "variant": "source",
+          "export": "newTable"
+        }
+      ]
     }
   ]
 }
