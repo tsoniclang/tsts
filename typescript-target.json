@@ -14,7 +14,7 @@
     "compiler": {
       "pointerKeyMapCount": 74,
       "dominatingNilCheckEliminationCount": 7834,
-      "sourcePrimitiveTypeReferenceCount": 16353,
+      "sourcePrimitiveTypeReferenceCount": 16352,
       "sourcePrimitiveImportBindingCount": 93,
       "representationTransportCallCount": 348
     },
