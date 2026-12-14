@@ -318,7 +318,9 @@ the binder and checker initialize names before publication. Go's private
 index slice has no observer in this profile and remains nil.
 
 Insert and replace use the pinned makeEntry for name proxies. Replacement
-retains the ordinal. Delete closes the gap and updates the shifted suffix.
+retains the ordinal. Delete closes the gap in index insertion order. Updating
+an existing key keeps its place, so each shifted slot reads its original
+successor before that successor can be overwritten.
 Clone owns an independent index and entry sequence but shares the symbols.
 Clear releases every reference. The generated KeyAt, SymbolAt, iterators,
 Get and Lookup still own key and symbol reads; lazy member instantiation

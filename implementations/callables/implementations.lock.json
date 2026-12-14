@@ -237,7 +237,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "3ad7004be4cce968ba057953fe4797e1dabbc59a3e2a72198ceb7da655a79f90",
+      "sourceDigest": "5a3698afc91c744a07807200f2a48935ced4255a541798c961b2d9ec7bb4dabc",
       "source": "tsts/symbol-table.ts",
       "output": "implementations/tsts/symbol-table.ts",
       "equivalenceEnvelope": {
@@ -274,9 +274,7 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Delete",
           "sourceSignature": "func(key string)|params=key|results=",
           "sourceBodyDigest": "71784655e2ab0aa19e8acb4780fa45eb6b9e0a14e3155c4fccf8aece5ca3a844",
-          "sourceDependencies": [
-            "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=KeyAt"
-          ],
+          "sourceDependencies": [],
           "variant": "source",
           "export": "remove"
         },

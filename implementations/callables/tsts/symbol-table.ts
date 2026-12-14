@@ -56,10 +56,7 @@ export function setOrAdd(table: Table, key: gostring, symbol: SymbolRef, replace
   return true;
 }
 
-/**
- * @go github.com/microsoft/TypeScript/tsc/internal/ast#(*SymbolMap).Delete
- * @goUses github.com/microsoft/TypeScript/tsc/internal/ast#(*SymbolMap).KeyAt
- */
+/** @go github.com/microsoft/TypeScript/tsc/internal/ast#(*SymbolMap).Delete */
 export function remove(table: Table, key: gostring): void {
   if (table === undefined) return;
   const owner = entriesOf(table);
@@ -71,9 +68,12 @@ export function remove(table: Table, key: gostring): void {
   positions.delete(name);
   const entries = owner.entries;
   const last = entries.length - 1;
-  for (let slot = index; slot < last; slot++) {
-    entries.set(slot, entries.get(slot + 1));
-    positions.set(SymbolMap.KeyAt(table, slot).text(), slot);
+  if (index !== last) {
+    for (const [member, position] of positions) {
+      if (position <= index) continue;
+      entries.set(position - 1, entries.get(position));
+      positions.set(member, position - 1);
+    }
   }
   entries.set(last, undefined);
   owner.entries = entries.slice(0, last, null);
