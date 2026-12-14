@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
+import { createHash } from "node:crypto";
 import { dirname, join, relative, resolve } from "node:path";
 
 const repositoryRoot = resolve(import.meta.dirname, "..");
@@ -11,7 +12,7 @@ const retiredMonolithicInterfaceAdapter = /(?:^|\/)interface-adapters\.js/u;
 
 test("implementation declarations select one shared source-core snapshot", async () => {
   const product = await readJson(join(repositoryRoot, "gotots.json"));
-  assert.equal(product.schemaVersion, 4);
+  assert.equal(product.schemaVersion, 5);
   const sources = product.implementations.certificationSources;
   assert.deepEqual(sources, ["implementations/certification/tsonic-core.d.ts"]);
   for (const source of sources) {
@@ -72,18 +73,20 @@ test("package implementations use semantic package and support identities", asyn
 
 test("callable implementations use exact source and body identities", async () => {
   const product = await readJson(join(repositoryRoot, "gotots.json"));
-  const contracts = product.implementations.callables;
+  const contractRoot = join(repositoryRoot, product.implementations.root);
+  const { modules: contracts } = await readJson(join(contractRoot, "implementations.lock.json"));
   assert.ok(Array.isArray(contracts) && contracts.length > 0);
 
   const identities = new Set();
   const outputs = new Set();
   const sourcePrograms = new Set();
-  for (const relativeContract of contracts) {
-    const contractPath = join(repositoryRoot, relativeContract);
-    const contractRoot = dirname(contractPath);
-    const contract = await readJson(contractPath);
+  for (const contract of contracts) {
+    const relativeContract = contract.source;
+    const actual = await readFile(join(contractRoot, relativeContract));
+    assert.equal(contract.sourceDigest, createHash("sha256").update(actual).digest("hex"));
+    assert.equal(contract.output, "implementations/" + relativeContract);
     assert.deepEqual(contract.compilation, product.semantics, relativeContract);
-    assert.equal(contract.schemaVersion, 4, relativeContract);
+    assert.equal(contract.schemaVersion, 5, relativeContract);
     assert.match(contract.sourceProgramDigest, /^[0-9a-f]{64}$/u);
     sourcePrograms.add(contract.sourceProgramDigest);
     assert.match(contract.output, /^implementations\/tsts\/.+\.ts$/u);

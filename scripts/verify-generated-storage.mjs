@@ -59,9 +59,9 @@ const selected = proofKind === "package-state" ? {
   calls: [
     "ByteString", "EmptyString", "RetainedStringLocation", "EmptyPointerView",
     "StringBeyondSliceLength", "SliceBackingAlias", "NamedBacking", "OrderedBacking",
-    "InvalidAddress", "EmptyElementView",
+    "InvalidAddress", "EmptyElementView", "EnclosingAlias", "EnclosingOperand",
   ],
-  expected: "true\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\ntrue\n",
+  expected: "true\n".repeat(12),
   profiles: ["location", "closed-direct"],
 } : {
   fixture: "testdata/constructs/value/arraystorage",
@@ -118,7 +118,7 @@ assert.equal(oracle.stdout, selected.expected);
 const distribution = await createDistributionWorkspace(toolchain, join(runRoot, "distribution"));
 const config = join(runRoot, "gotots.json");
 await writeFile(config, JSON.stringify({
-  schemaVersion: 4,
+  schemaVersion: 5,
   distribution: { root: distribution },
   source: { root: sourceRoot, package: selected.package, mode: selected.mode },
   go: toolchain.manifest.profile,
@@ -138,6 +138,7 @@ if (proofKind === "provider-storage") await installToolchainPackage(toolchain, "
 await writeFile(join(canonicalRoot, "runner.ts"), `import "./program.js";
 import * as fixture from ${JSON.stringify(selected.exportedModule)};
 export const result = [${selected.calls.map(name => `fixture.${name}()`).join(", ")}];
+${proofKind === "memory-views" ? "export const crossed = fixture.EnclosingCrossed;" : ""}
 `);
 const { compileProject } = await import(toolchain.packages.host.entry);
 const { createTargetRegistry } = await import(toolchain.packages.targetApi.entry);
@@ -226,8 +227,12 @@ async function owned(root, path) {
 }
 
 function execute(path, targetRoot, name, requireSuccess = true) {
-  const script = `import { result } from ${JSON.stringify(pathToFileURL(path).href)};
-for (const value of result) console.log(value);`;
+  const script = `import * as fixture from ${JSON.stringify(pathToFileURL(path).href)};
+import assert from "node:assert/strict";
+for (const value of fixture.result) console.log(value);
+${proofKind === "memory-views"
+    ? 'assert.throws(fixture.crossed, failure => failure?.value?.message === "pointer has no enclosing record");'
+    : ""}`;
   return run(toolchain.binaries.node, ["--input-type=module", "--eval", script], targetRoot, name, requireSuccess);
 }
 

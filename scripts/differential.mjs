@@ -120,6 +120,27 @@ async function verifyEmit(inputs, expectedFiles, incremental = false) {
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
 }
 
+async function verifySourceEncodings() {
+  const scratch = mkdtempSync(join(repositoryRoot, ".temp", "encodings-"));
+  const source = '\ufeffexport const text = "é😀"; const wrong: number = text;\n';
+  const inputs = [
+    Buffer.from(source),
+    Buffer.from(source, "utf16le"),
+    Buffer.from(source, "utf16le").swap16(),
+  ].map((bytes, index) => {
+    const path = join(scratch, `input${index}.ts`);
+    writeFileSync(path, bytes);
+    return path;
+  });
+  const args = ["--noEmit", "--pretty", "false", ...inputs];
+  const native = execute(nativeCompiler, [...args, "--singleThreaded"]);
+  const generated = execute(process.execPath, [generatedCompiler, ...args]);
+  compareInvocations("encoded sources", native, generated);
+  assert.equal(native.stdout.match(/TS2322:/gu)?.length, inputs.length);
+  await removeSuccessfulScratchTree(repositoryRoot, scratch);
+  console.log("encoded sources: UTF-8, UTF-16LE and UTF-16BE diagnostic positions match");
+}
+
 async function verifySolutionBuild() {
   const scratch = mkdtempSync(join(repositoryRoot, ".temp", "solution-"));
   const projectRoot = join(scratch, "project");
@@ -204,6 +225,7 @@ for (const fixture of ["valid", "syntax", "semantic"]) {
   );
 }
 
+await verifySourceEncodings();
 const project = ["--project", join(repositoryRoot, "test", "fixtures", "project")];
 const artifacts = ["labels.d.ts", "labels.js", "labels.js.map", "main.d.ts", "main.js", "main.js.map"];
 await verifyEmit(project, artifacts);

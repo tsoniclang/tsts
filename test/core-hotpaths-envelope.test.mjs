@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const contract = JSON.parse(
-  await readFile("implementations/hotpaths/core/contract.json", "utf8"),
+const { modules } = JSON.parse(
+  await readFile("implementations/callables/implementations.lock.json", "utf8"),
 );
+const contract = modules.find(module => module.source === "tsts/core-hotpaths.ts");
 
 test("core hot paths declare their bounded internal algorithm envelope", () => {
   assert.equal(contract.equivalenceEnvelope.kind, "internal-algorithm");

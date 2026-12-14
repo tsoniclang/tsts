@@ -164,8 +164,8 @@ the target's independent decisions; they never select an optimization.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,899 | 16,356 | 93 | 348 |
-| Scalar increment | 0 | 0 | 19 | 2 | 0 |
+| Compiler | 74 | 7,857 | 16,352 | 93 | 348 |
+| Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
 must remain. Zero is a required result, not permission to omit evidence.
@@ -175,15 +175,18 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,518 candidate nil checks, 45,662 remain outside the
-optimization. The other 10,856 include 2,957 first checks that remain in
+the checker. Of 56,518 candidate nil checks, 45,728 remain outside the
+optimization. The other 10,790 include 2,933 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 For example, in the scanner the checked scanner pointer is the receiver
 of a string field access in `s.text.slice(s.pos)`. The receiver must be
 evaluated before the bound. The first pointer check remains; the second
 use can reuse the checked binding. Neither a check of the string bounds
-nor an independent pointer check may be removed on that basis.
+nor an independent pointer check may be removed on that basis. A load
+through a retained mutable location is not an erased load. For example,
+a field address that survives replacement of its containing record must
+read the new contents, not an earlier snapshot.
 
 Each product build also translates GoToTS's package-state record fixture from
 the toolchain's exact pinned Git object. The real shared checker and TypeScript
@@ -265,7 +268,17 @@ GoToTS or TypeScript-target profile. Neither class may patch generated text:
 its result becomes visible only by regenerating the complete transient product
 and passing the differential gates.
 
-Each schema-4 callable contract declares the exact source helpers its
+The callable root is `implementations/callables`. Each directly exported
+function carries one fully qualified `@go import/path#declaration` JSDoc tag.
+Methods identify the declared value or pointer receiver; `kernel` requests
+the generic kernel ABI. Adjacent envelope files describe bounded intentional
+differences, not selection. The one generated `implementations.lock.json`
+is reviewed with changes to these modules or their selected Go snapshot.
+The pinned toolchain's `gotots implementations check` never modifies it.
+Use `gotots implementations update` with the same source and tool selection
+as generation, then review and run the complete product gates.
+
+Each schema-5 callable contract declares via qualified `@goUses` tags the exact source helpers its
 implementation needs. The scheduler names the eight original methods it
 calls. The core replacements require none. No helper is selected by its
 TypeScript spelling or by a wildcard.
@@ -293,6 +306,16 @@ its entries map own each fresh value rather than retaining it through a second
 arena. Both implementations receive the generated replacement signature.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
+
+The pinned VFS gives `decodeBytes` the immutable bytes of one successful
+file read. Only this private boundary may discard the original storage
+identity. Materialize the file once as a native byte string: each JavaScript
+code unit represents one Go byte. Do not decode ordinary input as Unicode.
+Remove one UTF-8 BOM; for a UTF-16 BOM, read complete units in the indicated
+order and use the shared scalar encoder, including replacement of unmatched
+surrogates. Preserve a second BOM as content. Scanner byte positions,
+diagnostic columns and source maps remain the upstream compiler's decisions.
+General unsafe strings retain their region and address semantics.
 
 Checker comparison and sorting are translated from source. Same-parent
 comparison consults positions without opening source files. The final

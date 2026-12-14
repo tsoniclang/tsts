@@ -45,6 +45,17 @@ function reportProjects(owner: Owner, order: RuntimeSlice<Task>): void {
   (report ?? GoPanic.raiseRuntime("call of nil function"))(diagnostic);
 }
 
+/**
+ * @go github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).buildOrCleanOrder
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*BuildTask).report
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*OrchestratorResult).report
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).buildOrCleanProject
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).computeScheduleOrder
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).createBuilderStatusReporter
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).createDiagnosticReporter
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).rangeTasks
+ * @goUses github.com/microsoft/TypeScript/tsc/internal/execute/build#(*Orchestrator).relativeFileName
+ */
 export function buildOrCleanOrder(
   owner: Owner,
   context: Context | undefined,
