@@ -164,7 +164,7 @@ the target's independent decisions; they never select an optimization.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,834 | 16,352 | 93 | 348 |
+| Compiler | 74 | 7,857 | 16,352 | 93 | 348 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -175,8 +175,8 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,518 candidate nil checks, 45,762 remain outside the
-optimization. The other 10,756 include 2,922 first checks that remain in
+the checker. Of 56,518 candidate nil checks, 45,728 remain outside the
+optimization. The other 10,790 include 2,933 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 For example, in the scanner the checked scanner pointer is the receiver

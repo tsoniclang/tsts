@@ -13,7 +13,7 @@
   "acceptance": {
     "compiler": {
       "pointerKeyMapCount": 74,
-      "dominatingNilCheckEliminationCount": 7834,
+      "dominatingNilCheckEliminationCount": 7857,
       "sourcePrimitiveTypeReferenceCount": 16352,
       "sourcePrimitiveImportBindingCount": 93,
       "representationTransportCallCount": 348
