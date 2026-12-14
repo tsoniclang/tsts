@@ -16,7 +16,7 @@
       "dominatingNilCheckEliminationCount": 7857,
       "sourcePrimitiveTypeReferenceCount": 16352,
       "sourcePrimitiveImportBindingCount": 93,
-      "representationTransportCallCount": 348
+      "representationTransportCallCount": 347
     },
     "scalar": {
       "pointerKeyMapCount": 0,
