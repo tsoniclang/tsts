@@ -43,7 +43,8 @@ export function find(table: Table, key: gostring): int {
 export function setOrAdd(table: Table, key: gostring, symbol: SymbolRef, replace: bool): bool {
   const owner = entriesOf(table);
   const name = key.text();
-  const index = owner.positions?.get(name);
+  let positions = owner.positions;
+  const index = positions?.get(name);
   if (index !== undefined) {
     if (replace) owner.entries.set(index, makeEntry(key, symbol));
     return replace;
@@ -52,7 +53,11 @@ export function setOrAdd(table: Table, key: gostring, symbol: SymbolRef, replace
   const position = owner.entries.length;
   if (owner.entries.capacity === 0) owner.entries = RuntimeSlice.make<SymbolRef>(0, 2, undefined);
   owner.entries = owner.entries.append(undefined, [entry]);
-  (owner.positions ??= new Map<string, int>()).set(name, position);
+  if (positions === undefined) {
+    positions = new Map<string, int>();
+    owner.positions = positions;
+  }
+  positions.set(name, position);
   return true;
 }
 
