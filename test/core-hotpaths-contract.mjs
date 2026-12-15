@@ -13,7 +13,7 @@ if (repositoryRoot === undefined) {
 
 const outputRoot = join(repositoryRoot, ".temp", "target", "out");
 const runtimeRoot = join(outputRoot, "node_modules", "@gotots", "runtime");
-const { arenaNew, linkStoreGet } = await import(
+const { arenaNew, linkStoreGet, pagedLinkStoreGet, pagedLinkStoreTryGet } = await import(
   pathToFileURL(
     join(outputRoot, "implementations", "tsts", "core-hotpaths.js"),
   ).href
@@ -59,25 +59,17 @@ const { GoMap } = await import(pathToFileURL(join(runtimeRoot, "map.js")).href);
 const arena = new Arena(RuntimeSlice.make(0, 2, 0));
 const arenaPointer = location(arena);
 const initialData = arena.data;
-let forbiddenCapabilityCalls = 0;
-
-const forbidden = () => {
-  forbiddenCapabilityCalls += 1;
-  throw new Error("independent arena allocation used a backing-storage capability");
-};
+assert.equal(Arena.New$kernel, arenaNew);
+assert.equal(LinkStore.Get$kernel, linkStoreGet);
+assert.equal(PagedLinkStore.Get$kernel, pagedLinkStoreGet);
+assert.equal(PagedLinkStore.TryGet, pagedLinkStoreTryGet);
+assert.deepEqual(
+  [arenaNew, linkStoreGet, pagedLinkStoreGet, pagedLinkStoreTryGet].map(fn => fn.length),
+  [2, 4, 3, 2],
+);
 
 function allocateFrom(receiver) {
-  const allocated = arenaNew(
-    receiver,
-    forbidden,
-    forbidden,
-    forbidden,
-    forbidden,
-    forbidden,
-    forbidden,
-    forbidden,
-    () => ({ count: 0 }),
-  );
+  const allocated = Arena.New$kernel(receiver, () => ({ count: 0 }));
   assert.notEqual(allocated, undefined);
   return allocated;
 }
@@ -113,10 +105,10 @@ const store = new LinkStore(GoMap.nil(undefined), arena);
 const storePointer = location(store);
 let maps = 0;
 function lookup(key) {
-  return linkStoreGet(
-    storePointer, forbidden, forbidden, forbidden, forbidden, forbidden, forbidden,
+  return LinkStore.Get$kernel(
+    storePointer,
     zero => { maps += 1; return GoMap.make(zero, 0, []); },
-    forbidden, () => ({ count: 0 }), key,
+    () => ({ count: 0 }), key,
   );
 }
 const entry = lookup(4);
@@ -132,14 +124,12 @@ let allocations = 0;
 function getPageLink(receiver, key) {
   return PagedLinkStore.Get$kernel(
     receiver,
-    forbidden, forbidden, forbidden, forbidden, forbidden, forbidden, forbidden,
-    forbidden, forbidden, forbidden, forbidden, forbidden, forbidden, forbidden,
-    () => { allocations++; return 0; }, forbidden, key,
+    () => { allocations++; return 0; }, key,
   );
 }
 
 function peekPageLink(receiver, key) {
-  return PagedLinkStore.TryGet$kernel(receiver, forbidden, forbidden, forbidden, key);
+  return PagedLinkStore.TryGet(receiver, key);
 }
 
 assert.equal(goRuntimePanicPayload(() => getPageLink(undefined, 0n)), native.pagedGet);
@@ -184,7 +174,6 @@ assert.equal(allocations, 8);
 
 assert.equal(arena.data, initialData);
 assert.equal(initialData.length, 0);
-assert.equal(forbiddenCapabilityCalls, 0);
 
 console.log("core hotpaths: independent allocation and paged link identity verified");
 

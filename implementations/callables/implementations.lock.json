@@ -1,7 +1,7 @@
 {
   "modules": [
     {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/execute/build",
@@ -21,7 +21,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "2fd690748c214e2ae2ea02e2ddbac81699d271e5f6ccde043b4e5ea9a1e4f1ea",
+      "sourceDigest": "0693f9297ce0a3e50ee9a5d03dd9de6be3093b2ed5ce5fd01cfd907116c01f18",
       "source": "tsts/build-order.ts",
       "output": "implementations/tsts/build-order.ts",
       "equivalenceEnvelope": {
@@ -42,23 +42,13 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=buildOrCleanOrder",
           "sourceSignature": "func(ctx context.Context, order []*github.com/microsoft/TypeScript/tsc/internal/execute/build.BuildTask) *github.com/microsoft/TypeScript/tsc/internal/execute/build.OrchestratorResult|params=ctx,order|results=",
           "sourceBodyDigest": "b9ad64c01ed8233160ea1af6e232175b79f244a6ebe1117cf756a30c9ae24e05",
-          "sourceDependencies": [
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.BuildTask|name=report",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.OrchestratorResult|name=report",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=buildOrCleanProject",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=computeScheduleOrder",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=createBuilderStatusReporter",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=createDiagnosticReporter",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=rangeTasks",
-            "github.com/microsoft/TypeScript/tsc/internal/execute/build|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/execute/build.Orchestrator|name=relativeFileName"
-          ],
           "variant": "source",
           "export": "buildOrCleanOrder"
         }
       ]
     },
     {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
@@ -78,7 +68,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "2e2d8d3eb908a80488a589d6aa43df4095a7f79d887155853de2ff12d1a141a5",
+      "sourceDigest": "4f54c260d794822f69c3a3f137bafabc589ce0c133188fc61f8d93610b3ee459",
       "source": "tsts/core-hotpaths.ts",
       "output": "implementations/tsts/core-hotpaths.ts",
       "equivalenceEnvelope": {
@@ -104,7 +94,9 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.Arena[T]|name=New",
           "sourceSignature": "func() *T|params=|results=",
           "sourceBodyDigest": "b0cc481f9269325fd81af5b454b7a838f89ece73e5aeac767dee03265a48572d",
-          "sourceDependencies": [],
+          "operations": [
+            "zero:T"
+          ],
           "variant": "kernel",
           "export": "arenaNew"
         },
@@ -112,7 +104,10 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.LinkStore[K, V]|name=Get",
           "sourceSignature": "func(key K) *V|params=key|results=",
           "sourceBodyDigest": "d40d019ea9ca67d5ba966cad2efbbf67e8f93a4c50a1d8a680de5e4fd6aac873",
-          "sourceDependencies": [],
+          "operations": [
+            "map_construct:s.entries",
+            "zero:V"
+          ],
           "variant": "kernel",
           "export": "linkStoreGet"
         },
@@ -120,7 +115,9 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=Get",
           "sourceSignature": "func(key uint64) *V|params=key|results=",
           "sourceBodyDigest": "acf7235fb4df5e94515982d52d88b9be99c2a2d524078dc8a192ea8cc9b4bba9",
-          "sourceDependencies": [],
+          "operations": [
+            "zero:V"
+          ],
           "variant": "kernel",
           "export": "pagedLinkStoreGet"
         },
@@ -128,14 +125,13 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=TryGet",
           "sourceSignature": "func(key uint64) *V|params=key|results=",
           "sourceBodyDigest": "465117f477d309c296f7b4a92960021fd6ab62cb94a203b084a181b9dd6478fd",
-          "sourceDependencies": [],
-          "variant": "kernel",
+          "variant": "source",
           "export": "pagedLinkStoreTryGet"
         }
       ]
     },
     {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/internal",
@@ -177,14 +173,13 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/vfs/internal|kind=4|receiver=|name=decodeBytes",
           "sourceSignature": "func(s string) (contents string, ok bool)|params=s|results=contents,ok",
           "sourceBodyDigest": "573fda4943a394535dad1ec4e381e8b1a2c2d2fab1bdf1803df7cbc92bc1d756",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "decodeBytes"
         }
       ]
     },
     {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
@@ -204,7 +199,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "1f519e2d1243341177fb74f6cad5014fd01dbdf1ca528e8170edd5933626b121",
+      "sourceDigest": "65fff02a8954832bc7369d896faed95cbf08717c97f2ae5bd851f6b1bbb6b62f",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {
@@ -227,9 +222,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getLazyState",
           "sourceSignature": "func() *github.com/microsoft/TypeScript/tsc/internal/checker.LazyState|params=|results=",
           "sourceBodyDigest": "85aa7384868c99a659a1f63093fe2773e3601549062115a8cf56c6b9b1a08d1d",
-          "sourceDependencies": [
-            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.Type|name=AsTypeReference"
-          ],
           "variant": "source",
           "export": "getLazyState"
         },
@@ -237,17 +229,13 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getMember",
           "sourceSignature": "func(name string) *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol|params=name|results=",
           "sourceBodyDigest": "42be84cb17bc430fa7a34b84c7ebcd57f8e045053238201029eb05dff8a942f8",
-          "sourceDependencies": [
-            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getLazyState",
-            "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.StructuredType|name=getPropertyAt"
-          ],
           "variant": "source",
           "export": "getMember"
         }
       ]
     },
     {
-      "schemaVersion": 5,
+      "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
@@ -267,7 +255,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "2b859626165821953e1c4e5aed05e8abb60e393346c866c7300f55269893e270",
+      "sourceDigest": "966afa85bfadd1c7c56356764f14e3dd3b25fbc0c320a71d1fb39269e838af78",
       "source": "tsts/symbol-table.ts",
       "output": "implementations/tsts/symbol-table.ts",
       "equivalenceEnvelope": {
@@ -288,7 +276,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Clear",
           "sourceSignature": "func()|params=|results=",
           "sourceBodyDigest": "c6ba675a4e23b4d3b5728fb64bd9de3b3709a4fbecbbe5029a39c2de9f52271e",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "clear"
         },
@@ -296,7 +283,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Clone",
           "sourceSignature": "func() github.com/microsoft/TypeScript/tsc/internal/ast.SymbolTable|params=|results=",
           "sourceBodyDigest": "ceb1fa102cafededd1e6932e1cdba61e1d93586e46bc6a0f010d40c5b2c5f268",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "clone"
         },
@@ -304,7 +290,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Delete",
           "sourceSignature": "func(key string)|params=key|results=",
           "sourceBodyDigest": "71784655e2ab0aa19e8acb4780fa45eb6b9e0a14e3155c4fccf8aece5ca3a844",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "remove"
         },
@@ -312,7 +297,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=Find",
           "sourceSignature": "func(key string) int|params=key|results=",
           "sourceBodyDigest": "f77fe06226e78240e924d3f287d8f1506879e54c08ad2b19af87fd5c97c8f7a5",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "find"
         },
@@ -320,9 +304,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/ast.SymbolMap|name=setOrAdd",
           "sourceSignature": "func(key string, symbol *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol, replace bool) bool|params=key,symbol,replace|results=",
           "sourceBodyDigest": "17dfdd44a1d95001fb80d30e26dd312c2858cd3769871f42636188a38e511315",
-          "sourceDependencies": [
-            "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=makeEntry"
-          ],
           "variant": "source",
           "export": "setOrAdd"
         },
@@ -330,7 +311,6 @@
           "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=NewSymbolTableWithCapacity",
           "sourceSignature": "func(capacity int) github.com/microsoft/TypeScript/tsc/internal/ast.SymbolTable|params=capacity|results=",
           "sourceBodyDigest": "0f11d32ac18d93293190b8668a2894683f394b223e6bed9dd827c980ebcc6e76",
-          "sourceDependencies": [],
           "variant": "source",
           "export": "newTable"
         }

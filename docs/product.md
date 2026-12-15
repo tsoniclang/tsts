@@ -197,7 +197,7 @@ GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 10,807 | 16,352 | 93 | 347 |
+| Compiler | 74 | 10,807 | 16,347 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -208,9 +208,8 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,474 candidate nil checks, 41,388 remain outside the
-optimization. The other 15,086 include 4,279 first checks that remain in
-place. Only the dominated checks are eliminated. These counts describe
+the checker. The first check of a receiver stays in place. Only dominated
+checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 For example, in the scanner the checked scanner pointer is the receiver
 of a string field access in `s.text.slice(s.pos)`. The receiver must be
@@ -341,18 +340,21 @@ implementation is an error, not grounds for using another index.
 
 The callable root is `implementations/callables`. Each directly exported
 function carries one fully qualified `@go import/path#declaration` JSDoc tag.
-Methods identify the declared value or pointer receiver; `kernel` requests
-the generic kernel ABI. Adjacent envelope files describe bounded intentional
+Methods identify the declared value or pointer receiver. Selected bindings
+refer to the authored function itself, not a forwarder. The compiler checks
+the Go body but does not translate it. A generic replacement names only
+its required operations after `kernel`. Adjacent envelope files describe bounded intentional
 differences, not selection. The one generated `implementations.lock.json`
 is reviewed with changes to these modules or their selected Go snapshot.
 The pinned toolchain's `gotots implementations check` never modifies it.
 Use `gotots implementations update` with the same source and tool selection
 as generation, then review and run the complete product gates.
 
-Each schema-5 callable contract declares via qualified `@goUses` tags the exact source helpers its
-implementation needs. The scheduler names the eight original methods it
-calls. The core replacements require none. No helper is selected by its
-TypeScript spelling or by a wildcard.
+The replacement's own TypeScript references select dependencies. For
+example, the scheduler reaches the status reporter through its private
+listing helper. The two report methods have different generated owners,
+so one cannot retain the other just by sharing a name. Removing an
+original Go call removes its demand unless another live path needs it.
 
 The project build scheduler selects `Orchestrator.buildOrCleanOrder`. The
 native CLI starts a goroutine that waits on each task's completion before
@@ -373,13 +375,15 @@ value through both the returned pointer and an arena slice would duplicate the
 JavaScript reachability graph. Its named internal-algorithm envelope still
 preserves the native nil-receiver panic exactly. `LinkStore.Get` likewise lets
 its entries map own each fresh value rather than retaining it through a second
-arena. Both implementations receive the generated replacement signature.
+arena. Arena requests only `zero:T`; LinkStore also requests the map constructor
+selected by the exact receiver field `s.entries`.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
 
 The checker routes node and symbol IDs below `maxPageLinkCount` (2²⁴),
 relative to `BlockIdOffset`, to `PagedLinkStore.Get` and `TryGet`.
-These kernels use exact number arithmetic on that range and retain the
+Get receives the element zero operation; TryGet needs no capabilities.
+Both use exact number arithmetic on that range and retain the
 original slice of pointers to 256-entry pages. Copies share backing slots,
 including the space exposed by reslicing, up to reallocation. A missing
 page or link is allocated only by Get. A new link uses the same independent

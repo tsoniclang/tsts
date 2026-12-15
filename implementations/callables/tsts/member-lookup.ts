@@ -16,7 +16,6 @@ import {
 
 /**
  * @go github.com/microsoft/TypeScript/tsc/internal/checker#(*StructuredType).getLazyState
- * @goUses github.com/microsoft/TypeScript/tsc/internal/checker#(*Type).AsTypeReference
  */
 export function getLazyState(
   receiver: Pointer<StructuredType> | undefined,
@@ -31,8 +30,6 @@ export function getLazyState(
 
 /**
  * @go github.com/microsoft/TypeScript/tsc/internal/checker#(*StructuredType).getMember
- * @goUses github.com/microsoft/TypeScript/tsc/internal/checker#(*StructuredType).getLazyState
- * @goUses github.com/microsoft/TypeScript/tsc/internal/checker#(*StructuredType).getPropertyAt
  */
 export function getMember(
   receiver: Pointer<StructuredType> | undefined,

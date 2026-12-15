@@ -86,7 +86,7 @@ test("callable implementations use exact source and body identities", async () =
     assert.equal(contract.sourceDigest, createHash("sha256").update(actual).digest("hex"));
     assert.equal(contract.output, "implementations/" + relativeContract);
     assert.deepEqual(contract.compilation, { ...product.semantics, integers: "fixed64-bigint" }, relativeContract);
-    assert.equal(contract.schemaVersion, 5, relativeContract);
+    assert.equal(contract.schemaVersion, 6, relativeContract);
     assert.match(contract.sourceProgramDigest, /^[0-9a-f]{64}$/u);
     assert.equal(contract.sourceProgramDigest, product.implementations.execution.sourceProgramDigest);
     sourcePrograms.add(contract.sourceProgramDigest);
@@ -124,10 +124,15 @@ test("callable implementations use exact source and body identities", async () =
       identities.add(callable.sourceIdentity);
       assert.match(callable.sourceBodyDigest, /^[0-9a-f]{64}$/u);
       assert.ok(callable.sourceSignature.length > 0);
-      assert.deepEqual(callable.sourceDependencies, [...new Set(callable.sourceDependencies)].sort());
-      assert.ok(!callable.sourceDependencies.includes(callable.sourceIdentity));
+      assert.equal(Object.hasOwn(callable, "sourceDependencies"), false);
       assert.ok(callable.export.length > 0);
-      assert.ok(callable.variant === "source" || callable.variant === "kernel");
+      if (callable.variant === "kernel") {
+        assert.ok(callable.operations.length > 0);
+        assert.deepEqual(callable.operations, [...new Set(callable.operations)].sort());
+      } else {
+        assert.equal(callable.variant, "source");
+        assert.equal(callable.operations, undefined);
+      }
     }
   }
   assert.equal(sourcePrograms.size, 1, "callable contracts select different source programs");
