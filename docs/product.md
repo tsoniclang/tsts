@@ -164,7 +164,7 @@ the target's independent decisions; they never select an optimization.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,857 | 16,352 | 93 | 347 |
+| Compiler | 74 | 10,638 | 16,352 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -175,18 +175,20 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,518 candidate nil checks, 45,728 remain outside the
-optimization. The other 10,790 include 2,933 first checks that remain in
+the checker. Of 56,474 candidate nil checks, 41,623 remain outside the
+optimization. The other 14,851 include 4,213 first checks that remain in
 place. Only the dominated checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 For example, in the scanner the checked scanner pointer is the receiver
 of a string field access in `s.text.slice(s.pos)`. The receiver must be
 evaluated before the bound. The first pointer check remains; the second
 use can reuse the checked binding. Neither a check of the string bounds
-nor an independent pointer check may be removed on that basis. A load
-through a retained mutable location is not an erased load. For example,
-a field address that survives replacement of its containing record must
-read the new contents, not an earlier snapshot.
+nor an independent pointer check may be removed on that basis. Checking
+a stable pointer once does not authorize sharing its contents. Every load
+through a retained mutable location still executes. For example, a field
+address that survives replacement of its containing record must read the
+new contents, not an earlier snapshot. A binding with its own address
+taken cannot share a check: an alias may reassign it.
 
 Each product build also translates GoToTS's package-state record fixture from
 the toolchain's exact pinned Git object. The real shared checker and TypeScript
