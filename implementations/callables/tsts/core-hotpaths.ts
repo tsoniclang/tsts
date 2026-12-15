@@ -27,7 +27,7 @@ export function arenaNew<T>(
   zeroValue: () => T,
 ): Pointer<T> | undefined {
   if (arenaPointer === undefined) {
-    GoPanic.raiseRuntime("invalid memory address or nil pointer dereference");
+    GoPanic.nilPointer();
   }
   return allocatePointer(zeroValue());
 }
@@ -56,7 +56,7 @@ export function linkStoreGet<K, V>(
   const store = LinkStore.$storageOf(
     loadPointer(
       storePointer ??
-        GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"),
+        GoPanic.nilPointer(),
     ),
   );
   let value = store.entries.lookup(key);
@@ -115,7 +115,7 @@ function pageLink<V>(
 ): Link<V> {
   const pageSize = 256;
   const store = PagedLinkStore.$storageOf(loadPointer(
-    receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"),
+    receiver ?? GoPanic.nilPointer(),
   ));
   const index = Number(key);
   const pageIndex = Math.floor(index / pageSize);

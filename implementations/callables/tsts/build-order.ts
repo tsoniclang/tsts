@@ -26,7 +26,7 @@ type Task = Pointer<BuildTask> | undefined;
 type Owner = Pointer<Orchestrator> | undefined;
 
 function taskValue(task: Task): BuildTask {
-  return loadPointer(task ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  return loadPointer(task ?? GoPanic.nilPointer());
 }
 
 function reportProjects(owner: Owner, order: RuntimeSlice<Task>): void {
@@ -73,10 +73,10 @@ export function buildOrCleanOrder(
     summary.Result.Status = ExitStatusCancelled$constant();
     return result;
   }
-  const orchestrator = loadPointer(owner ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
-  const command = loadPointer(orchestrator.opts.Command ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  const orchestrator = loadPointer(owner ?? GoPanic.nilPointer());
+  const command = loadPointer(orchestrator.opts.Command ?? GoPanic.nilPointer());
   const options = BuildOptions.$storageOf(loadPointer(
-    command.BuildOptions ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"),
+    command.BuildOptions ?? GoPanic.nilPointer(),
   ));
   if (!Tristate_IsTrue(options.Clean) && Tristate_IsTrue(options.Verbose)) {
     reportProjects(owner, order);

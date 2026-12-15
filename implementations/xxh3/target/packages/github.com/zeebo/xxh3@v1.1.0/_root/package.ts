@@ -380,7 +380,7 @@ export class Hasher {
   }
 
   private static state(hasher: Pointer<Hasher> | undefined): HashState {
-    return loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage;
+    return loadPointer(hasher ?? GoPanic.nilPointer()).$storage;
   }
 
   public static Reset(

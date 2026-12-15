@@ -21,12 +21,12 @@ import {
 export function getLazyState(
   receiver: Pointer<StructuredType> | undefined,
 ): Pointer<LazyState> | undefined {
-  const owner = loadPointer(receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  const owner = loadPointer(receiver ?? GoPanic.nilPointer());
   const base = owner.ConstrainedType.TypeBase;
   const mask = ObjectFlagsClassOrInterface | ObjectFlagsReference;
   if ((base.Type.objectFlags & mask) === 0) return undefined;
   const reference = Type.AsTypeReference(addressOf(base.Type));
-  return loadPointer(reference ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).lazy;
+  return loadPointer(reference ?? GoPanic.nilPointer()).lazy;
 }
 
 /**
@@ -38,13 +38,13 @@ export function getMember(
   receiver: Pointer<StructuredType> | undefined,
   name: gostring,
 ): Pointer<AstSymbol> | undefined {
-  const owner = loadPointer(receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  const owner = loadPointer(receiver ?? GoPanic.nilPointer());
   if (owner.members !== undefined) return SymbolMap.Get(owner.members, name);
 
   const lazy = StructuredType.getLazyState(receiver);
   if (lazy === undefined) return undefined;
   const layout = loadPointer(lazy).layout;
-  const members = loadPointer(layout ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).members;
+  const members = loadPointer(layout ?? GoPanic.nilPointer()).members;
   const index = SymbolMap.Find(members, name);
   if (index < 0) return undefined;
   const properties = owner.properties;

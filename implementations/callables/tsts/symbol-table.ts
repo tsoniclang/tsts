@@ -17,7 +17,7 @@ interface OrderedSymbols extends SymbolMap {
 }
 
 function entriesOf(table: Table): OrderedSymbols {
-  return loadPointer(table ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  return loadPointer(table ?? GoPanic.nilPointer());
 }
 
 /** @go github.com/microsoft/TypeScript/tsc/internal/ast#NewSymbolTableWithCapacity */
