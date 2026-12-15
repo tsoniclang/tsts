@@ -21,7 +21,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "015576f420a241e070a46ec622621a6d2d241eb236ae4e669df2ed1881011c87",
+      "sourceDigest": "2fd690748c214e2ae2ea02e2ddbac81699d271e5f6ccde043b4e5ea9a1e4f1ea",
       "source": "tsts/build-order.ts",
       "output": "implementations/tsts/build-order.ts",
       "equivalenceEnvelope": {
@@ -78,7 +78,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "85f76b4ae86d28bafb2f5ad4c14356b89575ba091172a62599c216a090d5afb1",
+      "sourceDigest": "e860b4398053360f6d1ae9f4153425c1380b476bb19d9bb6f8f3ee68737f5026",
       "source": "tsts/core-hotpaths.ts",
       "output": "implementations/tsts/core-hotpaths.ts",
       "equivalenceEnvelope": {
@@ -204,7 +204,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "5049264da63c98be47ed8864d5c2a4ba6ca65819a7a7c45d2aab8e59f0cd2ce2",
+      "sourceDigest": "1f519e2d1243341177fb74f6cad5014fd01dbdf1ca528e8170edd5933626b121",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {
@@ -267,7 +267,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "65e7c0e3f8b40c0c9d10774e62b016ee365b73d5022d006b0fd1391465c72415",
+      "sourceDigest": "2b859626165821953e1c4e5aed05e8abb60e393346c866c7300f55269893e270",
       "source": "tsts/symbol-table.ts",
       "output": "implementations/tsts/symbol-table.ts",
       "equivalenceEnvelope": {
