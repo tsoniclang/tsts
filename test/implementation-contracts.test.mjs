@@ -12,7 +12,7 @@ const retiredMonolithicInterfaceAdapter = /(?:^|\/)interface-adapters\.js/u;
 
 test("implementation declarations select one shared source-core snapshot", async () => {
   const product = await readJson(join(repositoryRoot, "gotots.json"));
-  assert.equal(product.schemaVersion, 5);
+  assert.equal(product.schemaVersion, 6);
   const sources = product.implementations.certificationSources;
   assert.deepEqual(sources, ["implementations/certification/tsonic-core.d.ts"]);
   for (const source of sources) {
@@ -41,7 +41,7 @@ test("package implementations use semantic package and support identities", asyn
     const contractPath = join(repositoryRoot, relativeContract);
     const bundleRoot = dirname(contractPath);
     const contract = await readJson(contractPath);
-    assert.deepEqual(contract.compilation, product.semantics, relativeContract);
+    assert.deepEqual(contract.compilation, { ...product.semantics, integers: "fixed64-bigint" }, relativeContract);
     const expectedSource = semanticSourcePath(contract.package);
     assert.equal(contract.source, expectedSource, relativeContract);
     assert.deepEqual(
@@ -85,9 +85,10 @@ test("callable implementations use exact source and body identities", async () =
     const actual = await readFile(join(contractRoot, relativeContract));
     assert.equal(contract.sourceDigest, createHash("sha256").update(actual).digest("hex"));
     assert.equal(contract.output, "implementations/" + relativeContract);
-    assert.deepEqual(contract.compilation, product.semantics, relativeContract);
+    assert.deepEqual(contract.compilation, { ...product.semantics, integers: "fixed64-bigint" }, relativeContract);
     assert.equal(contract.schemaVersion, 5, relativeContract);
     assert.match(contract.sourceProgramDigest, /^[0-9a-f]{64}$/u);
+    assert.equal(contract.sourceProgramDigest, product.implementations.execution.sourceProgramDigest);
     sourcePrograms.add(contract.sourceProgramDigest);
     assert.match(contract.output, /^implementations\/tsts\/.+\.ts$/u);
     assert.ok(!outputs.has(contract.output), contract.output);
@@ -146,10 +147,24 @@ test("product runner imports the selected semantic package", async () => {
 
 test("product runner seals the fixed serial execution contract", async () => {
   const product = await readJson(join(repositoryRoot, "gotots.json"));
-  assert.deepEqual(
-    Object.keys(product.semantics).sort(),
-    ["evaluationOrder", "integers"],
-  );
+  assert.deepEqual(product.semantics, { evaluationOrder: "direct" });
+  const { sourceProgramDigest, ...execution } = product.implementations.execution;
+  assert.match(sourceProgramDigest, /^[0-9a-f]{64}$/u);
+  const indexPath = "implementations/enclosing-index.ts";
+  const indexSource = await readFile(join(repositoryRoot, indexPath));
+  assert.deepEqual(execution, {
+    package: product.source.package,
+    mode: product.source.mode,
+    boundedIntegers: "native",
+    goroutines: "inline",
+    enclosingIndex: {
+      source: indexPath,
+      sourceDigest: createHash("sha256").update(indexSource).digest("hex"),
+    },
+  });
+  const scalar = await readJson(join(repositoryRoot, "test/scalar/gotots.json"));
+  assert.equal(Object.hasOwn(scalar.implementations, "execution"), false);
+  assert.equal(Object.hasOwn(scalar.semantics, "integers"), false);
   const runner = await readFile(join(repositoryRoot, "assembly/runner.ts"), "utf8");
   assert.match(
     runner,

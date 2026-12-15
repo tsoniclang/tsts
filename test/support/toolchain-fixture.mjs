@@ -79,11 +79,11 @@ export async function createToolchainFixture(prefix, selection = {}) {
   await writeFile(join(repositoryRoot, "AGENTS.md"), "fixture authority\n", "utf8");
   await writeFile(join(repositoryRoot, "CLAUDE.md"), "fixture authority\n", "utf8");
   await writeFile(join(repositoryRoot, "gotots.json"), `${JSON.stringify({
-    schemaVersion: 5,
+    schemaVersion: 6,
     distribution: { root: "tools/gotots" },
     source: { root: "vendor/typescript-go/tsc", package: "./cmd/tsc", mode: "main", ...selection },
     go: { goos: "linux", goarch: "amd64", cgo: false, tags: ["noasm"] },
-    semantics: { integers: "number", evaluationOrder: "direct" },
+    semantics: { evaluationOrder: "direct" },
     providers: { standardLibrary: true, externals: true },
     implementations: { packages: [] },
     output: { directory: ".temp/generated" },

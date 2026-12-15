@@ -118,11 +118,11 @@ assert.equal(oracle.stdout, selected.expected);
 const distribution = await createDistributionWorkspace(toolchain, join(runRoot, "distribution"));
 const config = join(runRoot, "gotots.json");
 await writeFile(config, JSON.stringify({
-  schemaVersion: 5,
+  schemaVersion: 6,
   distribution: { root: distribution },
   source: { root: sourceRoot, package: selected.package, mode: selected.mode },
   go: toolchain.manifest.profile,
-  semantics: { integers: "fixed64-bigint", evaluationOrder: "preserve-go" },
+  semantics: { evaluationOrder: "preserve-go" },
   providers: { standardLibrary: proofKind === "provider-storage", externals: false },
   output: { directory: canonicalRoot },
 }));
