@@ -27,7 +27,7 @@ import {
   activateToolchainEnvironment,
   typeScriptAstPrinterConfig,
 } from "./toolchain.mjs";
-import { readTypeScriptTargetProfile } from "./typescript-target-profile.mjs";
+import { readTypeScriptTargetProfile, selectOptimizations } from "./typescript-target-profile.mjs";
 
 const [repositoryArgument, subject, ...toolchainArguments] = process.argv.slice(2);
 if (repositoryArgument === undefined || subject === undefined) {
@@ -58,6 +58,9 @@ const canonicalSources = canonical.files
 const canonicalLayout = createTargetSourceLayout(canonicalSources);
 await copyCanonicalProject(canonicalRoot, sourceWorkspace, canonical.files);
 await copyFile(runnerSource, join(sourceWorkspace, targetRunnerPath));
+const optimizations = await selectOptimizations(
+  targetProfile, subject, sourceWorkspace, [...canonical.files, targetRunnerPath],
+);
 await installGoPackages(toolchain, sourceWorkspace);
 await installGeneratedGoRuntime(join(sourceWorkspace, "runtime"), sourceWorkspace);
 
@@ -71,7 +74,7 @@ const project = {
     options: {
       printer: typeScriptAstPrinterConfig(toolchain, sourceWorkspace),
       execution: targetProfile.execution,
-      optimizations: targetProfile.optimizations,
+      optimizations,
       representationTransports: targetProfile.representationTransports.callables,
     },
   }],
@@ -154,7 +157,7 @@ const expectedPaths = [...installedPaths, ...physicalPaths.filter((path) =>
   path.startsWith("node_modules/")
 )].sort(compareCodeUnits);
 assertEqualPaths("target source assembly", [...new Set(expectedPaths)], physicalPaths);
-verifyOptimizationEvidence(artifacts, targetProfile, acceptance, sourceLayout);
+verifyOptimizationEvidence(artifacts, targetProfile, optimizations, acceptance, sourceLayout);
 verifyNoSelectedPrimitiveMarkerDependency(artifacts);
 const sealedTarget = await sealTargetManifest(
   stagedTarget,
@@ -177,7 +180,7 @@ console.log(
     `toolchain=${toolchain.digest} output=${targetRoot}`,
 );
 
-function verifyOptimizationEvidence(artifacts, profile, acceptance, sourceLayout) {
+function verifyOptimizationEvidence(artifacts, profile, selectedOptions, acceptance, sourceLayout) {
   const selected = artifacts.filter((artifact) =>
     artifact.path === "tsonic-typescript-optimization.json"
   );
@@ -212,10 +215,11 @@ function verifyOptimizationEvidence(artifacts, profile, acceptance, sourceLayout
     throw new Error("TypeScript optimization evidence execution differs from the selected profile");
   }
   const expectedIdentity = [
-    "typescript-optimization-v5",
-    `pointer=${profile.optimizations.pointerFlows}`,
-    `scalar=${profile.optimizations.scalarProjections}`,
-    `representations=${profile.optimizations.representationProjections}`,
+    "typescript-optimization-v6",
+    `pointer=${selectedOptions.pointerFlows}`,
+    `scalar=${selectedOptions.scalarProjections}`,
+    `representations=${selectedOptions.representationProjections}`,
+    `stable=${JSON.stringify(selectedOptions.stableFields)}`,
   ].join("/");
   if (evidence["profileIdentity"] !== expectedIdentity) {
     throw new Error("TypeScript optimization evidence profile differs from the selected profile");

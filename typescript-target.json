@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 12,
+  "schemaVersion": 13,
   "execution": "synchronous",
   "assembly": {
     "modulePackaging": "single-esm",
@@ -9,6 +9,25 @@
     "pointerFlows": "closed-direct",
     "scalarProjections": "closed-direct",
     "representationProjections": "closed-direct"
+  },
+  "compilerStableFields": {
+    "inputDigest": "b506acf8d294c383022a264ce4a66b82caa2ba72121b4cae2fc6119bc34465ff",
+    "fields": [
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "NodeDefault",
+        "field": "Node",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
+        "addresses": 769
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "TypeBase",
+        "field": "Type",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      }
+    ]
   },
   "acceptance": {
     "compiler": {

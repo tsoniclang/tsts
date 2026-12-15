@@ -13,7 +13,7 @@ const { GoPanic, GoRuntimePanicValue } = await import(pathToFileURL(join(output,
 const { SymbolMap, Symbol: AstSymbol, NewSymbol, NewSymbolTableWithCapacity } = await import(
   pathToFileURL(join(output, "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js")).href
 );
-const { location, sameLocation } = await import(pathToFileURL(
+const { location, propertyLocation, sameLocation } = await import(pathToFileURL(
   join(output, "node_modules/@tsonic/typescript-runtime/dist/location.js"),
 ).href);
 
@@ -25,10 +25,31 @@ $initialize();
 const checkerModule = join(output, "modules/github.com/microsoft/!type!script/tsc/internal/checker");
 const { Checker } = await import(pathToFileURL(join(checkerModule, "checker.js")).href);
 const {
-  LazyState, StructuredType, Type,
+  LazyState, StructuredType, Type, TypeBase,
   ObjectFlagsAnonymous, ObjectFlagsClass, ObjectFlagsInterface,
   ObjectFlagsReference, ObjectFlagsTuple,
 } = await import(pathToFileURL(join(checkerModule, "types.js")).href);
+const { NodeFactory } = await import(pathToFileURL(join(checkerModule, "../ast/ast_generated.js")).href);
+const { NodeDefault } = await import(pathToFileURL(join(checkerModule, "../ast/ast.js")).href);
+const identifier = NodeFactory.NewIdentifier(location(NodeFactory.$zero()), GoString.fromText("name"));
+const typeHeader = TypeBase.$zeroStorage();
+const typeAddress = TypeBase.AsType(location(typeHeader));
+for (const [address, name, record, key] of [
+  [identifier, "Node", NodeDefault, "Flags"],
+  [typeAddress, "Type", TypeBase, "flags"],
+]) {
+  assert.equal(Object.isFrozen(address), true);
+  const owner = address.storageIdentity;
+  const original = owner[name];
+  const live = propertyLocation(owner, name);
+  assert.equal(sameLocation(address, live), true);
+  const incoming = record.$zeroStorage();
+  incoming[name][key] = 17;
+  record.$assign(owner, incoming);
+  assert.equal(address.value === original && live.value === original, true);
+  assert.equal(address.value[key], 17);
+  assert.throws(() => { address.value = incoming[name]; }, TypeError);
+}
 const checker = location(Checker.$zero());
 const reference = ObjectFlagsReference;
 for (const flags of [

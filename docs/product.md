@@ -158,9 +158,32 @@ an external boundary rather than becoming an optimization exception.
 
 The target assembly selects one input (`compiler` or `scalar`), which fixes
 the canonical source directory, runner, output directory and acceptance row
-together. Both use the same target options and certified transport manifest.
-Schema 12 of `typescript-target.json` requires both rows. These counts verify
+together. Both use the same pointer, scalar and representation policies
+and certified transport manifest. Schema 13 of `typescript-target.json`
+requires both rows. These counts verify
 the target's independent decisions; they never select an optimization.
+
+The compiler additionally certifies addresses of two embedded object
+headers: `NodeDefault.Node` in the AST factory module and `TypeBase.Type`
+in the checker types module. The canonical zero and copy constructors
+initialize a distinct header before its address escapes. Assignment
+updates the fields of that header **in place**. No write through a
+structural or pointer alias may replace the header itself. The target
+may therefore retain the referent in an ordinary location while preserving
+the owner and key for equality, hashing and enclosing-record lookups.
+Reflection takes addresses through its own, replaceable storage. Those
+producers are not certified. Scalar assembly supplies no such claims.
+
+Each claim names the exact declaring document, class, field, document
+taking the address and checked address count. Before lowering, the
+compiler input must match the reviewed digest of the canonical files
+in manifest order (including the manifest itself), followed by the
+assembly runner. Use the package file digest over actual staged bytes.
+The target checks declaration identity, writes, storage eligibility and
+counts; these do not prove freedom from hidden alias writes. A changed
+input requires renewed review of initialization, assignment and alias
+behavior, not automatic renewal of the digest. Neither contract changes
+GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |

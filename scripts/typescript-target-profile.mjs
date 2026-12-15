@@ -2,7 +2,9 @@ import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 
 import { compareCodeUnits } from "./canonical-order.mjs";
+import { digestExactFiles } from "./package-artifact.mjs";
 import { readRepresentationTransportContract } from "./representation-transport-contract.mjs";
+import { assertFields, assertRecord, isDigest } from "./toolchain-files.mjs";
 
 export async function readTypeScriptTargetProfile(path) {
   const text = await readFile(path, "utf8");
@@ -22,13 +24,14 @@ export async function readTypeScriptTargetProfile(path) {
       "execution",
       "assembly",
       "optimizations",
+      "compilerStableFields",
       "acceptance",
       "evidence",
     ]),
     "TypeScript target profile",
   );
-  if (parsed["schemaVersion"] !== 12) {
-    throw new Error("TypeScript target profile schemaVersion must be 12");
+  if (parsed["schemaVersion"] !== 13) {
+    throw new Error("TypeScript target profile schemaVersion must be 13");
   }
   if (parsed["execution"] !== "synchronous") {
     throw new Error("TSTS TypeScript target execution must be 'synchronous'");
@@ -93,6 +96,7 @@ export async function readTypeScriptTargetProfile(path) {
     path,
     parsed["evidence"],
   );
+  const compilerStableFields = readCompilerStableFields(parsed["compilerStableFields"]);
   const normalized = normalizeJson({
     profile: parsed,
     representationTransports,
@@ -105,9 +109,44 @@ export async function readTypeScriptTargetProfile(path) {
     execution: parsed["execution"],
     assembly: freezeJson(assembly),
     optimizations: freezeJson(optimizations),
+    compilerStableFields,
     acceptance: freezeJson(acceptance),
     representationTransports,
   });
+}
+
+function readCompilerStableFields(input) {
+  const label = "TypeScript target profile compilerStableFields";
+  assertRecord(input, label);
+  assertFields(input, ["inputDigest", "fields"], label);
+  const { inputDigest, fields } = input;
+  if (!isDigest(inputDigest) || !Array.isArray(fields) || fields.length === 0) {
+    throw new Error(`${label} requires a reviewed input digest and field list`);
+  }
+  const declarations = fields.map(row => {
+    assertRecord(row, label);
+    assertFields(row, ["document", "owner", "field", "addressDocument", "addresses"], label);
+    const { document, owner, field, addressDocument, addresses } = row;
+    if (![document, owner, field, addressDocument].every(name => typeof name === "string" && name.length > 0) ||
+        !Number.isSafeInteger(addresses) || addresses < 1) {
+      throw new Error(`${label} requires qualified declarations and positive counts`);
+    }
+    return Object.freeze({ document, owner, field, addressDocument, addresses });
+  });
+  return Object.freeze({ inputDigest, fields: Object.freeze(declarations) });
+}
+
+export async function selectOptimizations(profile, subject, workspace, inputs) {
+  if (subject === "scalar") {
+    return Object.freeze({ ...profile.optimizations, stableFields: Object.freeze([]) });
+  }
+  if (subject !== "compiler") throw new Error("Unexpected optimization subject");
+  const { inputDigest, fields } = profile.compilerStableFields;
+  const actual = await digestExactFiles(workspace, inputs);
+  if (inputDigest !== actual) {
+    throw new Error(`Unreviewed compiler stable field input: ${actual}`);
+  }
+  return Object.freeze({ ...profile.optimizations, stableFields: fields });
 }
 
 function assertAcceptance(row, subject) {
