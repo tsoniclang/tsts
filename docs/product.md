@@ -197,6 +197,14 @@ execution compare both calls with native Go. A missing-initialization control
 must disagree. GoToTS retains the canonical golden and typecheck, but never
 executes resolution-only marker bodies to simulate a target.
 
+Both pointer profiles must also reproduce the native array-storage case
+where a pointer to a generic page survives replacement of its enclosing
+record. The page holds a slice and a pointer, not a payload by value.
+Bound and unbound methods share slice elements without aliasing their
+receiver copies. The companion record with a payload by value still needs
+the actual storage projection. Neither layout depends on which concrete
+type argument was first encountered.
+
 Target-neutral primitive facts are required lowering rather than an optional
 optimization. The checked source selects each primitive by exact declaration
 identity and records its runtime base; the TypeScript target rewrites that
