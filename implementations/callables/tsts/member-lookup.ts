@@ -8,8 +8,8 @@ import {
 } from "../../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js";
 import {
   type LazyState,
-  ObjectFlagsClassOrInterface$constant,
-  ObjectFlagsReference$constant,
+  ObjectFlagsClassOrInterface,
+  ObjectFlagsReference,
   StructuredType,
   Type,
 } from "../../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
@@ -23,7 +23,7 @@ export function getLazyState(
 ): Pointer<LazyState> | undefined {
   const owner = loadPointer(receiver ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
   const base = owner.ConstrainedType.TypeBase;
-  const mask = ObjectFlagsClassOrInterface$constant() | ObjectFlagsReference$constant();
+  const mask = ObjectFlagsClassOrInterface | ObjectFlagsReference;
   if ((base.Type.objectFlags & mask) === 0) return undefined;
   const reference = Type.AsTypeReference(addressOf(base.Type));
   return loadPointer(reference ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).lazy;

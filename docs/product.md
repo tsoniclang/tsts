@@ -239,7 +239,9 @@ permitted.
 `implementations/xxh3` atomically replaces
 `github.com/zeebo/xxh3@v1.1.0` for this profile. Short keys use precomputed
 secret masks and unsigned 32-bit byte permutations. Whole words and products
-use bigint, including both halves of a 128-bit product. Its unseeded 64- and 128-bit
+use bigint, including both halves of a 128-bit product. `Uint128` uses the
+two-word record itself as storage, with an independent value on copy and
+the explicit receiver `Uint128.Bytes(digest)`. Its unseeded 64- and 128-bit
 results must match that Go implementation byte for byte. Incremental file
 versions and mapper identities serialize the digest; trace identifiers
 depend on Sum64, which is not in general the low word of Sum128. Hash128

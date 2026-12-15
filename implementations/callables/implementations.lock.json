@@ -204,7 +204,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "a72ccb7c427b41d72966345f0a3f2df1f6b8ec905800e8fca7e94c08aa2a455c",
+      "sourceDigest": "5049264da63c98be47ed8864d5c2a4ba6ca65819a7a7c45d2aab8e59f0cd2ce2",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {

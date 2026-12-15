@@ -26,14 +26,14 @@ const checkerModule = join(output, "modules/github.com/microsoft/!type!script/ts
 const { Checker } = await import(pathToFileURL(join(checkerModule, "checker.js")).href);
 const {
   LazyState, StructuredType, Type,
-  ObjectFlagsAnonymous$constant, ObjectFlagsClass$constant, ObjectFlagsInterface$constant,
-  ObjectFlagsReference$constant, ObjectFlagsTuple$constant,
+  ObjectFlagsAnonymous, ObjectFlagsClass, ObjectFlagsInterface,
+  ObjectFlagsReference, ObjectFlagsTuple,
 } = await import(pathToFileURL(join(checkerModule, "types.js")).href);
 const checker = location(Checker.$zero());
-const reference = ObjectFlagsReference$constant();
+const reference = ObjectFlagsReference;
 for (const flags of [
-  reference, ObjectFlagsClass$constant(), ObjectFlagsInterface$constant(),
-  reference | ObjectFlagsTuple$constant(),
+  reference, ObjectFlagsClass, ObjectFlagsInterface,
+  reference | ObjectFlagsTuple,
 ]) {
   const type = Checker.newObjectType(checker, flags, undefined);
   const receiver = Type.AsStructuredType(type);
@@ -49,7 +49,7 @@ for (const flags of [
     assert.equal(Type.AsConstrainedType(type) === constrained, true);
   }
 }
-const ordinary = Checker.newObjectType(checker, ObjectFlagsAnonymous$constant(), undefined);
+const ordinary = Checker.newObjectType(checker, ObjectFlagsAnonymous, undefined);
 const ordinaryReceiver = Type.AsStructuredType(ordinary);
 assert.equal(StructuredType.getLazyState(ordinaryReceiver), undefined);
 ordinary.value.objectFlags = reference;

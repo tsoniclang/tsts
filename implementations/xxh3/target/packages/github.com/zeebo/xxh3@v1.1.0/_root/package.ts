@@ -299,40 +299,26 @@ export const Uint128$Storage: {
 export type Uint128$Storage = typeof Uint128$Storage;
 
 export class Uint128 {
-  declare private readonly $goType: void;
+  declare private readonly $goType?: void;
+  declare Hi: uint64;
+  declare Lo: uint64;
 
-  private constructor(private readonly $storage: Uint128$Storage) {}
+  private constructor() {}
 
   public static $make(hi: uint64, lo: uint64): Uint128 {
-    return new Uint128({ Hi: hi, Lo: lo });
+    return { Hi: hi, Lo: lo };
   }
 
   public static $storageOf(source: Uint128): Uint128$Storage {
-    return source.$storage;
+    return source;
   }
 
   public static $fromStorage(source: Uint128$Storage): Uint128 {
-    return new Uint128(source);
+    return source;
   }
 
   public static $zeroStorage(): Uint128$Storage {
     return { Hi: 0n, Lo: 0n };
-  }
-
-  public get Hi(): uint64 {
-    return this.$storage.Hi;
-  }
-
-  public set Hi(value: uint64) {
-    this.$storage.Hi = value;
-  }
-
-  public get Lo(): uint64 {
-    return this.$storage.Lo;
-  }
-
-  public set Lo(value: uint64) {
-    this.$storage.Lo = value;
   }
 
   public static $zero(): Uint128 {
@@ -363,8 +349,8 @@ export class Uint128 {
     );
   }
 
-  public Bytes(): GoArray<uint8, 16> {
-    const values = [...encodeWord(this.Hi), ...encodeWord(this.Lo)];
+  public static Bytes(source: Uint128): GoArray<uint8, 16> {
+    const values = [...encodeWord(source.Hi), ...encodeWord(source.Lo)];
     return GoArray.literal<uint8, 16>(
       16,
       0,

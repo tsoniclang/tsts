@@ -216,7 +216,9 @@ assertSameDigest(
   "string and UTF-8 byte hashing",
 );
 
-const projected = implementation.HashString128(GoString.fromText("canonical-bytes")).Bytes();
+const projected = implementation.Uint128.Bytes(
+  implementation.HashString128(GoString.fromText("canonical-bytes")),
+);
 assert.equal(projected.length, 16);
 const projectedBytes = Array.from(
   { length: 16 },
@@ -225,17 +227,22 @@ const projectedBytes = Array.from(
 assert.equal(projectedBytes.every((value) => value >= 0 && value <= 255), true);
 
 const wide = implementation.Uint128.$make(0x8000_0000_0000_0000n, 1n);
+assert.equal("Bytes" in wide, false);
+const wideBytes = implementation.Uint128.Bytes(wide);
 assert.deepEqual(
-  Array.from({ length: 16 }, (_, index) => wide.Bytes().get(index)),
+  Array.from({ length: 16 }, (_, index) => wideBytes.get(index)),
   [128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
 );
 assertSameDigest(implementation.Uint128.$copy(wide), wide, "wide-word copy");
 const assigned = implementation.Uint128.$zero();
 const retainedStorage = implementation.Uint128.$storageOf(assigned);
+assert.equal(retainedStorage, assigned);
+assert.equal(implementation.Uint128.$fromStorage(retainedStorage), assigned);
 implementation.Uint128.$assign(assigned, wide);
 assert.equal(implementation.Uint128.$storageOf(assigned), retainedStorage);
 assert.deepEqual(retainedStorage, { Hi: wide.Hi, Lo: wide.Lo });
 const independent = implementation.Uint128.$copy(assigned);
+assert.notEqual(independent, assigned);
 implementation.Uint128.$assign(assigned, implementation.Uint128.$zero());
 assert.deepEqual(retainedStorage, { Hi: 0n, Lo: 0n });
 assertSameDigest(independent, wide, "assignment preserves an independent copy");
