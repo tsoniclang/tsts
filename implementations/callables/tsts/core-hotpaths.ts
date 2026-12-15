@@ -1,6 +1,6 @@
 import { GoArray } from "@gotots/runtime/array.js";
 import type { GoMapValue } from "@gotots/runtime/map.js";
-import type { int, uint64 } from "@gotots/runtime/scalars.js";
+import type { uint64 } from "@gotots/runtime/scalars.js";
 import { RuntimeSlice } from "@gotots/runtime/slice.js";
 import type { Pointer } from "@tsonic/core/types.js";
 import type { LinkStore, PagedLinkStore } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js";
