@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStableFields": {
-    "inputDigest": "b506acf8d294c383022a264ce4a66b82caa2ba72121b4cae2fc6119bc34465ff",
+    "inputDigest": "eb934f626dc72e0f841822afdbb4475afb92cd7699941d7fbcccff48444a3878",
     "fields": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
