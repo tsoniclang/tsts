@@ -56,9 +56,9 @@ const { LinkStore, PagedLinkStore } = await import(
   pathToFileURL(join(outputRoot, "modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js")).href
 );
 const { GoMap } = await import(pathToFileURL(join(runtimeRoot, "map.js")).href);
-const arena = Arena.$fromStorage({ data: RuntimeSlice.make(0, 2, 0) });
+const arena = new Arena(RuntimeSlice.make(0, 2, 0));
 const arenaPointer = location(arena);
-const initialData = Arena.$storageOf(arena).data;
+const initialData = arena.data;
 let forbiddenCapabilityCalls = 0;
 
 const forbidden = () => {
@@ -109,7 +109,7 @@ assert.deepEqual(second.value, { count: 0 });
 second.value.count = 13;
 assert.equal(first.value.count, 11);
 
-const store = LinkStore.$fromStorage({ entries: GoMap.nil(undefined), arena: Arena.$storageOf(arena) });
+const store = new LinkStore(GoMap.nil(undefined), arena);
 const storePointer = location(store);
 let maps = 0;
 function lookup(key) {
@@ -144,8 +144,8 @@ function peekPageLink(receiver, key) {
 
 assert.equal(goRuntimePanicPayload(() => getPageLink(undefined, 0n)), native.pagedGet);
 assert.equal(goRuntimePanicPayload(() => peekPageLink(undefined, 0n)), native.pagedTryGet);
-const storage = PagedLinkStore.$zeroStorage();
-const paged = location(PagedLinkStore.$fromStorage(storage));
+const storage = PagedLinkStore.$zero();
+const paged = location(storage);
 assert.equal(peekPageLink(paged, 0n), undefined);
 assert.equal(storage.pages.isNil(), true);
 const keys = [0n, 255n, 256n, 1024n, 0xffffffn, 256n, 0n];
@@ -168,9 +168,9 @@ assert.equal(storage.pages === pages, true);
 assert.equal(pages.get(2), undefined);
 assert.equal(storage.arena.data.isNil(), true);
 
-const reserved = PagedLinkStore.$zeroStorage();
+const reserved = PagedLinkStore.$zero();
 reserved.pages = RuntimeSlice.make(1, 3, undefined);
-const original = location(PagedLinkStore.$fromStorage(reserved));
+const original = location(reserved);
 const copied = location(PagedLinkStore.$copy(original.value));
 const shared = getPageLink(original, 256n);
 assert.equal(peekPageLink(copied, 256n), undefined);
@@ -182,7 +182,7 @@ assert.equal(reserved.pages.length, 3);
 assert.equal(peekPageLink(original, 1024n), undefined);
 assert.equal(allocations, 8);
 
-assert.equal(Arena.$storageOf(arena).data, initialData);
+assert.equal(arena.data, initialData);
 assert.equal(initialData.length, 0);
 assert.equal(forbiddenCapabilityCalls, 0);
 

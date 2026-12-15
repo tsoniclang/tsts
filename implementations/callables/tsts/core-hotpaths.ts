@@ -4,7 +4,7 @@ import type { int, uint64 } from "@gotots/runtime/scalars.js";
 import { RuntimeSlice } from "@gotots/runtime/slice.js";
 import type { GoContainerStorage } from "@gotots/runtime/storage.js";
 import type { Pointer } from "@tsonic/core/types.js";
-import { LinkStore, PagedLinkStore } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js";
+import type { LinkStore, PagedLinkStore } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js";
 import type { Arena } from "../../modules/github.com/microsoft/!type!script/tsc/internal/core/arena.js";
 import { GoPanic } from "@gotots/runtime/panic.js";
 import { allocatePointer, loadPointer } from "@tsonic/core/lang.js";
@@ -53,12 +53,7 @@ export function linkStoreGet<K, V>(
   zeroValue: () => V,
   key: K,
 ): Pointer<V> | undefined {
-  const store = LinkStore.$storageOf(
-    loadPointer(
-      storePointer ??
-        GoPanic.nilPointer(),
-    ),
-  );
+  const store = loadPointer(storePointer ?? GoPanic.nilPointer());
   let value = store.entries.lookup(key);
   if (value !== undefined) {
     return value;
@@ -114,9 +109,7 @@ function pageLink<V>(
   zeroValue: (() => V) | undefined,
 ): Link<V> {
   const pageSize = 256;
-  const store = PagedLinkStore.$storageOf(loadPointer(
-    receiver ?? GoPanic.nilPointer(),
-  ));
+  const store = loadPointer(receiver ?? GoPanic.nilPointer());
   const index = Number(key);
   const pageIndex = Math.floor(index / pageSize);
   let pages = store.pages;
