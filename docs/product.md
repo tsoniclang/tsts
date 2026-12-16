@@ -199,15 +199,19 @@ taking the address and checked address count. The owner is the declaring
 class or the top-level constant whose explicit type declares the storage
 field. Equal record shapes do not share an approved identity.
 
-The checker module also selects stable static calls on `Checker`. Go methods
-have a fixed implementation. The generated class takes the Go receiver as
-an explicit argument; the compiler and its replacements never install,
-delete or intercept methods or replace the class binding. The closed CLI
-does not expose the class to consumers that could do so. The TypeScript
-target binds each eligible local callee once after class initialization
-instead of repeatedly looking up a property of a large class. It verifies
-the exact call count. This does not change dispatch on Go interfaces,
-external calls, method values, or receiver evaluation.
+The compiler selects stable static calls on the AST, parser and checker
+classes named by the profile. Go methods have a fixed implementation.
+The generated classes receive the Go receiver as an explicit argument;
+the compiler and its replacements never install, delete or intercept
+methods or replace the class binding. The single-ESM CLI does not publish
+the internal modules or expose those class bindings to consumers.
+Each count covers the whole checked input, including implementations,
+generic support and adapters, before lowering. The target binds each
+eligible method once after its class and forwards live bindings through
+existing named imports and re-exports. Reject changed counts, invalid
+owners, observable namespaces or a lost module edge before publication.
+Go interface dispatch, external calls, method values and receiver
+evaluation are unchanged.
 
 Both kinds of certification use one input digest. Before lowering, the
 compiler input must match the reviewed digest of the canonical files

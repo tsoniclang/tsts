@@ -14,9 +14,49 @@
     "inputDigest": "4dd95be029cc3bdfe2189a588368857d754eda43e3c27f5b9f1cbcadee88f003",
     "staticCalls": [
       {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "Node",
+        "calls": 12788
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "SourceFile",
+        "calls": 1575
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
+        "owner": "NodeFactory",
+        "calls": 3962
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "Symbol",
+        "calls": 2130
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/visitor.ts",
+        "owner": "NodeVisitor",
+        "calls": 1198
+      },
+      {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
         "owner": "Checker",
-        "calls": 8832
+        "calls": 10103
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/relater.ts",
+        "owner": "Relater",
+        "calls": 216
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "Type",
+        "calls": 1151
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/parser/parser.ts",
+        "owner": "Parser",
+        "calls": 2481
       }
     ],
     "fields": [
