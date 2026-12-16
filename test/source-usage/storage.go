@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/constant"
 	"go/types"
+	"strings"
 
 	"golang.org/x/tools/go/packages"
 )
@@ -34,46 +35,97 @@ func checkLinkGeometry(core, nodes, checker *packages.Package) error {
 	return nil
 }
 
-func checkIndexConsumers(nodes *packages.Package) error {
-	scope := nodes.Types.Scope()
-	object, ok := scope.Lookup("SymbolMap").(*types.TypeName)
-	if !ok || object.IsAlias() {
-		return fmt.Errorf("%s: missing SymbolMap", nodes.PkgPath)
+func origin(obj types.Object) types.Object {
+	switch typed := obj.(type) {
+	case *types.Var:
+		return typed.Origin()
+	case *types.Func:
+		return typed.Origin()
 	}
-	pointer := types.NewPointer(object.Type())
-	member := func(name string) types.Object {
-		selection, found := types.LookupSelection(pointer, false, nodes.Types, name)
-		if !found {
-			return nil
+	return obj
+}
+
+func member(owner *types.Named, name string) types.Object {
+	selection, found := types.LookupSelection(types.NewPointer(owner), false, owner.Obj().Pkg(), name)
+	if !found || len(selection.Index()) != 1 {
+		return nil
+	}
+	return origin(selection.Obj())
+}
+
+func checkStorage(nodes, core, binder *packages.Package) error {
+	for _, rule := range []struct {
+		pkg       *packages.Package
+		owner     string
+		private   []string
+		consumers []string
+	}{
+		{nodes, "SymbolMap", []string{"index", "buildIndex", "insertIndex"}, []string{
+			"NewSymbolTableWithCapacity", "SymbolMap.Find", "SymbolMap.setOrAdd", "SymbolMap.Delete",
+			"SymbolMap.Clone", "SymbolMap.Clear", "SymbolMap.buildIndex", "SymbolMap.insertIndex",
+		}},
+		{nodes, "SymbolMap", []string{"entries"}, []string{
+			"NewSymbolTableWithCapacity", "SymbolMap.Find", "SymbolMap.setOrAdd", "SymbolMap.Delete",
+			"SymbolMap.Clone", "SymbolMap.Clear", "SymbolMap.buildIndex", "SymbolMap.KeyAt",
+			"SymbolMap.SymbolAt", "SymbolMap.Len", "SymbolMap.All", "SymbolMap.Keys", "SymbolMap.Values",
+		}},
+		{nodes, "SymbolWithData", []string{"s", "d"}, []string{"SymbolWithData.Initialize"}},
+		{nodes, "symbolData", []string{"name"}, []string{"Symbol.SetName", "Symbol.Name", "makeEntry"}},
+		{core, "Arena", []string{"data"}, []string{"Arena.New", "Arena.NewSlice"}},
+		{core, "LinkStore", []string{"arena"}, []string{"LinkStore.Get"}},
+		{binder, "Binder", []string{"singleDeclarationsArena"}, []string{"Binder.newSingleDeclaration"}},
+	} {
+		scope := rule.pkg.Types.Scope()
+		owner := declaration(scope, rule.owner)
+		if owner == nil {
+			return fmt.Errorf("%s: missing %s", rule.pkg.PkgPath, rule.owner)
 		}
-		return selection.Obj()
-	}
-	observed := map[types.Object]bool{}
-	for _, name := range []string{"index", "buildIndex", "insertIndex"} {
-		entry := member(name)
-		if entry == nil {
-			return fmt.Errorf("%s: missing SymbolMap.%s", nodes.PkgPath, name)
-		}
-		observed[entry] = true
-	}
-	allowed := map[types.Object]bool{scope.Lookup("NewSymbolTableWithCapacity"): true}
-	for _, name := range []string{"Find", "setOrAdd", "Delete", "Clone", "Clear", "buildIndex", "insertIndex"} {
-		allowed[member(name)] = true
-	}
-	delete(allowed, nil)
-	for _, file := range nodes.Syntax {
-		for node, parents := range withParents(file) {
-			name, ok := node.(*ast.Ident)
-			if !ok || !observed[nodes.TypesInfo.Uses[name]] {
-				continue
+		observed := make(map[types.Object]bool)
+		for _, field := range rule.private {
+			entry := member(owner, field)
+			if entry == nil || entry.Exported() {
+				return fmt.Errorf("%s: missing private %s.%s", rule.pkg.PkgPath, rule.owner, field)
 			}
-			if len(parents) >= 2 {
-				if decl, ok := parents[1].(*ast.FuncDecl); ok && allowed[nodes.TypesInfo.Defs[decl.Name]] {
+			observed[entry] = true
+		}
+		allowed := make(map[types.Object]bool)
+		for _, consumer := range rule.consumers {
+			var entry types.Object
+			if receiver, method, found := strings.Cut(consumer, "."); found {
+				if parent := declaration(scope, receiver); parent != nil {
+					entry = member(parent, method)
+				}
+			} else {
+				entry = scope.Lookup(consumer)
+			}
+			if _, ok := entry.(*types.Func); !ok {
+				return fmt.Errorf("%s: missing consumer %s", rule.pkg.PkgPath, consumer)
+			}
+			allowed[entry] = true
+		}
+		for _, file := range rule.pkg.Syntax {
+			for node, parents := range withParents(file) {
+				ident, ok := node.(*ast.Ident)
+				if !ok || !observed[origin(rule.pkg.TypesInfo.Uses[ident])] {
 					continue
 				}
+				if len(parents) >= 2 {
+					if decl, ok := parents[1].(*ast.FuncDecl); ok && allowed[rule.pkg.TypesInfo.Defs[decl.Name]] {
+						continue
+					}
+				}
+				return fmt.Errorf("%s: unexpected %s.%s consumer", rule.pkg.Fset.Position(ident.Pos()), rule.owner, ident.Name)
 			}
-			return fmt.Errorf("%s: unexpected SymbolMap.%s consumer outside the replaced index implementation", nodes.Fset.Position(name.Pos()), name.Name)
 		}
 	}
 	return nil
+}
+
+func declaration(scope *types.Scope, name string) *types.Named {
+	object, ok := scope.Lookup(name).(*types.TypeName)
+	if !ok || object.IsAlias() {
+		return nil
+	}
+	declared, _ := object.Type().(*types.Named)
+	return declared
 }

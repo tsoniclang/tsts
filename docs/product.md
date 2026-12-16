@@ -532,17 +532,27 @@ resolved producer and consumers, not a token spelling, file count or timing
 sample. Reject an unrecognized use rather than switching implementations
 at runtime. Updating a source digest does not authorize a changed use.
 
-The first product phase runs `source-usage` on the sealed TS-Go module with
-the selected build tags, platform and cgo setting. It uses the pinned Go
-type checker and package loader. The current checks cover:
+The first product phase runs `source-usage` from the profile's actual
+compiler entry in the sealed TS-Go module, with the selected build tags,
+platform and cgo setting. The pinned Go package loader and type checker
+resolve the dependency graph and the declarations used by each operation.
+The current checks cover:
 
 - Physical reads: the private filesystem is constructed once with the
   actual standard-library directory factory. Its owner and embedded
   receiver stay confined. The common splitter returns the directory
   corresponding to the reported root and the reader passes the split
   filesystem and relative path to the standard file read.
-- Symbol tables: only the replaced operations and their private index
-  helpers can reference the otherwise unobserved probe index and helpers.
+- Symbol tables: restrict the ordered storage and private index to their
+  actual consumers. A shallow copy can share entries without the position
+  index. A rename after insertion can change the result of Go's linear
+  search without changing the indexed key. Reject table dereferences,
+  unexpected accesses to the name storage, indirect writers and setters
+  outside fresh initialization. A fresh local may have its flags set
+  before its name or shared data, but may not be published first.
+- Allocation: the binder's singleton arena belongs to its declaration
+  constructor. Only the arena allocators can consult private chunk data,
+  and only the link allocator can access its private arena.
 - Checker links: page geometry, block IDs and the dense range must match
   the constants assumed by the implementation.
 

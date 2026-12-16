@@ -14,14 +14,15 @@ import (
 var source = flag.String("source", "", "sealed TS-Go module")
 var profile = flag.String("profile", "", "GoToTS project selection")
 
-func sourceConfig(t *testing.T) packages.Config {
+func sourceConfig(t *testing.T) (packages.Config, string) {
 	t.Helper()
 	data, err := os.ReadFile(*profile)
 	if err != nil {
 		t.Fatal(err)
 	}
 	var selection struct {
-		Go struct {
+		Source struct{ Package string }
+		Go     struct {
 			GOOS, GOARCH string
 			Cgo          bool
 			Tags         []string
@@ -31,7 +32,7 @@ func sourceConfig(t *testing.T) packages.Config {
 		t.Fatal(err)
 	}
 	target := selection.Go
-	if target.GOOS == "" || target.GOARCH == "" || !filepath.IsAbs(*source) {
+	if selection.Source.Package == "" || target.GOOS == "" || target.GOARCH == "" || !filepath.IsAbs(*source) {
 		t.Fatal("missing selected compiler build")
 	}
 	cgo := "CGO_ENABLED=0"
@@ -40,14 +41,15 @@ func sourceConfig(t *testing.T) packages.Config {
 	}
 	return packages.Config{
 		Dir:        *source,
-		Mode:       packages.LoadSyntax,
+		Mode:       packages.LoadAllSyntax,
 		Env:        append(os.Environ(), "GOOS="+target.GOOS, "GOARCH="+target.GOARCH, cgo),
 		BuildFlags: []string{"-tags=" + strings.Join(target.Tags, ",")},
-	}
+	}, selection.Source.Package
 }
 
 func TestCompilerUses(t *testing.T) {
-	if err := inspect(t, sourceConfig(t)); err != nil {
+	config, entry := sourceConfig(t)
+	if err := inspect(t, config, entry); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -68,10 +70,24 @@ func TestChangedUses(t *testing.T) {
 		{"deferred root mutation", "vfs/internal/internal.go", "return vfs.RootFor", "defer func(){ root = \"\" }(); return vfs.RootFor", "deferred operation"},
 		{"private index exposed", "ast/symbol.go", "", "func (table *SymbolMap) probes() []int32 { return table.index }", "unexpected SymbolMap.index"},
 		{"indirect observer", "ast/symbol.go", "", "var rebuild = (*SymbolMap).buildIndex", "unexpected SymbolMap.buildIndex"},
+		{"renamed published entry", "binder/binder.go", "", "func rename(table ast.SymbolTable) { table.SymbolAt(0).SetName(\"new\") }", "SetName outside"},
+		{"indirect rename", "binder/binder.go", "", "var rename = (*ast.Symbol).SetName", "SetName outside"},
+		{"writer interface", "binder/binder.go", "", "type renamer interface { SetName(string) }", "indirect symbol writer"},
+		{"constructor with publication", "binder/binder.go", "result.SetName(name)", "ast.NewSymbolTable().Set(name, result); result.SetName(name)", "SetName outside"},
+		{"different symbol data", "checker/checker.go", "", "func alias(target, other *ast.Symbol) { target.SetSymbolData(other) }", "SetSymbolData outside"},
+		{"copied table", "binder/binder.go", "", "func copyTable(input ast.SymbolTable) ast.SymbolTable { table := *input; return &table }", "SymbolMap used by value"},
+		{"raw data reassignment", "ast/symbol.go", "", "func alias(dst, src *Symbol) { dst.data = src.data }", "symbol data escapes"},
+		{"raw replacement", "binder/binder.go", "", "func overwrite(dst, src *ast.Symbol) { *dst = *src }", "Symbol used by value"},
+		{"direct name change", "ast/symbol.go", "", "func overwrite(s *Symbol) { s.data.name = \"next\" }", "unexpected symbolData.name"},
+		{"independent set name", "binder/binder.go", "", "type otherWriter struct{}; func (otherWriter) SetName(string) {}; func write(o otherWriter) { o.SetName(\"ok\") }", ""},
+		{"entries escape", "ast/symbol.go", "", "func (table *SymbolMap) expose() []*Symbol { return table.entries }", "unexpected SymbolMap.entries"},
+		{"new arena consumer", "core/arena.go", "", "func (a *Arena[T]) expose() []T { return a.data }", "unexpected Arena.data"},
+		{"new binder consumer", "binder/binder.go", "", "func (b *Binder) chunks() { b.singleDeclarationsArena.New() }", "unexpected Binder.singleDeclarationsArena"},
+		{"new link allocator consumer", "core/linkstore.go", "", "func (s *LinkStore[K,V]) alloc() *V { return s.arena.New() }", "unexpected LinkStore.arena"},
 		{"new page range", "checker/links.go", "0x100_0000", "0x200_0000", "maxPageLinkCount"},
 	} {
 		t.Run(change.name, func(t *testing.T) {
-			config := sourceConfig(t)
+			config, entry := sourceConfig(t)
 			path := filepath.Join(*source, "internal", change.file)
 			original, err := os.ReadFile(path)
 			if err != nil {
@@ -87,7 +103,7 @@ func TestChangedUses(t *testing.T) {
 				altered = strings.Replace(altered, change.before, change.after, 1)
 			}
 			config.Overlay = map[string][]byte{path: []byte(altered)}
-			err = inspect(t, config)
+			err = inspect(t, config, entry)
 			if change.want == "" && err != nil || change.want != "" && (err == nil || !strings.Contains(err.Error(), change.want)) {
 				t.Fatalf("expected %q, got %v", change.want, err)
 			}

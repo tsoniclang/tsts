@@ -20,34 +20,36 @@ func withParents(root ast.Node) iter.Seq2[ast.Node, []ast.Node] {
 	}
 }
 
-func inspect(t *testing.T, config packages.Config) error {
+func inspect(t *testing.T, config packages.Config, entry string) error {
 	t.Helper()
-	selected := []string{"ast", "checker", "core", "vfs/internal", "vfs/osvfs"}
-	patterns := make([]string, len(selected))
-	for index, name := range selected {
-		patterns[index] = internal + name
-	}
-	loaded, err := packages.Load(&config, patterns...)
+	loaded, err := packages.Load(&config, entry)
 	if err != nil {
 		t.Fatal(err)
 	}
+	if len(loaded) != 1 {
+		t.Fatalf("expected one compiler entry, got %d", len(loaded))
+	}
 	owners := make(map[string]*packages.Package)
-	for _, pkg := range loaded {
+	packages.Visit(loaded, func(pkg *packages.Package) bool {
 		if len(pkg.Errors) != 0 {
 			t.Fatal(pkg.Errors[0])
 		}
 		owners[pkg.PkgPath] = pkg
-	}
-	for _, path := range patterns {
-		if owners[path] == nil || len(owners[path].Syntax) == 0 {
-			t.Fatalf("missing source for %s", path)
+		return true
+	}, nil)
+	for _, name := range []string{"ast", "binder", "checker", "core", "vfs/internal", "vfs/osvfs"} {
+		if pkg := owners[internal+name]; pkg == nil || len(pkg.Syntax) == 0 {
+			t.Fatalf("missing source for %s%s", internal, name)
 		}
 	}
-	nodes := owners[internal+"ast"]
-	if err := checkLinkGeometry(owners[internal+"core"], nodes, owners[internal+"checker"]); err != nil {
+	nodes, core := owners[internal+"ast"], owners[internal+"core"]
+	if err := checkLinkGeometry(core, nodes, owners[internal+"checker"]); err != nil {
 		return err
 	}
-	if err := checkIndexConsumers(nodes); err != nil {
+	if err := checkStorage(nodes, core, owners[internal+"binder"]); err != nil {
+		return err
+	}
+	if err := checkSymbolWrites(nodes, core, owners); err != nil {
 		return err
 	}
 	return checkPhysicalReader(owners[internal+"vfs/osvfs"], owners[internal+"vfs/internal"])
