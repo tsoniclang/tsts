@@ -1,0 +1,96 @@
+package usage
+
+import (
+	"encoding/json"
+	"flag"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"golang.org/x/tools/go/packages"
+)
+
+var source = flag.String("source", "", "sealed TS-Go module")
+var profile = flag.String("profile", "", "GoToTS project selection")
+
+func sourceConfig(t *testing.T) packages.Config {
+	t.Helper()
+	data, err := os.ReadFile(*profile)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var selection struct {
+		Go struct {
+			GOOS, GOARCH string
+			Cgo          bool
+			Tags         []string
+		}
+	}
+	if err := json.Unmarshal(data, &selection); err != nil {
+		t.Fatal(err)
+	}
+	target := selection.Go
+	if target.GOOS == "" || target.GOARCH == "" || !filepath.IsAbs(*source) {
+		t.Fatal("missing selected compiler build")
+	}
+	cgo := "CGO_ENABLED=0"
+	if target.Cgo {
+		cgo = "CGO_ENABLED=1"
+	}
+	return packages.Config{
+		Dir:        *source,
+		Mode:       packages.LoadSyntax,
+		Env:        append(os.Environ(), "GOOS="+target.GOOS, "GOARCH="+target.GOARCH, cgo),
+		BuildFlags: []string{"-tags=" + strings.Join(target.Tags, ",")},
+	}
+}
+
+func TestCompilerUses(t *testing.T) {
+	if err := inspect(t, sourceConfig(t)); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestChangedUses(t *testing.T) {
+	for _, change := range []struct {
+		name, file, before, after, want string
+	}{
+		{"direct factory in parentheses", "vfs/osvfs/os.go", "os.DirFS", "(os.DirFS)", ""},
+		{"same spelling elsewhere", "vfs/osvfs/os.go", "", "func example() { osFS := 0; _ = osFS }", ""},
+		{"second owner", "vfs/osvfs/os.go", "", "func other() vfs.FS { return &osFS{} }", "osFS used"},
+		{"replace singleton", "vfs/osvfs/os.go", "", "func replace() { osVFS = nil }", "osVFS used"},
+		{"alias receiver", "vfs/osvfs/os.go", "", "func (root *osFS) leak() *internal.Common { return &root.common }", "receiver or root"},
+		{"different factory", "vfs/osvfs/os.go", "os.DirFS", "nil", "resolve directly"},
+		{"write root", "vfs/internal/internal.go", "", "func (root *Common) change() { root.RootFor = nil }", "receiver or root"},
+		{"root mismatch", "vfs/internal/internal.go", "vfs.RootFor(root.AsString())", "vfs.RootFor(rest)", "reported root"},
+		{"different read path", "vfs/internal/internal.go", "fs.ReadFile(fsys, rest)", "fs.ReadFile(fsys, rest+\".bak\")", "Common.ReadFile must read"},
+		{"deferred root mutation", "vfs/internal/internal.go", "return vfs.RootFor", "defer func(){ root = \"\" }(); return vfs.RootFor", "deferred operation"},
+		{"private index exposed", "ast/symbol.go", "", "func (table *SymbolMap) probes() []int32 { return table.index }", "unexpected SymbolMap.index"},
+		{"indirect observer", "ast/symbol.go", "", "var rebuild = (*SymbolMap).buildIndex", "unexpected SymbolMap.buildIndex"},
+		{"new page range", "checker/links.go", "0x100_0000", "0x200_0000", "maxPageLinkCount"},
+	} {
+		t.Run(change.name, func(t *testing.T) {
+			config := sourceConfig(t)
+			path := filepath.Join(*source, "internal", change.file)
+			original, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			altered := string(original)
+			if change.before == "" {
+				altered += "\n" + change.after + "\n"
+			} else {
+				if strings.Count(altered, change.before) != 1 {
+					t.Fatalf("fixture requires one %q", change.before)
+				}
+				altered = strings.Replace(altered, change.before, change.after, 1)
+			}
+			config.Overlay = map[string][]byte{path: []byte(altered)}
+			err = inspect(t, config)
+			if change.want == "" && err != nil || change.want != "" && (err == nil || !strings.Contains(err.Error(), change.want)) {
+				t.Fatalf("expected %q, got %v", change.want, err)
+			}
+		})
+	}
+}

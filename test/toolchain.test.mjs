@@ -521,18 +521,19 @@ test("product check isolates guarded phase lifetimes", async () => {
   assert.ok(opener > constructor, "product transaction does not follow construction");
   assert.equal(buildScript.match(/construct-toolchain\.mjs/gu)?.length, 1);
   assert.equal(buildScript.match(/open-selected-toolchain\.mjs/gu)?.length, 1);
-  assert.match(
-    buildScript,
-    /run_measured_toolchain\(\)[\s\S]*core-contract-proof\|target-proof\|package-state-proof\|array-storage-proof\|provider-storage-proof\|memory-views-proof\|generation\|target\|typecheck[\s\S]*phase=%s elapsed=%s peak_rss_kib=%s/u,
+  const phases = [
+    "source-usage", "core-contract-proof", "target-proof", "package-state-proof",
+    "array-storage-proof", "provider-storage-proof", "memory-views-proof",
+    "generation", "target", "typecheck",
+  ];
+  const measured = buildScript.slice(buildScript.indexOf("run_measured_toolchain()"));
+  assert.ok(measured.includes(phases.join("|") + ") ;;"));
+  assert.match(measured, /phase=%s elapsed=%s peak_rss_kib=%s/u);
+  assert.deepEqual(
+    Array.from(measured.matchAll(/\brun_measured_toolchain ([\w-]+)\b/gu), match => match[1]),
+    phases,
   );
-  for (const phase of ["core-contract-proof", "target-proof", "package-state-proof", "array-storage-proof", "provider-storage-proof", "memory-views-proof", "generation", "target", "typecheck"]) {
-    assert.match(
-      buildScript,
-      new RegExp(`run_measured_toolchain ${phase}\\b`, "u"),
-      `${phase} lacks an exact measured owner`,
-    );
-  }
-  assert.equal(buildScript.match(/run_measured_toolchain (?:core-contract-proof|target-proof|package-state-proof|array-storage-proof|provider-storage-proof|memory-views-proof|generation|target|typecheck)\b/gu)?.length, 9);
+  assert.match(measured, /run_measured_toolchain source-usage \\\n\s*"\$go" -C "\$immutable_distribution" test -count=1 -v "\$root"\/test\/source-usage\/\*\.go \\\n\s*-args -source "\$immutable_source" -profile "\$root\/gotots\.json"/u);
   assert.match(buildScript, /verify-generated-storage\.mjs" \\\n\s*"\$root" "\$host\/git" array-storage/u);
   const packageStateProof = await readFile(join(repositoryRoot, "scripts", "verify-generated-storage.mjs"), "utf8");
   assert.doesNotMatch(packageStateProof, /process\.env\.TSTS_HOST_PLATFORM_PATH/u);

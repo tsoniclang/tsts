@@ -523,6 +523,34 @@ comparison consults positions without opening source files. The final
 symbol tie-break reads actual IDs, which may be allocated on first use.
 No separate checker implementation or symbol ordering policy is selected.
 
+## Source usage checks
+
+An optimization that depends on how the selected compiler uses a facility
+needs a build-time check of that assumption before it is enabled. Put the
+rule and a compiling counterexample in TSTS, not in GoToTS. Check the
+resolved producer and consumers, not a token spelling, file count or timing
+sample. Reject an unrecognized use rather than switching implementations
+at runtime. Updating a source digest does not authorize a changed use.
+
+The first product phase runs `source-usage` on the sealed TS-Go module with
+the selected build tags, platform and cgo setting. It uses the pinned Go
+type checker and package loader. The current checks cover:
+
+- Physical reads: the private filesystem is constructed once with the
+  actual standard-library directory factory. Its owner and embedded
+  receiver stay confined. The common splitter returns the directory
+  corresponding to the reported root and the reader passes the split
+  filesystem and relative path to the standard file read.
+- Symbol tables: only the replaced operations and their private index
+  helpers can reference the otherwise unobserved probe index and helpers.
+- Checker links: page geometry, block IDs and the dense range must match
+  the constants assumed by the implementation.
+
+These are source-use checks, not proofs of arbitrary aliasing or algorithm
+equivalence. Keep the independent source and body locks, target checks
+and native differential tests. Mutation tests use in-memory file overlays;
+they do not change the selected source or the compiler executable.
+
 ## Exit Evidence
 
 A release candidate must generate and strict-typecheck the complete compiler,
