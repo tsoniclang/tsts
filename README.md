@@ -105,9 +105,18 @@ mutation that violates the assumption and a control that still works.
 For example, the checker indexes dense links directly. Its contract checks the
 ID range, page growth, allocation, publication and missing-key behavior in
 the original core stores. A different page lookup or a new side effect in
-a bypassed read stops the build. Updating a source digest alone does not
-approve the change. Reconcile the affected implementation and its checks
-with the new source, then compare against the pinned native compiler.
+a bypassed read stops the build.
+
+The five packed checker-key implementations depend on more than the bodies
+they replace. The same phase checks the selected `keyBuilder` methods that
+write IDs, counts, list elements and aliases, including word order, spill
+behavior and the bytes passed to XXH3. For example, changing a word writer
+to big endian stops generation even if its callers have not changed.
+Generic reference encoding still calls the upstream helper directly.
+
+Updating a source digest alone does not approve the change. Reconcile the
+affected implementation and its checks with the new source, then compare
+against the pinned native compiler.
 
 All package and callable implementations share the certified source-core
 declaration projection at `implementations/certification/tsonic-core.d.ts`.
