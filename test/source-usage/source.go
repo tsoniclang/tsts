@@ -55,6 +55,9 @@ func inspect(t *testing.T, config packages.Config, entry string) error {
 	if err := checkKeyEncoding(owners[internal+"checker"]); err != nil {
 		return err
 	}
+	if err := checkDeclarationSlices(core); err != nil {
+		return err
+	}
 	if err := checkStorage(nodes, core, owners[internal+"binder"]); err != nil {
 		return err
 	}

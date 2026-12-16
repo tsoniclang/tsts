@@ -11,7 +11,7 @@ import (
 
 func checkLinkOperations(core *packages.Package) error {
 	info := core.TypesInfo
-	err := checkCacheMethod(core, "LinkStore", "TryGet", 1, 1, func(owner *types.Named, method *types.Signature, body []ast.Stmt) bool {
+	err := checkPointerMethod(core, "LinkStore", "TryGet", 1, 1, func(owner *types.Named, method *types.Signature, body []ast.Stmt) bool {
 		if len(body) != 1 {
 			return false
 		}
@@ -22,7 +22,7 @@ func checkLinkOperations(core *packages.Package) error {
 		return err
 	}
 	for _, method := range []string{"Get", "TryGet"} {
-		err := checkCacheMethod(core, "PagedLinkStore", method, 1, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
+		err := checkPointerMethod(core, "PagedLinkStore", method, 1, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
 			if len(body) < 3 || !types.Identical(sig.Params().At(0).Type(), types.Typ[types.Uint64]) {
 				return false
 			}

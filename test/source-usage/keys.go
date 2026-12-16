@@ -28,7 +28,7 @@ func checkKeyEncoding(pkg *packages.Package) error {
 		if name == "hash" {
 			results = 1
 		}
-		err := checkCacheMethod(pkg, "keyBuilder", name, params, results, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
+		err := checkPointerMethod(pkg, "keyBuilder", name, params, results, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
 			encoding := keyEncoding{pkg, owner, sig.Recv()}
 			if name == "hash" {
 				return encoding.hash(body)
@@ -68,8 +68,8 @@ func (key keyEncoding) argument(stmt ast.Stmt, method string) ast.Expr {
 	return nil
 }
 
-func (key keyEncoding) integer(expr ast.Expr, number int64) bool {
-	value := key.pkg.TypesInfo.Types[expr].Value
+func integerValue(info *types.Info, expr ast.Expr, number int64) bool {
+	value := info.Types[expr].Value
 	return value != nil && value.Kind() == constant.Int && constant.Compare(value, token.EQL, constant.MakeInt64(number))
 }
 
@@ -103,7 +103,7 @@ func (key keyEncoding) writer(name string, param *types.Var, body []ast.Stmt) bo
 		absent, ok := branch.Else.(*ast.BlockStmt)
 		test, compare := branch.Cond.(*ast.BinaryExpr)
 		return compare && test.Op == token.NEQ && refersTo(info, test.X, param) && info.Types[test.Y].IsNil() &&
-			key.integer(key.argument(present[0], "writeByte"), 1) &&
+			integerValue(info, key.argument(present[0], "writeByte"), 1) &&
 			hitSelector(info, key.argument(present[1], "writeSymbol"), param, member(owner, "symbol")) &&
 			hitSelector(info, key.argument(present[2], "writeTypes"), param, member(owner, "typeArguments")) &&
 			ok && len(absent.List) == 1 && zeroInteger(info, key.argument(absent.List[0], "writeByte"))
@@ -127,11 +127,11 @@ func (key keyEncoding) list(param *types.Var, body []ast.Stmt) bool {
 		return false
 	}
 	total, ok := key.argument(body[0], "reserve").(*ast.BinaryExpr)
-	if !ok || total.Op != token.ADD || !key.integer(total.X, 8) {
+	if !ok || total.Op != token.ADD || !integerValue(info, total.X, 8) {
 		return false
 	}
 	items, ok := total.Y.(*ast.BinaryExpr)
-	if !ok || items.Op != token.MUL || !key.integer(items.X, 4) || !byteLength(info, items.Y, param) {
+	if !ok || items.Op != token.MUL || !integerValue(info, items.X, 4) || !byteLength(info, items.Y, param) {
 		return false
 	}
 	loop, ok := body[2].(*ast.RangeStmt)
@@ -179,12 +179,12 @@ func (key keyEncoding) fixed(param *types.Var, width int64, body []ast.Stmt) boo
 			inc && increase.Tok == token.INC && key.field(increase.X, "inlineLength")
 	}
 	end, ok := test.X.(*ast.BinaryExpr)
-	if test.Op != token.GTR || !ok || end.Op != token.ADD || !key.field(end.X, "inlineLength") || !key.integer(end.Y, width) {
+	if test.Op != token.GTR || !ok || end.Op != token.ADD || !key.field(end.X, "inlineLength") || !integerValue(info, end.Y, width) {
 		return false
 	}
 	increase, ok := body[2].(*ast.AssignStmt)
 	if !ok || increase.Tok != token.ADD_ASSIGN || len(increase.Lhs) != 1 || len(increase.Rhs) != 1 ||
-		!key.field(increase.Lhs[0], "inlineLength") || !key.integer(increase.Rhs[0], width) {
+		!key.field(increase.Lhs[0], "inlineLength") || !integerValue(info, increase.Rhs[0], width) {
 		return false
 	}
 	statement, ok := body[1].(*ast.ExprStmt)

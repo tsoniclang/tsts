@@ -114,6 +114,13 @@ behavior and the bytes passed to XXH3. For example, changing a word writer
 to big endian stops generation even if its callers have not changed.
 Generic reference encoding still calls the upstream helper directly.
 
+The binder can construct a singleton declaration slice directly because the
+arena is private and returns a fresh element with length and capacity one.
+The same check follows the allocation through `NewSlice1` and `NewSlice`.
+Removing the capacity bound would let an append overwrite the next
+declaration. The build rejects that change, but permits tuning the chunk
+limit without changing how declarations share storage.
+
 Updating a source digest alone does not approve the change. Reconcile the
 affected implementation and its checks with the new source, then compare
 against the pinned native compiler.

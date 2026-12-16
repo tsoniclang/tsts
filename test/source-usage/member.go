@@ -29,7 +29,7 @@ func checkMemberProjection(checker *packages.Package) error {
 			return fmt.Errorf("%s: expected StructuredType to select %s.%s", checker.PkgPath, source.owner, source.name)
 		}
 	}
-	err := checkCacheMethod(checker, "TypeBase", "AsType", 0, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
+	err := checkPointerMethod(checker, "TypeBase", "AsType", 0, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
 		if len(body) != 1 {
 			return false
 		}
@@ -39,7 +39,7 @@ func checkMemberProjection(checker *packages.Package) error {
 	if err != nil {
 		return err
 	}
-	return checkCacheMethod(checker, "Type", "AsTypeReference", 0, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
+	return checkPointerMethod(checker, "Type", "AsTypeReference", 0, 1, func(owner *types.Named, sig *types.Signature, body []ast.Stmt) bool {
 		if len(body) != 2 || !info.Types[hitResult(body[1])].IsNil() {
 			return false
 		}
