@@ -461,6 +461,54 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "64f70302772d5dc271e44cdc31518ee30790529366414e23d033a254dd6bc05b",
+      "source": "tsts/physical-file.ts",
+      "output": "implementations/tsts/physical-file.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The private physical filesystem with os.DirFS roots reads an immutable byte string directly instead of materializing a mutable byte slice then taking its unsafe.String view.",
+        "preservedObservables": [
+          "The network guard precedes the original read semaphore and the rooted directory split, with release on success, failure and panic",
+          "The same directory resolver handles relative names, and a missing or unreadable file differs from a successful empty read",
+          "The common file decoder owns BOM handling, malformed bytes and file contents; virtual filesystem methods remain separate"
+        ],
+        "evidence": [
+          "The locked source program initializes the sole osFS with os.DirFS and never reassigns its root provider",
+          "The generated physical filesystem contract exercises aliases, raw byte contents, network refusal and nil receiver unwinding",
+          "Native compiler differential diagnostics and emitted bytes"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs.osFS|name=ReadFile",
+          "sourceSignature": "func(path github.com/microsoft/TypeScript/tsc/internal/tspath.RootedFilePath) (contents string, ok bool)|params=path|results=contents,ok",
+          "sourceBodyDigest": "6507a1af441e18d1d9e9ddc888e1ccf2b0c2d9e715b035b2c94d90034fd27c6d",
+          "variant": "source",
+          "export": "readFile"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""

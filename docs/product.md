@@ -499,6 +499,15 @@ Compare both hash halves and the constraint bit against the selected Go
 checker, including lists across its inline-buffer limit. There is no
 second cache, alternative hash or assumption that symbol IDs fit in 32 bits.
 
+The only physical filesystem in the pinned program installs `os.DirFS`
+as its root provider. Its `ReadFile` rejects network paths before taking
+the read semaphore, calls the original root splitter, and releases the
+semaphore on every exit. At this boundary the caller observes only text
+and success, never a mutable byte slice or a specific I/O error. Read
+through the provider's directory resolver directly into a byte string.
+An unreadable path fails; an empty file succeeds. This selection does not
+apply to the common filesystem method or to virtual roots.
+
 The pinned VFS gives `decodeBytes` the immutable bytes of one successful
 file read. Only this private boundary may discard the original storage
 identity. Materialize the file once as a native byte string: each JavaScript
