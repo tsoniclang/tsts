@@ -51,6 +51,71 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "a1ca2759e1af9a19eb5cc4a37de848af93d4f37a8198e4929becca4f70fdf88c",
+      "source": "tsts/checker-keys.ts",
+      "output": "implementations/tsts/checker-keys.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getConditionalTypeKey",
+          "sourceSignature": "func(typeArguments []*github.com/microsoft/TypeScript/tsc/internal/checker.Type, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias, forConstraint bool) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=typeArguments,alias,forConstraint|results=",
+          "sourceBodyDigest": "347267c52683e6c378d05f468d5d3ae594dec66097eded8b9b1be439a22b57c8",
+          "variant": "source",
+          "export": "getConditionalTypeKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getIndexedAccessKey",
+          "sourceSignature": "func(objectType *github.com/microsoft/TypeScript/tsc/internal/checker.Type, indexType *github.com/microsoft/TypeScript/tsc/internal/checker.Type, accessFlags github.com/microsoft/TypeScript/tsc/internal/checker.AccessFlags, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=objectType,indexType,accessFlags,alias|results=",
+          "sourceBodyDigest": "c05492ff953087812438bac1064ed048feb7bfee1b578c07d59e77ef5babb510",
+          "variant": "source",
+          "export": "getIndexedAccessKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getRelationKey",
+          "sourceSignature": "func(source *github.com/microsoft/TypeScript/tsc/internal/checker.Type, target *github.com/microsoft/TypeScript/tsc/internal/checker.Type, intersectionState github.com/microsoft/TypeScript/tsc/internal/checker.IntersectionState, isIdentity bool, ignoreConstraints bool) (github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey, bool)|params=source,target,intersectionState,isIdentity,ignoreConstraints|results=,",
+          "sourceBodyDigest": "617b0efe0890e0bc3bc7e2d7cfcb22e844906ef177db9b7af7097cd39f84e433",
+          "variant": "source",
+          "export": "getRelationKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getTypeInstantiationKey",
+          "sourceSignature": "func(typeArguments []*github.com/microsoft/TypeScript/tsc/internal/checker.Type, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias, singleSignature bool) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=typeArguments,alias,singleSignature|results=",
+          "sourceBodyDigest": "c924947be41de8e95d49e1b8c21d2130c35e3ed865f6548ff194777ebb2e8e4a",
+          "variant": "source",
+          "export": "getTypeInstantiationKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getTypeListKey",
+          "sourceSignature": "func(types []*github.com/microsoft/TypeScript/tsc/internal/checker.Type) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=types|results=",
+          "sourceBodyDigest": "af743a7a3f2e61978b54e8e8de2adbef2103db5c06886afa35ab9cbfead306ab",
+          "variant": "source",
+          "export": "getTypeListKey"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -199,7 +264,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "65fff02a8954832bc7369d896faed95cbf08717c97f2ae5bd851f6b1bbb6b62f",
+      "sourceDigest": "62ce228923fe53ef7a924f39f8a4ca893ee8bac2d6a84b6212373c0b77e12eb7",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {

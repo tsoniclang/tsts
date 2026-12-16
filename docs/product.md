@@ -173,9 +173,12 @@ and certified transport manifest. Schema 13 of `typescript-target.json`
 requires both rows. These counts verify
 the target's independent decisions; they never select an optimization.
 
-The compiler additionally certifies addresses of two embedded object
-headers: `NodeDefault.Node` in the AST factory module and `TypeBase.Type`
-in the checker types module. The canonical zero and copy constructors
+The compiler additionally certifies addresses of four embedded records:
+`NodeDefault.Node` in the AST factory module, `SymbolWithData.s` and
+`SymbolWithData.d` in the AST symbol module and `TypeBase.Type` in the
+checker types module. A symbol may change which data it refers to; the
+address of the data embedded in its original owner does not change.
+The canonical zero and copy constructors
 initialize a distinct header before its address escapes. Assignment
 updates the fields of that header **in place**. No write through a
 structural or pointer alias may replace the header itself. The target
@@ -409,9 +412,10 @@ Clone owns an independent index and entry sequence but shares the symbols.
 Clear releases every reference. The generated KeyAt, SymbolAt, iterators,
 Get and Lookup still own key and symbol reads; lazy member instantiation
 remains the checker's responsibility. The checker constructs all enclosing
-locations when it creates the type. Reading lazy state addresses the embedded
-Type directly, retaining the selected object flags and AsTypeReference kind
-check without re-registering intermediate owners or caching a mutable result.
+locations when it creates the type. Reading lazy state uses the embedded
+Type storage as the key to the registered TypeReference location. Preserve
+the object flag test and AsTypeReference kind bounds before lookup. No
+temporary address, intermediate registration or cached mutable result is needed.
 Verify the full mutation sequence,
 nil and alias semantics, byte collisions and both sides of the upstream
 linear cutoff against the pinned native package before sealing the CLI.
@@ -422,6 +426,19 @@ table. An already populated ordinal belongs to that receiver, not the
 shared layout. Return that symbol directly; only the pinned getPropertyAt
 may materialize an unresolved slot, including inherited properties.
 Never share one instantiation's symbols with another.
+
+The checker's list, instantiation, conditional, indexed-access and relation
+keys use the same byte streams and XXH3-128 function as native TS-Go. Emit
+the bytes of flat keys directly: little-endian 32-bit type IDs and flags,
+64-bit lengths and symbol IDs, explicit alias presence and the exact trailing
+markers. Resolve the actual symbol ID when the alias is visited. A type
+list alone has no alias byte. Identity relations order the two operands
+before testing for generic arguments. Keep the native left-to-right
+constraint discovery and the checker's recursive generic writer; an
+unconstrained generic pair has a different encoding from two ordinary IDs.
+Compare both hash halves and the constraint bit against the selected Go
+checker, including lists across its inline-buffer limit. There is no
+second cache, alternative hash or assumption that symbol IDs fit in 32 bits.
 
 The pinned VFS gives `decodeBytes` the immutable bytes of one successful
 file read. Only this private boundary may discard the original storage

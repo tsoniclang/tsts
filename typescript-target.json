@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStableFields": {
-    "inputDigest": "59dfdb7ad74b9b30edaa72f70488b3cc806e5ac7db821b14a332ba1ab5cc1492",
+    "inputDigest": "100ddd04332938faad63532504438b502eb5ad05a260fb749ed789ec2d736823",
     "fields": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
@@ -19,6 +19,20 @@
         "field": "Node",
         "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
         "addresses": 769
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "SymbolWithData",
+        "field": "d",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "SymbolWithData",
+        "field": "s",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "addresses": 1
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",

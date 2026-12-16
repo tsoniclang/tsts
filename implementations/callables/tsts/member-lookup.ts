@@ -1,4 +1,4 @@
-import { addressOf, loadPointer } from "@tsonic/core/lang.js";
+import { loadPointer } from "@tsonic/core/lang.js";
 import type { Pointer } from "@tsonic/core/types.js";
 import { GoPanic } from "@gotots/runtime/panic.js";
 import type { gostring } from "@gotots/runtime/scalars.js";
@@ -12,6 +12,9 @@ import {
   ObjectFlagsReference,
   StructuredType,
   Type,
+  TypeReference,
+  typeKindTuple,
+  typeKindTypeReference,
 } from "../../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
 
 /**
@@ -21,11 +24,12 @@ export function getLazyState(
   receiver: Pointer<StructuredType> | undefined,
 ): Pointer<LazyState> | undefined {
   const owner = loadPointer(receiver ?? GoPanic.nilPointer());
-  const base = owner.ConstrainedType.TypeBase;
+  const type = owner.ConstrainedType.TypeBase.Type;
   const mask = ObjectFlagsClassOrInterface | ObjectFlagsReference;
-  if ((base.Type.objectFlags & mask) === 0) return undefined;
-  const reference = Type.AsTypeReference(addressOf(base.Type));
-  return loadPointer(reference ?? GoPanic.nilPointer()).lazy;
+  if ((type.objectFlags & mask) === 0) return undefined;
+  if (type.kind < typeKindTypeReference || type.kind > typeKindTuple) GoPanic.nilPointer();
+  const reference = TypeReference.$enclosing(Type.$storageOf(type));
+  return loadPointer(reference).lazy;
 }
 
 /**
