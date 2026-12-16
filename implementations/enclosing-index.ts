@@ -21,22 +21,24 @@ export function createEnclosingIndexes() {
       return entry.owner === owner;
     }
 
-    function find(key: Key & Anchor): Link | undefined {
-      for (let entry = key[head]; entry !== undefined; entry = entry.next) {
+    function find(entry: Entry | undefined): Link | undefined {
+      while (entry !== undefined) {
         if (owns(entry)) return entry;
+        entry = entry.next;
       }
       return undefined;
     }
 
     return {
       get(key: Key & Anchor): Parent | undefined {
-        return find(key)?.parent;
+        return find(key[head])?.parent;
       },
 
       set(key: Key & Anchor, parent: Parent): void {
-        const found = find(key);
+        const first = key[head];
+        const found = find(first);
         if (found === undefined) {
-          const link: Link = { owner, parent, next: key[head] };
+          const link: Link = { owner, parent, next: first };
           key[head] = link;
         } else {
           found.parent = parent;

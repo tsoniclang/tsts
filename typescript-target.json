@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStability": {
-    "inputDigest": "b8221cf7e544af0b1020563858e23af8318c1077c263fbcba4d98b57c910d09f",
+    "inputDigest": "19964a27416d42f825f49a5f39df44fb13975032c1888a5fb5e4ba4024abb35f",
     "staticCalls": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",

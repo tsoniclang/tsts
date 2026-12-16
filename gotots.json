@@ -30,7 +30,7 @@
       "goroutines": "inline",
       "enclosingIndex": {
         "source": "implementations/enclosing-index.ts",
-        "sourceDigest": "b7ba8122a6643d241269ebc3ad014a87bbac5643aed7c5d39c5a7f1610602d30"
+        "sourceDigest": "a676c3bb0f798aac2c0491eacb2404055f528b5c7619e6c09af47ee4593d58b3"
       }
     },
     "certificationSources": [

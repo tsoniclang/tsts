@@ -341,7 +341,9 @@ and passing the differential gates.
 ### Enclosing storage
 
 The compiler's execution declaration selects a source-pinned enclosing
-index factory from `implementations/enclosing-index.ts`. The factory receives
+index factory from `implementations/enclosing-index.ts`. Generated support
+initializes it once for the whole output, not once per source file. All
+projecting modules import that same binding. The factory receives
 no compiler objects, names or global registry. Each zero-offset view gets
 one typed index; its key is the actual innermost storage object, and its
 value is the original enclosing location. Registration replaces only the
@@ -349,7 +351,9 @@ location for the same view and key. An absent or crossed view remains
 absent, so the generated checked lookup still fails.
 
 Only this closed product owns these extensible records. One private symbol
-holds a chain of view bindings. No index retains a key. Ordinary assignment
+holds a chain of view bindings across modules. Each view owns a fresh
+identity; another program receives a different slot. An insertion reads
+the previous head once. No index retains a key. Ordinary assignment
 changes the declared fields in an existing record; copying constructs fresh
 storage from those fields and never transports bindings. For example, a
 `TypeReference` and its embedded `ObjectType` must both resolve on the same

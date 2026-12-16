@@ -15,6 +15,11 @@ const checkerRoot = "modules/" + internal + "/checker/";
 const { Checker } = await moduleAt(checkerRoot + "checker.js");
 const types = await moduleAt(checkerRoot + "types.js");
 const mapper = await moduleAt(checkerRoot + "mapper.js");
+const { Node } = await moduleAt("modules/" + internal + "/ast/ast.js");
+const { $goMap$MapOf_PointerTo_Named_ast$Node_To_PointerTo_Named_checker$Type: NodeTypes } =
+  await moduleAt("support/maps.js");
+const { LocationMap } = await moduleAt("node_modules/@tsonic/typescript-runtime/dist/index.js");
+const { GoPanic } = await moduleAt("node_modules/@gotots/runtime/panic.js");
 
 function checkLocation(address, owner, field) {
   const live = propertyLocation(owner, field);
@@ -28,6 +33,12 @@ function checkLocation(address, owner, field) {
 const direct = storage => storage.StructuredType;
 const reference = storage => storage.TypeReference.ObjectType.StructuredType;
 const combined = storage => storage.UnionOrIntersectionType.StructuredType;
+const indexSlots = new Set();
+function recordSlot(anchor) {
+  const slots = Object.getOwnPropertySymbols(anchor);
+  assert.equal(slots.length, 1);
+  indexSlots.add(slots[0]);
+}
 for (const [record, field, structure] of [
   [types.ObjectType, "StructuredType", direct],
   [types.InterfaceType, "TypeReference", reference],
@@ -42,6 +53,7 @@ for (const [record, field, structure] of [
   const address = record.$prefix(parent);
   const live = checkLocation(address, original, field);
   assert.equal(record.$enclosing(anchor) === parent, true);
+  recordSlot(anchor);
   const incoming = record.$zeroStorage();
   const incomingAnchor = structure(incoming).ConstrainedType.TypeBase.Type;
   incomingAnchor.flags = 17;
@@ -77,6 +89,7 @@ for (const [address, record, kind] of [
 ]) {
   assert.equal(mapper.TypeMapper.Kind(address), kind);
   const owner = record.$enclosing(address.value);
+  recordSlot(address.value);
   const live = checkLocation(address, owner.value.TypeMapperBase, "TypeMapper");
   assert.equal(live.value.kind, kind);
   assert.equal(sameLocation(address, propertyLocation(
@@ -89,4 +102,36 @@ for (const [address, fixing] of [[context.mapper, true], [context.nonFixingMappe
   assert.equal(actual.value === context.mapperStorage.get(fixing ? 0 : 1), true);
   assert.equal(actual.value.fixing, fixing);
 }
-console.log("checker addresses: five type headers and eight mapper producers retain their own storage");
+assert.equal(indexSlots.size, 1);
+
+const node = Node.$zero();
+const pair = { left: node, right: node };
+const left = propertyLocation(pair, "left");
+const right = propertyLocation(pair, "right");
+const first = location(types.Type.$zero());
+const second = location(types.Type.$zero());
+const table = NodeTypes.make(0, [[left, first], [undefined, undefined], [right, second]]);
+assert.ok(table.buckets instanceof LocationMap);
+assert.equal(table.length(), 3);
+assert.equal(table.lookup(left) === first, true);
+assert.equal(table.lookup(right) === second, true);
+assert.deepEqual(table.lookupOk(undefined), [undefined, true]);
+const alias = propertyLocation(pair, "left");
+table.store(alias, second);
+assert.equal(table.length(), 3);
+assert.equal(table.lookup(left) === second, true);
+assert.equal(table.keys()[0] === left, true);
+table.delete(alias);
+assert.deepEqual(table.lookupOk(left), [undefined, false]);
+assert.equal(table.lookup(right) === second, true);
+table.store(alias, first);
+assert.equal(table.keys()[1] === right && table.keys()[2] === alias, true);
+table.delete(right);
+assert.equal(table.lookup(left) === first, true);
+table.clear();
+assert.equal(table.length(), 0);
+assert.equal(table.keys().length, 0);
+const nil = NodeTypes.nil();
+assert.deepEqual(nil.lookupOk(undefined), [undefined, false]);
+assert.throws(() => nil.store(left, first), GoPanic);
+console.log("checker addresses: one shared binding, independent type and mapper owners, ordered node locations");
