@@ -39,10 +39,19 @@ func checkStorageUses(nodes, core *packages.Package, owners map[string]*packages
 	if err != nil {
 		return err
 	}
-	storageTypes := protectedStorage{arena: "arena", table: "SymbolMap", pair: "SymbolWithData", symbol: "Symbol", data: "symbolData"}
+	storageTypes := storageUses{
+		protectedStorage: protectedStorage{arena: "arena", table: "SymbolMap", pair: "SymbolWithData", symbol: "Symbol", data: "symbolData"},
+		arena:            arena,
+		symbol:           symbol,
+		pair:             pair,
+		owners:           owners,
+	}
 	for _, pkg := range owners {
 		for _, file := range pkg.Syntax {
 			for node, parents := range withParents(file) {
+				if kind := storageTypes.implicitCopy(pkg.TypesInfo, node); kind != "" {
+					return fmt.Errorf("%s: implicit copy risk for %s storage", pkg.Fset.Position(node.Pos()), kind)
+				}
 				if expr, ok := node.(ast.Expr); ok {
 					value := pkg.TypesInfo.Types[expr]
 					if value.IsValue() {

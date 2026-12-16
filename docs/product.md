@@ -564,6 +564,15 @@ The current checks cover:
   destinations from copies. The printer embeds a dereferenced fresh AST
   factory; check that the selected constructor returns the address of a
   fresh literal and not a previously used factory.
+- Indirect copies: check the element type of built-in copy, append and
+  value iteration, including iteration through a pointer to an array.
+  A slice of pointers is not a slice of the records they designate.
+  Inspect inferred as well as explicit generic arguments. For a protected
+  record, require a pointer-only leaf helper: its checked body cannot use
+  the parameter as a value, forward it to another generic or call arbitrary
+  code. The selected arena itself holds the actual Symbol and SymbolWithData
+  records under the allocator checks above. Other generic containers of
+  protected values require review before they can enter the build.
 - Checker links: page geometry, block IDs and the dense range must match
   the constants assumed by the implementation.
 
