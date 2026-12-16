@@ -547,8 +547,11 @@ The current checks cover:
 - Physical reads: the private filesystem is constructed once with the
   actual standard-library directory factory. Its owner and embedded
   receiver stay confined. The common splitter returns the directory
-  corresponding to the reported root and the reader passes the split
-  filesystem and relative path to the standard file read.
+  corresponding to the reported root. Check the entire skipped read:
+  split the actual argument, read the returned filesystem and relative
+  path with `io/fs.ReadFile`, preserve the two failures and empty success,
+  and pass the complete unmodified nonempty bytes to the selected decoder.
+  Reject any additional work, including deferred observers.
 - Symbol tables: restrict the ordered storage and private index to their
   actual consumers. A shallow copy can share entries without the position
   index. A rename after insertion can change the result of Go's linear

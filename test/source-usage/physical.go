@@ -3,6 +3,7 @@ package usage
 import (
 	"fmt"
 	"go/ast"
+	"go/constant"
 	"go/token"
 	"go/types"
 
@@ -148,8 +149,8 @@ func checkReceivers(pkg *packages.Package, owner, common *types.TypeName) error 
 			}
 			splitsRoot := owner == common && function.Name() == "RootAndPath"
 			if function.Name() == "ReadFile" && owner == common {
-				if !readsSplitPath(pkg.TypesInfo, method.Body, receiver) {
-					return violation(pkg, method, "Common.ReadFile must read the original root and relative path via io/fs.ReadFile")
+				if !readsSplitPath(pkg, method.Body.List, function.Signature()) {
+					return violation(pkg, method, "Common.ReadFile must read the original split path via io/fs.ReadFile and decode the complete unmodified result")
 				}
 				readChecked = true
 			}
@@ -245,52 +246,110 @@ func refersTo(info *types.Info, expr ast.Expr, object types.Object) bool {
 	return ok && info.Uses[ident] == object
 }
 
-func readsSplitPath(info *types.Info, body *ast.BlockStmt, receiver *types.Var) bool {
-	if len(body.List) == 0 {
+func readsSplitPath(pkg *packages.Package, statements []ast.Stmt, signature *types.Signature) bool {
+	if len(statements) != 7 || signature.Params().Len() != 1 {
 		return false
 	}
-	split, ok := body.List[0].(*ast.AssignStmt)
-	if !ok || split.Tok != token.DEFINE || len(split.Lhs) != 3 || len(split.Rhs) != 1 {
+	info := pkg.TypesInfo
+	files, split := readOperation(info, statements[0], 3)
+	if split == nil || len(split.Args) != 1 || !methodOn(info, split, signature.Recv(), "RootAndPath") {
 		return false
 	}
-	call, ok := split.Rhs[0].(*ast.CallExpr)
-	if !ok {
+	path, ok := split.Args[0].(*ast.CallExpr)
+	if !ok || len(path.Args) != 0 || !methodOn(info, path, signature.Params().At(0), "AsPath") ||
+		files[0] == nil || files[2] == nil || !emptyRead(info, statements[1], files[0], token.EQL, false) {
 		return false
 	}
-	method, ok := call.Fun.(*ast.SelectorExpr)
-	if !ok || method.Sel.Name != "RootAndPath" || !refersTo(info, method.X, receiver) {
+	result, read := readOperation(info, statements[2], 2)
+	if read == nil || len(read.Args) != 2 || !refersTo(info, read.Args[0], files[0]) || !refersTo(info, read.Args[1], files[2]) {
 		return false
 	}
-	root, ok := split.Lhs[0].(*ast.Ident)
-	rest, named := split.Lhs[2].(*ast.Ident)
-	if !ok || !named || info.Defs[root] == nil || info.Defs[rest] == nil {
+	target := typeutil.StaticCallee(info, read)
+	if target == nil || target.Pkg() == nil || target.Pkg().Path() != "io/fs" || target != target.Pkg().Scope().Lookup("ReadFile") {
 		return false
 	}
-	reads := 0
-	for node, parents := range withParents(body) {
-		name, ok := node.(*ast.Ident)
+	data, failure := result[0], result[1]
+	if data == nil || failure == nil || !emptyRead(info, statements[3], failure, token.NEQ, false) ||
+		!emptyRead(info, statements[4], data, token.EQL, true) {
+		return false
+	}
+	text, conversion := localRead(info, statements[5])
+	view, ok := conversion.(*ast.CallExpr)
+	if text == nil || !ok || len(view.Args) != 2 || typeutil.Callee(info, view) != types.Unsafe.Scope().Lookup("String") ||
+		!byteLength(info, view.Args[1], data) {
+		return false
+	}
+	address, ok := view.Args[0].(*ast.UnaryExpr)
+	if !ok || address.Op != token.AND {
+		return false
+	}
+	start, ok := address.X.(*ast.IndexExpr)
+	if !ok || !refersTo(info, start.X, data) || !zeroInteger(info, start.Index) {
+		return false
+	}
+	decode, ok := hitResult(statements[6]).(*ast.CallExpr)
+	return ok && len(decode.Args) == 1 && refersTo(info, decode.Args[0], text) &&
+		typeutil.StaticCallee(info, decode) == pkg.Types.Scope().Lookup("decodeBytes")
+}
+
+func readOperation(info *types.Info, statement ast.Stmt, count int) ([]types.Object, *ast.CallExpr) {
+	assign, ok := statement.(*ast.AssignStmt)
+	if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != count || len(assign.Rhs) != 1 {
+		return nil, nil
+	}
+	results := make([]types.Object, count)
+	for index, lhs := range assign.Lhs {
+		name, ok := lhs.(*ast.Ident)
 		if !ok {
-			continue
+			return nil, nil
 		}
-		object := info.Uses[name]
-		if object != info.Defs[root] && object != info.Defs[rest] {
-			continue
-		}
-		parent := parents[len(parents)-1]
-		if test, ok := parent.(*ast.BinaryExpr); ok && test.Op == token.EQL && object == info.Defs[root] && info.Types[test.Y].IsNil() {
-			continue
-		}
-		read, ok := parent.(*ast.CallExpr)
-		if !ok || len(read.Args) != 2 || !refersTo(info, read.Args[0], info.Defs[root]) || !refersTo(info, read.Args[1], info.Defs[rest]) {
-			return false
-		}
-		target := typeutil.StaticCallee(info, read)
-		if target == nil || target.Pkg() == nil || target.Pkg().Path() != "io/fs" || target != target.Pkg().Scope().Lookup("ReadFile") {
-			return false
-		}
-		if object == info.Defs[root] {
-			reads++
-		}
+		results[index] = info.Defs[name]
 	}
-	return reads == 1
+	call, _ := assign.Rhs[0].(*ast.CallExpr)
+	return results, call
+}
+
+func methodOn(info *types.Info, call *ast.CallExpr, receiver types.Object, name string) bool {
+	access, ok := call.Fun.(*ast.SelectorExpr)
+	if !ok || !refersTo(info, access.X, receiver) {
+		return false
+	}
+	selected := info.Selections[access]
+	return selected != nil && selected.Kind() == types.MethodVal && len(selected.Index()) == 1 && selected.Obj().Name() == name
+}
+
+func byteLength(info *types.Info, expression ast.Expr, data types.Object) bool {
+	call, ok := expression.(*ast.CallExpr)
+	return ok && typeutil.Callee(info, call) == types.Universe.Lookup("len") &&
+		len(call.Args) == 1 && refersTo(info, call.Args[0], data)
+}
+
+func zeroInteger(info *types.Info, expression ast.Expr) bool {
+	value := info.Types[expression].Value
+	return value != nil && value.Kind() == constant.Int && constant.Sign(value) == 0
+}
+
+func emptyRead(info *types.Info, statement ast.Stmt, subject types.Object, operator token.Token, success bool) bool {
+	branch, ok := statement.(*ast.IfStmt)
+	if !ok || branch.Init != nil || branch.Else != nil || len(branch.Body.List) != 1 {
+		return false
+	}
+	test, ok := ast.Unparen(branch.Cond).(*ast.BinaryExpr)
+	if !ok || test.Op != operator {
+		return false
+	}
+	if success {
+		if !byteLength(info, test.X, subject) || !zeroInteger(info, test.Y) {
+			return false
+		}
+	} else if !refersTo(info, test.X, subject) || !info.Types[test.Y].IsNil() {
+		return false
+	}
+	result, ok := branch.Body.List[0].(*ast.ReturnStmt)
+	if !ok || len(result.Results) != 2 {
+		return false
+	}
+	text, status := info.Types[result.Results[0]].Value, info.Types[result.Results[1]].Value
+	return text != nil && text.Kind() == constant.String && constant.StringVal(text) == "" &&
+		status != nil && status.Kind() == constant.Bool && constant.BoolVal(status) == success
 }
