@@ -221,7 +221,7 @@ GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 10,807 | 16,347 | 93 | 347 |
+| Compiler | 74 | 10,676 | 16,347 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -391,6 +391,19 @@ overlap of reporting and building is not observable in the supported CLI;
 task channels, cancellation, circularity, diagnostics and final status are
 not replaced by a second project builder. The ordinary Go channel contract
 still rejects operations that would block.
+
+The callable replacements for `Scanner.Scan` and `Scanner.scanIdentifier`
+own token dispatch and identifier recognition respectively. Operate on
+the scanner's actual byte window and state. Keep the full start before
+trivia, the token start after trivia, the byte end, flags, token value,
+comment directives and the position and flags visible to error callbacks.
+Dispatch a leading zero by its radix prefix; decimal zeros go to the
+same decimal reader as other digits. A greater-than token is single until
+rescanned. Preserve JSX, JSDoc, conflict markers and trivia mode.
+An ASCII identifier may finish directly only at a complete boundary.
+On a non-ASCII continuation or escape, restart at its first byte after
+the private prefix and use the selected Unicode and escape rules. Never
+interpret the byte offset as a Unicode code-point or UTF-16 source offset.
 
 The scanner classifies a keyword through the initialized Go table and
 hash, not a second keyword list. Read the slot by value and compare the

@@ -505,6 +505,50 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "b1824c6c7c3234719a434dbb62adb857ff147f5104f8daa140006bd0f0656151",
+      "source": "tsts/scanner.ts",
+      "output": "implementations/tsts/scanner.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=Scan",
+          "sourceSignature": "func() github.com/microsoft/TypeScript/tsc/internal/ast.Kind|params=|results=",
+          "sourceBodyDigest": "b28296fced2a44aa7bc1627facd2f7f058327e9d441a5054ab81132dceec66f4",
+          "variant": "source",
+          "export": "scan"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=scanIdentifier",
+          "sourceSignature": "func(prefixLength int, variant github.com/microsoft/TypeScript/tsc/internal/scanner.identifierVariant) bool|params=prefixLength,variant|results=",
+          "sourceBodyDigest": "6c227f09806e480a432a9e8cda4f787a83527998428745b75969b3c11dedcf87",
+          "variant": "source",
+          "export": "scanIdentifier"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""

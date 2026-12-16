@@ -10,21 +10,26 @@ const root = resolve(process.argv[2]);
 const output = join(root, ".temp/target/out");
 const moduleAt = path => import(pathToFileURL(join(output, path)).href);
 const internal = "github.com/microsoft/!type!script/tsc/internal";
+await moduleAt("program.js");
 const { GoString } = await moduleAt("node_modules/@gotots/runtime/string-value.js");
 const { GoPanic, GoRuntimePanicValue } = await moduleAt("node_modules/@gotots/runtime/panic.js");
 const { location } = await moduleAt("node_modules/@tsonic/typescript-runtime/dist/location.js");
-const { $initialize } = await moduleAt("packages/" + internal + "/scanner/package.js");
-$initialize();
 const scanner = await moduleAt("modules/" + internal + "/scanner/scanner.js");
 const { Scanner, lookupKeyword } = scanner;
+const { Message } = await moduleAt("modules/" + internal + "/diagnostics/diagnostics.js");
+const { TextRange } = await moduleAt("modules/" + internal + "/core/text.js");
+const { LanguageVariantJSX } = await moduleAt("packages/" + internal + "/core/package.js");
 const { Binder } = await moduleAt("modules/" + internal + "/binder/binder.js");
 const { Node } = await moduleAt("modules/" + internal + "/ast/ast.js");
 const { findImportOrRequire } = await moduleAt("modules/" + internal + "/ast/utilities.js");
 const lexer = await moduleAt("implementations/tsts/scanner-text.js");
+const tokens = await moduleAt("implementations/tsts/scanner.js");
 const imports = await moduleAt("implementations/tsts/import-text.js");
 const binder = await moduleAt("implementations/tsts/binder-declaration.js");
 assert.equal(typeof lookupKeyword, "function");
 assert.equal(lookupKeyword, lexer.lookupKeyword);
+assert.equal(Scanner.Scan, tokens.scan);
+assert.equal(Scanner.scanIdentifier, tokens.scanIdentifier);
 assert.equal(Scanner.scanJSDocCommentForTags, lexer.scanJSDocCommentForTags);
 assert.equal(Object.hasOwn(scanner, "hasJSDocTag"), false);
 assert.equal(findImportOrRequire, imports.findImportOrRequire);
@@ -40,6 +45,8 @@ for (const [name, content] of Object.entries({
 var TSTSKeywords = textToKeyword
 var TSTSLookup = lookupKeyword
 var TSTSTags = (*Scanner).scanJSDocCommentForTags
+var TSTSIdentifier = (*Scanner).scanIdentifier
+var TSTSVariants = []identifierVariant{identifierVariantStandard, identifierVariantJSX, identifierVariantRegExpGroupName}
 func TSTSFlags(text string, before ast.TokenFlags) ast.TokenFlags {
     var receiver Scanner
     receiver.tokenFlags = before
@@ -93,6 +100,49 @@ for (const { Text, Before, After } of expected.Tags) {
 }
 Scanner.scanJSDocCommentForTags(undefined, GoString.fromText("no tag"));
 checkNil(() => Scanner.scanJSDocCommentForTags(undefined, GoString.fromText("@")), expected.ScannerNil);
+checkNil(() => Scanner.Scan(undefined), expected.ScanNil);
+for (const sample of expected.Identifiers) {
+  Scanner.Reset(reader);
+  Scanner.SetText(reader, bytes(sample.Text));
+  const valid = Scanner.scanIdentifier(reader, 0, sample.Variant);
+  assert.deepEqual({
+    Valid: valid, End: Scanner.TokenEnd(reader), Flags: Scanner.TokenFlags(reader),
+    Value: Buffer.from(Scanner.TokenValue(reader).text(), "latin1").toString("base64"),
+  }, {
+    Valid: sample.Valid, End: sample.End, Flags: sample.Flags, Value: sample.Value,
+  }, "identifier " + sample.Text + " variant " + sample.Variant);
+}
+for (const sample of expected.Scans) {
+  const input = bytes(sample.Text);
+  const errors = [];
+  const label = JSON.stringify([input.text(), sample.Skip, sample.JSX]);
+  Scanner.Reset(reader);
+  Scanner.SetText(reader, input);
+  Scanner.SetSkipTrivia(reader, sample.Skip);
+  if (sample.JSX) {
+    Scanner.SetLanguageVariant(reader, LanguageVariantJSX);
+    Scanner.SetSkipJSDocLeadingAsterisks(reader, true);
+  }
+  Scanner.SetOnError(reader, new scanner.ErrorCallback((message, start, length, args) => {
+    errors.push([Message.Code(message), start, length, args.length, Scanner.TokenEnd(reader), Scanner.TokenFlags(reader)]);
+  }));
+  for (const token of sample.Tokens) {
+    const kind = Scanner.Scan(reader);
+    assert.equal(Scanner.Token(reader), kind, label);
+    assert.deepEqual({
+      Kind: kind, Flags: Scanner.TokenFlags(reader),
+      FullStart: Scanner.TokenFullStart(reader), Start: Scanner.TokenStart(reader), End: Scanner.TokenEnd(reader),
+      Directives: Scanner.CommentDirectives(reader).length,
+      Value: Buffer.from(Scanner.TokenValue(reader).text(), "latin1").toString("base64"),
+    }, token, label);
+  }
+  const directives = Scanner.CommentDirectives(reader);
+  assert.deepEqual(Array.from({ length: directives.length }, (_, index) => {
+    const directive = directives.get(index);
+    return [TextRange.Pos(directive.Loc), TextRange.End(directive.Loc), directive.Kind];
+  }), sample.Directives ?? [], label);
+  assert.deepEqual(errors, sample.Errors ?? [], label);
+}
 for (const { Text, Start, Index, Size } of expected.Imports) {
   assert.deepEqual(findImportOrRequire(bytes(Text), Start), [Index, Size], "import bytes " + Text);
 }
@@ -114,4 +164,4 @@ assert.deepEqual([first.length, first.capacity, second.length, second.capacity, 
 checkNil(() => Binder.newSingleDeclaration(undefined, node), expected.BinderNil);
 
 await removeSuccessfulScratchTree(root, scratch);
-console.log(`source fast paths: ${expected.Words.length} keywords, ${expected.Tags.length} tags, ${expected.Imports.length} imports and declaration slices match native`);
+console.log(`source fast paths: ${expected.Words.length} keywords, ${expected.Tags.length} tags, ${expected.Scans.length} scans, ${expected.Imports.length} imports and declaration slices match native`);
