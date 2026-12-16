@@ -13,7 +13,7 @@ if (repositoryRoot === undefined) {
 
 const outputRoot = join(repositoryRoot, ".temp", "target", "out");
 const runtimeRoot = join(outputRoot, "node_modules", "@gotots", "runtime");
-const { arenaNew, linkStoreGet, pagedLinkStoreGet, pagedLinkStoreTryGet } = await import(
+const { arenaNew, linkStoreGet } = await import(
   pathToFileURL(
     join(outputRoot, "implementations", "tsts", "core-hotpaths.js"),
   ).href
@@ -61,12 +61,9 @@ const arenaPointer = location(arena);
 const initialData = arena.data;
 assert.equal(Arena.New$kernel, arenaNew);
 assert.equal(LinkStore.Get$kernel, linkStoreGet);
-assert.equal(PagedLinkStore.Get$kernel, pagedLinkStoreGet);
-assert.equal(PagedLinkStore.TryGet, pagedLinkStoreTryGet);
-assert.deepEqual(
-  [arenaNew, linkStoreGet, pagedLinkStoreGet, pagedLinkStoreTryGet].map(fn => fn.length),
-  [2, 4, 3, 2],
-);
+assert.equal(Object.hasOwn(PagedLinkStore, "Get$kernel"), false);
+assert.equal(Object.hasOwn(PagedLinkStore, "TryGet"), false);
+assert.deepEqual([arenaNew.length, linkStoreGet.length], [2, 4]);
 
 function allocateFrom(receiver) {
   const allocated = Arena.New$kernel(receiver, () => ({ count: 0 }));
@@ -120,57 +117,132 @@ assert.equal(sameLocation(entry, lookup(5)), false);
 assert.equal(lookup(5).value.count, 0);
 assert.equal(maps, 1);
 
-let allocations = 0;
-function getPageLink(receiver, key) {
-  return PagedLinkStore.Get$kernel(
-    receiver,
-    () => { allocations++; return 0; }, key,
-  );
+const internal = "modules/github.com/microsoft/!type!script/tsc/internal";
+const moduleAt = path => import(pathToFileURL(join(outputRoot, path)).href);
+const ast = await moduleAt("packages/github.com/microsoft/!type!script/tsc/internal/ast/package.js");
+ast.$initialize();
+const { Node } = await moduleAt(internal + "/ast/ast.js");
+const { Symbol: AstSymbol } = await moduleAt(internal + "/ast/symbol.js");
+const { Uint64 } = await moduleAt("node_modules/@gotots/gostdlib/dist/src/sync/atomic.js");
+const { nodeLinkStore, symbolLinkStore } = await moduleAt(internal + "/checker/links.js");
+const bindings = await moduleAt("implementations/tsts/checker-links.js");
+for (const [name, Store, Key] of [
+  ["Node", nodeLinkStore, Node],
+  ["Symbol", symbolLinkStore, AstSymbol],
+]) {
+  assert.equal(Store.Get$kernel, bindings[`get${name}Link`]);
+  assert.equal(Store.TryGet, bindings[`tryGet${name}Link`]);
+  assert.equal(Store.Has, bindings[`has${name}Link`]);
+  assert.deepEqual([Store.Get$kernel.length, Store.TryGet.length, Store.Has.length], [3, 2, 2]);
+  checkLinks(Store, Key);
 }
 
-function peekPageLink(receiver, key) {
-  return PagedLinkStore.TryGet(receiver, key);
-}
+function checkLinks(Store, Key) {
+  const start = 0x1_0000_0000_0000n;
+  const end = start + 0x100_0000n;
+  const create = () => Store.$zero(() => GoMap.nil(undefined));
+  function header(id) {
+    const key = Key.$zero();
+    if (id !== undefined) assert.equal(Uint64.CompareAndSwap(key.id, 0n, id), true);
+    return location(key);
+  }
 
-assert.equal(goRuntimePanicPayload(() => getPageLink(undefined, 0n)), native.pagedGet);
-assert.equal(goRuntimePanicPayload(() => peekPageLink(undefined, 0n)), native.pagedTryGet);
-const storage = PagedLinkStore.$zero();
-const paged = location(storage);
-assert.equal(peekPageLink(paged, 0n), undefined);
-assert.equal(storage.pages.isNil(), true);
-const keys = [0n, 255n, 256n, 1024n, 0xffffffn, 256n, 0n];
-const trace = [];
-for (const key of keys) {
-  const prior = peekPageLink(paged, key);
-  const pointer = getPageLink(paged, key);
-  trace.push(pointer.value);
-  if (prior !== undefined) assert.equal(sameLocation(prior, pointer), true);
-  pointer.value = trace.length;
-  assert.equal(sameLocation(peekPageLink(paged, key), pointer), true);
-}
-assert.deepEqual(trace, native.trace);
-assert.equal(allocations, 5);
-const pages = storage.pages;
-for (const key of [1n, 512n, 0x1000000n, 1n << 32n, (1n << 64n) - 1n]) {
-  assert.equal(peekPageLink(paged, key), undefined);
-}
-assert.equal(storage.pages === pages, true);
-assert.equal(pages.get(2), undefined);
-assert.equal(storage.arena.data.isNil(), true);
+  for (const miss of [Store.TryGet, Store.Has]) {
+    const fresh = location(create());
+    const key = header();
+    assert.equal(miss(fresh, key), miss === Store.Has ? false : undefined);
+    const id = Uint64.Load(key.value.id);
+    assert.equal(id >= start && id < end, true);
+    assert.equal(fresh.value.pages.pages.isNil(), true);
+    assert.equal(fresh.value.links.entries.isNil(), true);
+    assert.equal(Store.Has(fresh, key), false);
+    const pointer = Store.Get$kernel(fresh, () => undefined, key);
+    assert.notEqual(pointer, undefined);
+    assert.equal(pointer.value, undefined);
+    assert.equal(Store.Has(fresh, key), true);
+    assert.equal(sameLocation(Store.TryGet(fresh, header(id)), pointer), true);
+    assert.equal(Uint64.Load(key.value.id), id);
+    assert.equal(fresh.value.gen.nextId, 1n + id - start);
+    const next = header();
+    assert.equal(Store.TryGet(fresh, next), undefined);
+    assert.equal(Uint64.Load(next.value.id), id + 1n);
+    assert.equal(Store.TryGet(location(create()), key), undefined);
+  }
 
-const reserved = PagedLinkStore.$zero();
-reserved.pages = RuntimeSlice.make(1, 3, undefined);
-const original = location(reserved);
-const copied = location(PagedLinkStore.$copy(original.value));
-const shared = getPageLink(original, 256n);
-assert.equal(peekPageLink(copied, 256n), undefined);
-assert.equal(sameLocation(shared, getPageLink(copied, 256n)), true);
-const indirect = getPageLink(original, 512n);
-getPageLink(copied, 1024n);
-assert.equal(sameLocation(indirect, peekPageLink(copied, 512n)), true);
-assert.equal(reserved.pages.length, 3);
-assert.equal(peekPageLink(original, 1024n), undefined);
-assert.equal(allocations, 8);
+  let allocations = 0;
+  function getPageLink(receiver, offset) {
+    return Store.Get$kernel(receiver, () => { allocations++; return 0; }, header(start + offset));
+  }
+  function peekPageLink(receiver, offset) {
+    return Store.TryGet(receiver, header(start + offset));
+  }
+
+  const paged = location(create());
+  const storage = paged.value.pages;
+  const unissued = header();
+  for (const [action, message] of [
+    [(store, key) => Store.Get$kernel(store, () => 0, key), native.pagedGet],
+    [Store.TryGet, native.pagedTryGet],
+    [Store.Has, native.pagedTryGet],
+  ]) {
+    assert.equal(goRuntimePanicPayload(() => action(undefined, unissued)), message);
+    assert.equal(Uint64.Load(unissued.value.id), 0n);
+    assert.equal(goRuntimePanicPayload(() => action(paged, undefined)), message);
+  }
+  assert.equal(peekPageLink(paged, 0n), undefined);
+  assert.equal(storage.pages.isNil(), true);
+  const keys = [0n, 255n, 256n, 1024n, 0xffffffn, 256n, 0n];
+  const trace = [];
+  for (const key of keys) {
+    const prior = peekPageLink(paged, key);
+    const pointer = getPageLink(paged, key);
+    trace.push(pointer.value);
+    if (prior !== undefined) assert.equal(sameLocation(prior, pointer), true);
+    pointer.value = trace.length;
+    assert.equal(sameLocation(peekPageLink(paged, key), pointer), true);
+  }
+  assert.deepEqual(trace, native.trace);
+  assert.equal(allocations, 5);
+  const pages = storage.pages;
+  const wide = [1n, start - 1n, end, start + (1n << 32n), (1n << 64n) - 2n, (1n << 64n) - 1n];
+  for (const id of [start + 1n, start + 512n, ...wide]) {
+    assert.equal(Store.TryGet(paged, header(id)), undefined);
+    assert.equal(Store.Has(paged, header(id)), false);
+  }
+  assert.equal(storage.pages === pages, true);
+  assert.equal(pages.get(2), undefined);
+  assert.equal(storage.arena.data.isNil(), true);
+  assert.equal(paged.value.links.entries.isNil(), true);
+  for (const id of wide) {
+    const slot = Store.Get$kernel(paged, () => undefined, header(id));
+    assert.equal(slot.value, undefined);
+    assert.equal(Store.Has(paged, header(id)), true);
+    slot.value = id;
+  }
+  const alias = location(Store.$copy(paged.value));
+  for (const id of wide) {
+    const slot = Store.Get$kernel(alias, () => assert.fail("allocated twice"), header(id));
+    assert.equal(sameLocation(slot, Store.TryGet(paged, header(id))), true);
+    assert.equal(slot.value, id);
+  }
+  assert.equal(paged.value.links.entries.length(), wide.length);
+  assert.equal(storage.pages === pages, true);
+  assert.equal(paged.value.gen.nextId, 0n);
+
+  const original = location(create());
+  const reserved = original.value.pages;
+  reserved.pages = RuntimeSlice.make(1, 3, undefined);
+  const copied = location(Store.$copy(original.value));
+  const shared = getPageLink(original, 256n);
+  assert.equal(peekPageLink(copied, 256n), undefined);
+  assert.equal(sameLocation(shared, getPageLink(copied, 256n)), true);
+  const indirect = getPageLink(original, 512n);
+  getPageLink(copied, 1024n);
+  assert.equal(sameLocation(indirect, peekPageLink(copied, 512n)), true);
+  assert.equal(reserved.pages.length, 3);
+  assert.equal(peekPageLink(original, 1024n), undefined);
+  assert.equal(allocations, 8);
+}
 
 assert.equal(arena.data, initialData);
 assert.equal(initialData.length, 0);

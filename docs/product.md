@@ -395,16 +395,19 @@ selected by the exact receiver field `s.entries`.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
 
-The checker routes node and symbol IDs below `maxPageLinkCount` (2²⁴),
-relative to `BlockIdOffset`, to `PagedLinkStore.Get` and `TryGet`.
-Get receives the element zero operation; TryGet needs no capabilities.
-Both use exact number arithmetic on that range and retain the
-original slice of pointers to 256-entry pages. Copies share backing slots,
-including the space exposed by reslicing, up to reallocation. A missing
-page or link is allocated only by Get. A new link uses the same independent
-zero allocation as the other core kernels. There is no secondary index.
-Compare a boundary and mutation trace and nil receiver failures with Go;
-exercise holes, spare capacity and independent descriptor growth directly.
+The checker's `links.go` callable set owns node and symbol lookup. Get,
+TryGet and Has load the original atomic ID. A zero ID goes to the store's
+actual block generator, even on a miss. Only Get receives a zero operation
+or creates a link. An allocated pointer to a nil value is a present link.
+
+Only IDs in the 2²⁴-wide interval starting at `BlockIdOffset` become number
+indices. The relative index selects a 256-entry page and a slot. The original
+slice and page pointers preserve backing and spare-capacity sharing until
+reallocation. Other IDs remain complete uint64 keys in the original sparse
+map, using the core link allocator. There is no secondary index. Compare the
+boundary and mutation trace and nil failures with Go. Exercise both ID
+generators, neighboring wide IDs, independent descriptors, copied maps,
+holes and spare capacity directly.
 
 The selected AST symbol table has one ordered slice of entries and one
 native position index. The index is local to the table, allocated on the
