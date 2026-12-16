@@ -4,6 +4,53 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/binder",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "33e09d040d0c3754b8e5d46ca9649bf59a0f11f4f7570a8d13f52f19e162bc38",
+      "source": "tsts/binder-declaration.ts",
+      "output": "implementations/tsts/binder-declaration.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The binder allocates each singleton declaration slice directly instead of retaining a chunk in its private singleDeclarationsArena. No other operation uses that arena.",
+        "preservedObservables": [
+          "Each call returns a fresh length-one, capacity-one slice with the exact declaration pointer, including nil",
+          "Mutation through a copied descriptor, independence across calls, detaching append and the nil binder panic"
+        ],
+        "evidence": [
+          "Exact binder newSingleDeclaration selector and source-body certification",
+          "Native binder versus generated singleton declaration mutation and nil-receiver traces",
+          "Pinned compiler diagnostic, incremental and emitted-output parity"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/binder|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/binder.Binder|name=newSingleDeclaration",
+          "sourceSignature": "func(declaration *github.com/microsoft/TypeScript/tsc/internal/ast.Node) []*github.com/microsoft/TypeScript/tsc/internal/ast.Node|params=declaration|results=",
+          "sourceBodyDigest": "7eb118132c2a9b4cd318c8bcd5175a3016faa57db0e0b05b3afe9d0f527a2d0f",
+          "variant": "source",
+          "export": "newSingleDeclaration"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/execute/build",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -321,6 +368,43 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "09e005b3837977624b901aa5c1015389968a003bcc7f2afaeac4abaa4bb88d94",
+      "source": "tsts/import-text.ts",
+      "output": "implementations/tsts/import-text.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=findImportOrRequire",
+          "sourceSignature": "func(text string, start int) (index int, size int)|params=text,start|results=index,size",
+          "sourceBodyDigest": "bf7680430ad791d038b3004c6c16e021d807f65a8c3124ecf92775424de8d73e",
+          "variant": "source",
+          "export": "findImportOrRequire"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -370,6 +454,50 @@
           "sourceBodyDigest": "42be84cb17bc430fa7a34b84c7ebcd57f8e045053238201029eb05dff8a942f8",
           "variant": "source",
           "export": "getMember"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "223e53f195b14d1c06f945fbaf93f5b2c588378f8446991d3b0c8a6074719896",
+      "source": "tsts/scanner-text.ts",
+      "output": "implementations/tsts/scanner-text.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=scanJSDocCommentForTags",
+          "sourceSignature": "func(commentText string)|params=commentText|results=",
+          "sourceBodyDigest": "2e3b90487a65490a05007f7e9fa418426645741e0c59e495bb3446e9888212b3",
+          "variant": "source",
+          "export": "scanJSDocCommentForTags"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=|name=lookupKeyword",
+          "sourceSignature": "func(str string) github.com/microsoft/TypeScript/tsc/internal/ast.Kind|params=str|results=",
+          "sourceBodyDigest": "20d8c9716639028c6f1c7d44abc4a4478b4df815f29e3f31adf9650c2e72c93c",
+          "variant": "source",
+          "export": "lookupKeyword"
         }
       ]
     },

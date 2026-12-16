@@ -383,6 +383,24 @@ task channels, cancellation, circularity, diagnostics and final status are
 not replaced by a second project builder. The ordinary Go channel contract
 still rejects operations that would block.
 
+The scanner classifies a keyword through the initialized Go table and
+hash, not a second keyword list. Read the slot by value and compare the
+entire byte spelling; even a perfect hash of the keywords admits other
+spellings in those slots. For JSDoc the scanner searches the comment's
+one-code-unit-per-byte view for each `@`, accepting a tag only before
+space, tab, CR, LF, `}`, `*` or the end of that comment. Preserve the
+existing flags. The AST import prefilter uses the same byte convention:
+one forward search from the given offset, including matches in comments
+and within identifiers. The original AST walk determines which matches
+are calls. Neither operation decodes or normalizes the source.
+
+The binder's private single-declaration arena serves only
+`newSingleDeclaration`. Allocate the one-element slice directly with
+capacity one. Preserve the actual pointer (including nil), the native
+nil-receiver panic, aliasing within a slice and independence across
+calls. Appending detaches from the one-cell backing. Other slice arena
+clients, including the parser, retain their own allocation semantics.
+
 `Arena.New` returns
 one fresh zero-valued pointer cell directly: its Go backing slice is private,
 its capacity and allocation order are unobservable, and retaining the same
