@@ -215,11 +215,12 @@ function verifyOptimizationEvidence(artifacts, profile, selectedOptions, accepta
     throw new Error("TypeScript optimization evidence execution differs from the selected profile");
   }
   const expectedIdentity = [
-    "typescript-optimization-v6",
+    "typescript-optimization-v7",
     `pointer=${selectedOptions.pointerFlows}`,
     `scalar=${selectedOptions.scalarProjections}`,
     `representations=${selectedOptions.representationProjections}`,
     `stable=${JSON.stringify(selectedOptions.stableFields)}`,
+    `static=${JSON.stringify(selectedOptions.stableStaticCalls)}`,
   ].join("/");
   if (evidence["profileIdentity"] !== expectedIdentity) {
     throw new Error("TypeScript optimization evidence profile differs from the selected profile");

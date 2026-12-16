@@ -169,7 +169,7 @@ an external boundary rather than becoming an optimization exception.
 The target assembly selects one input (`compiler` or `scalar`), which fixes
 the canonical source directory, runner, output directory and acceptance row
 together. Both use the same pointer, scalar and representation policies
-and certified transport manifest. Schema 13 of `typescript-target.json`
+and certified transport manifest. Schema 14 of `typescript-target.json`
 requires both rows. These counts verify
 the target's independent decisions; they never select an optimization.
 
@@ -187,15 +187,27 @@ the owner and key for equality, hashing and enclosing-record lookups.
 Reflection takes addresses through its own, replaceable storage. Those
 producers are not certified. Scalar assembly supplies no such claims.
 
-Each claim names the exact declaring document, class, field, document
-taking the address and checked address count. Before lowering, the
+Each field claim names the exact declaring document, class, field, document
+taking the address and checked address count.
+
+The checker module also selects stable static calls on `Checker`. Go methods
+have a fixed implementation. The generated class takes the Go receiver as
+an explicit argument; the compiler and its replacements never install,
+delete or intercept methods or replace the class binding. The closed CLI
+does not expose the class to consumers that could do so. The TypeScript
+target binds each eligible local callee once after class initialization
+instead of repeatedly looking up a property of a large class. It verifies
+the exact call count. This does not change dispatch on Go interfaces,
+external calls, method values, or receiver evaluation.
+
+Both kinds of certification use one input digest. Before lowering, the
 compiler input must match the reviewed digest of the canonical files
 in manifest order (including the manifest itself), followed by the
 assembly runner. Use the package file digest over actual staged bytes.
 The target checks declaration identity, writes, storage eligibility and
 counts; these do not prove freedom from hidden alias writes. A changed
-input requires renewed review of initialization, assignment and alias
-behavior, not automatic renewal of the digest. Neither contract changes
+input requires renewed review of initialization, assignment, alias
+behavior and method stability, not automatic renewal of the digest. Neither contract changes
 GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |

@@ -19,7 +19,7 @@ test("target profile has one stable semantic identity", async () => {
   await writeFile(first, JSON.stringify(profile), "utf8");
   await writeFile(second, JSON.stringify({
     evidence: representationTransportEvidence(),
-    compilerStableFields: profile.compilerStableFields,
+    compilerStability: profile.compilerStability,
     optimizations: {
       representationProjections: "closed-direct",
       scalarProjections: "closed-direct",
@@ -31,7 +31,7 @@ test("target profile has one stable semantic identity", async () => {
       compiler: profile.acceptance.compiler,
     },
     execution: "synchronous",
-    schemaVersion: 13,
+    schemaVersion: 14,
   }, undefined, 2), "utf8");
 
   const left = await readTypeScriptTargetProfile(first);
@@ -60,7 +60,7 @@ test("target profile has one stable semantic identity", async () => {
   await removeSuccessfulScratchTree(resolve("."), root);
 });
 
-test("only the reviewed compiler input gets stable fields", async () => {
+test("only the reviewed compiler input gets stable fields and static calls", async () => {
   const root = await createScratch("stable-fields-");
   const path = join(root, "profile.json");
   await writeRepresentationTransportManifest(root);
@@ -68,32 +68,41 @@ test("only the reviewed compiler input gets stable fields", async () => {
   for (const input of inputs) await writeFile(join(root, input), "export {};\n");
   const inputDigest = await digestExactFiles(root, inputs);
   const profile = canonicalProfile();
-  const fields = profile.compilerStableFields.fields;
+  const { fields, staticCalls } = profile.compilerStability;
   for (const invalid of [
     undefined,
-    { inputDigest: "invalid", fields },
-    { inputDigest, fields: [] },
-    { inputDigest, fields: [null] },
-    { inputDigest, fields: [{ ...fields[0], addressDocument: undefined }] },
-    { inputDigest, fields: [{ ...fields[0], addresses: 0 }] },
-    { inputDigest, fields: [{ ...fields[0], alias: true }] },
-    { inputDigest, fields, allowDrift: true },
+    { inputDigest: "invalid", staticCalls, fields },
+    { inputDigest, staticCalls, fields: [] },
+    { inputDigest, staticCalls, fields: [null] },
+    { inputDigest, staticCalls, fields: [{ ...fields[0], addressDocument: undefined }] },
+    { inputDigest, staticCalls, fields: [{ ...fields[0], addresses: 0 }] },
+    { inputDigest, staticCalls, fields: [{ ...fields[0], alias: true }] },
+    { inputDigest, fields, staticCalls, allowDrift: true },
+    { inputDigest, fields },
+    { inputDigest, fields, staticCalls: [] },
+    { inputDigest, fields, staticCalls: [null] },
+    { inputDigest, fields, staticCalls: [{ ...staticCalls[0], owner: "" }] },
+    { inputDigest, fields, staticCalls: [{ ...staticCalls[0], calls: 0 }] },
+    { inputDigest, fields, staticCalls: [{ ...staticCalls[0], member: "id" }] },
   ]) {
-    await writeFile(path, JSON.stringify({ ...profile, compilerStableFields: invalid }));
-    await assert.rejects(readTypeScriptTargetProfile(path), /compilerStableFields/u);
+    await writeFile(path, JSON.stringify({ ...profile, compilerStability: invalid }));
+    await assert.rejects(readTypeScriptTargetProfile(path), /compilerStability/u);
   }
-  await writeFile(path, JSON.stringify({ ...profile, compilerStableFields: { inputDigest, fields } }));
+  await writeFile(path, JSON.stringify({ ...profile, compilerStability: { inputDigest, fields, staticCalls } }));
   const approved = await readTypeScriptTargetProfile(path);
   const selected = await selectOptimizations(approved, "compiler", root, inputs);
   assert.deepEqual(selected.stableFields, fields);
+  assert.deepEqual(selected.stableStaticCalls, staticCalls);
+  assert.ok(Object.isFrozen(selected.stableStaticCalls[0]));
   assert.equal(Object.isFrozen(selected.stableFields[0]), true);
   for (const input of inputs) {
     await writeFile(join(root, input), "export const change = 1;\n");
-    await assert.rejects(selectOptimizations(approved, "compiler", root, inputs), /stable field input/u);
+    await assert.rejects(selectOptimizations(approved, "compiler", root, inputs), /stability input/u);
     await writeFile(join(root, input), "export {};\n");
   }
   const scalar = await selectOptimizations(approved, "scalar", root, ["absent.ts"]);
   assert.deepEqual(scalar.stableFields, []);
+  assert.deepEqual(scalar.stableStaticCalls, []);
   await assert.rejects(selectOptimizations(approved, "other", root, []), /subject/u);
   await removeSuccessfulScratchTree(resolve("."), root);
 });
@@ -102,7 +111,7 @@ test("target profile rejects effect and diagnostic compatibility fields", async 
   const root = await createScratch("removed-fields-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 13,
+    schemaVersion: 14,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: { cooperativeEffects: "closed-program" },
@@ -112,7 +121,7 @@ test("target profile rejects effect and diagnostic compatibility fields", async 
     /unsupported field 'cooperativeEffects'/u,
   );
   await writeFile(path, JSON.stringify({
-    schemaVersion: 13,
+    schemaVersion: 14,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {},
@@ -129,7 +138,7 @@ test("target profile rejects unknown product configuration", async () => {
   const root = await createScratch("invalid-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 13,
+    schemaVersion: 14,
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {},
@@ -146,7 +155,7 @@ test("target profile rejects non-synchronous execution", async () => {
   const root = await createScratch("execution-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 13,
+    schemaVersion: 14,
     execution: "unrestricted",
     assembly: { modulePackaging: "single-esm", minification: "full" },
     optimizations: {
@@ -166,7 +175,7 @@ test("target profile rejects alternate executable packaging", async () => {
   const root = await createScratch("packaging-");
   const path = join(root, "profile.json");
   await writeFile(path, JSON.stringify({
-    schemaVersion: 13,
+    schemaVersion: 14,
     execution: "synchronous",
     assembly: { modulePackaging: "multi-esm", minification: "full" },
     optimizations: {
@@ -203,8 +212,8 @@ test("target profile rejects invalid optimization acceptance", async () => {
   const path = join(root, "profile.json");
   await writeRepresentationTransportManifest(root);
   const { compiler, scalar } = canonicalProfile().acceptance;
-  await writeFile(path, JSON.stringify({ ...canonicalProfile(), schemaVersion: 12 }), "utf8");
-  await assert.rejects(readTypeScriptTargetProfile(path), /schemaVersion must be 13/u);
+  await writeFile(path, JSON.stringify({ ...canonicalProfile(), schemaVersion: 13 }), "utf8");
+  await assert.rejects(readTypeScriptTargetProfile(path), /schemaVersion must be 14/u);
   for (const acceptance of [
     {},
     compiler,
@@ -371,10 +380,11 @@ async function createScratch(prefix) {
 
 function canonicalProfile() {
   return {
-    schemaVersion: 13,
-    compilerStableFields: {
+    schemaVersion: 14,
+    compilerStability: {
       inputDigest: "a".repeat(64),
       fields: [{ document: "compiler.ts", owner: "Record", field: "Header", addressDocument: "creator.ts", addresses: 2 }],
+      staticCalls: [{ document: "compiler.ts", owner: "Record", calls: 4 }],
     },
     execution: "synchronous",
     assembly: { modulePackaging: "single-esm", minification: "full" },
