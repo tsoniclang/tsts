@@ -206,7 +206,9 @@ the compiler and its replacements never install, delete or intercept
 methods or replace the class binding. The single-ESM CLI does not publish
 the internal modules or expose those class bindings to consumers.
 Each count covers the whole checked input, including implementations,
-generic support and adapters, before lowering. The target binds each
+generic support and adapters. Count only the invocations that survive
+the pointer and representation plans. Passing a converter method as a
+value or retaining a projected callee read is not a call. The target binds each
 eligible method once after its class and forwards live bindings through
 existing named imports and re-exports. Reject changed counts, invalid
 owners, observable namespaces or a lost module edge before publication.

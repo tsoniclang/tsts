@@ -16,7 +16,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
         "owner": "Node",
-        "calls": 12788
+        "calls": 12694
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
@@ -26,7 +26,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
         "owner": "NodeFactory",
-        "calls": 3962
+        "calls": 3960
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
@@ -51,7 +51,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "owner": "Type",
-        "calls": 1151
+        "calls": 1149
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/parser/parser.ts",
