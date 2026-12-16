@@ -586,12 +586,26 @@ The current checks cover:
   the constants assumed by the implementation. An already assigned ID
   bypasses its generator. Require both generator bodies to read the key's
   own atomic ID, guard the allocation with a zero test and return that
-  same 64-bit value. Extra work on a hit invalidates the shortcut.
+  same 64-bit value. Extra work on a hit invalidates the shortcut. ID
+  allocation on a miss still runs upstream. The replacement also
+  bypasses three core store methods. Require sparse TryGet to read the
+  given key directly. Check both dense operations against the same page
+  shift and slot mask. TryGet must return nil on absence. Get must
+  grow the original slice with the selected slices.Grow operation, then
+  allocate and publish only missing pages and missing links in order.
 - Lazy member lookup: the checker can return an existing non-nil property
   only while the original method reads that same slot and returns it
   unchanged. Check the exact receiver, lazy-state call, index, nil guards
-  and returned local. In both optimizations miss bodies still execute
-  upstream; the hit checks do not constrain their implementations.
+  and returned local. Property construction on a miss still runs upstream.
+  The lazy-state reader bypasses two projections. Require StructuredType
+  to select Type.objectFlags and TypeBase.AsType through its initial
+  ConstrainedType.TypeBase path. A second embedded TypeBase could select
+  the same method on different storage. AsType must return the address
+  of its embedded Type, not a copy. Verify that
+  Type.AsTypeReference selects the inclusive reference-through-tuple
+  range, converts that same receiver via unsafe.Pointer and returns nil
+  outside the range. The selected Go compiler source enforces the
+  zero offsets of these embedded headers at compile time.
 
 These are source-use checks, not proofs of arbitrary aliasing or algorithm
 equivalence. Keep the independent source and body locks, target checks

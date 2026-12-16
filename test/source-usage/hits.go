@@ -13,7 +13,7 @@ import (
 func checkCacheHits(nodes, checker *packages.Package) error {
 	for _, kind := range []string{"Node", "Symbol"} {
 		key := declaration(nodes.Types.Scope(), kind)
-		err := checkHitMethod(nodes, kind+"IdGenerator", "Get"+kind+"Id", func(_ *types.Named, method *types.Signature, body []ast.Stmt) bool {
+		err := checkCacheMethod(nodes, kind+"IdGenerator", "Get"+kind+"Id", 1, func(_ *types.Named, method *types.Signature, body []ast.Stmt) bool {
 			return key != nil && types.Identical(method.Params().At(0).Type(), types.NewPointer(key)) &&
 				assignedIDHit(nodes.TypesInfo, method.Params().At(0), member(key, "id"), body)
 		})
@@ -21,12 +21,15 @@ func checkCacheHits(nodes, checker *packages.Package) error {
 			return err
 		}
 	}
-	return checkHitMethod(checker, "StructuredType", "getPropertyAt", func(owner *types.Named, method *types.Signature, body []ast.Stmt) bool {
+	if err := checkMemberProjection(checker); err != nil {
+		return err
+	}
+	return checkCacheMethod(checker, "StructuredType", "getPropertyAt", 1, func(owner *types.Named, method *types.Signature, body []ast.Stmt) bool {
 		return propertyHit(checker.TypesInfo, owner, method, body)
 	})
 }
 
-func checkHitMethod(pkg *packages.Package, receiver, method string, accepts func(*types.Named, *types.Signature, []ast.Stmt) bool) error {
+func checkCacheMethod(pkg *packages.Package, receiver, method string, params int, accepts func(*types.Named, *types.Signature, []ast.Stmt) bool) error {
 	owner := declaration(pkg.Types.Scope(), receiver)
 	missing := fmt.Errorf("%s: missing cache pointer method %s.%s", pkg.PkgPath, receiver, method)
 	if owner == nil {
@@ -48,7 +51,7 @@ func checkHitMethod(pkg *packages.Package, receiver, method string, accepts func
 			if !ok || pkg.TypesInfo.Defs[fn.Name] != target {
 				continue
 			}
-			if fn.Body == nil || sig.Params().Len() != 1 || sig.Results().Len() != 1 ||
+			if fn.Body == nil || sig.Params().Len() != params || sig.Results().Len() != 1 ||
 				!named || instance.Origin() != owner || !accepts(owner, sig, fn.Body.List) {
 				return fmt.Errorf("%s: changed cache contract in %s.%s", pkg.Fset.Position(fn.Pos()), receiver, method)
 			}
