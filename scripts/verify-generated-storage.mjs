@@ -26,7 +26,7 @@ const arrayCalls = [
   "Parallel", "GlobalReplacement", "NilCancellation", "GenericReplacement",
   "GenericElementReplacement", "MapReplacement", "DuplicateElementAddress",
   "GenericRecordReplacement", "GenericFieldReplacement", "GenericScalarReplacement",
-  "OrderedReplacement",
+  "OrderedReplacement", "GenericPageReplacement",
 ];
 const selected = proofKind === "package-state" ? {
   fixture: "testdata/projects/package-state",
@@ -72,7 +72,7 @@ const selected = proofKind === "package-state" ? {
   calls: arrayCalls,
   expected: [
     "true", "556", "true", "true", "true", "34", "4456", "65", "34", "112",
-    "31", "34", "true", "34", "56", "14", "true", "456", "34", "2", "1234", "",
+    "31", "34", "true", "34", "56", "14", "true", "456", "34", "2", "1234", "26", "",
   ].join("\n"),
   profiles: ["location", "closed-direct"],
 };
@@ -118,11 +118,11 @@ assert.equal(oracle.stdout, selected.expected);
 const distribution = await createDistributionWorkspace(toolchain, join(runRoot, "distribution"));
 const config = join(runRoot, "gotots.json");
 await writeFile(config, JSON.stringify({
-  schemaVersion: 5,
+  schemaVersion: 6,
   distribution: { root: distribution },
   source: { root: sourceRoot, package: selected.package, mode: selected.mode },
   go: toolchain.manifest.profile,
-  semantics: { integers: "fixed64-bigint", evaluationOrder: "preserve-go" },
+  semantics: { evaluationOrder: "preserve-go" },
   providers: { standardLibrary: proofKind === "provider-storage", externals: false },
   output: { directory: canonicalRoot },
 }));

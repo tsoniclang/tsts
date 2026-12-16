@@ -46,7 +46,7 @@ declare module "@gotots/runtime/interface-value.js" {
 
 declare module "@gotots/runtime/panic.js" {
   export class GoPanic {
-    static raiseRuntime(message: string): never;
+    static nilPointer(): never;
   }
 }
 

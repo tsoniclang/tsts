@@ -55,18 +55,28 @@ const secret = [
 const keys = Array.from({ length: secret.length - 7 }, (_, index) =>
   word((position) => at(secret, position), index),
 );
+const tinyLowMask = (at(keys, 0) ^ at(keys, 4)) & mask32;
+const tinyHighMask = (at(keys, 8) ^ at(keys, 12)) & mask32;
+const short64Mask = at(keys, 8) ^ at(keys, 16);
+const short128Mask = at(keys, 16) ^ at(keys, 24);
+const left64Mask = at(keys, 24) ^ at(keys, 32);
+const right64Mask = at(keys, 40) ^ at(keys, 48);
+const left128Mask = at(keys, 32) ^ at(keys, 40);
+const right128Mask = at(keys, 48) ^ at(keys, 56);
 
 function wrap(value: bigint): bigint {
   return BigInt.asUintN(64, value);
 }
 
-function reverse32(value: bigint): bigint {
-  return ((value & 255n) << 24n) | ((value & 0xff00n) << 8n) |
-    ((value >> 8n) & 0xff00n) | ((value >> 24n) & 255n);
+function reverse32(value: number): number {
+  return ((value << 24) | ((value & 0xff00) << 8) |
+    ((value >>> 8) & 0xff00) | (value >>> 24)) >>> 0;
 }
 
 function reverse(value: bigint): bigint {
-  return (reverse32(value) << 32n) | reverse32(value >> 32n);
+  const low = reverse32(Number(value & mask32));
+  const high = reverse32(Number(value >> 32n));
+  return (BigInt(low) << 32n) | BigInt(high);
 }
 
 function fold(left: bigint, right: bigint): bigint {
@@ -86,13 +96,13 @@ function finishSmall(value: bigint): bigint {
   return second ^ (second >> 32n);
 }
 
-function tinyInput(read: ByteAt, length: number): bigint {
-  return (BigInt(read(length >> 1)) << 24n) | (BigInt(read(0)) << 16n) |
-    (BigInt(length) << 8n) | BigInt(read(length - 1));
+function tinyInput(read: ByteAt, length: number): number {
+  return ((read(length >> 1) << 24) | (read(0) << 16) |
+    (length << 8) | read(length - 1)) >>> 0;
 }
 
-function tinyLow(input: bigint): bigint {
-  return finishSmall(input ^ ((at(keys, 0) ^ at(keys, 4)) & mask32));
+function tinyLow(input: number): bigint {
+  return finishSmall(BigInt(input) ^ tinyLowMask);
 }
 
 function tinyDigest(read: ByteAt, length: number): Uint128 {
@@ -100,20 +110,20 @@ function tinyDigest(read: ByteAt, length: number): Uint128 {
   if (length <= 3) {
     const input = tinyInput(read, length);
     const reversed = reverse32(input);
-    const high = ((reversed << 13n) | (reversed >> 19n)) & mask32;
-    return Uint128.$make(finishSmall(high ^ ((at(keys, 8) ^ at(keys, 12)) & mask32)), tinyLow(input));
+    const high = ((reversed << 13) | (reversed >>> 19)) >>> 0;
+    return Uint128.$make(finishSmall(BigInt(high) ^ tinyHighMask), tinyLow(input));
   }
   if (length <= 8) {
     const input = word32(read, 0) | (word32(read, length - 4) << 32n);
-    const product = (input ^ at(keys, 16) ^ at(keys, 24)) * (prime1 + BigInt(length * 4));
+    const product = (input ^ short128Mask) * (prime1 + BigInt(length * 4));
     const high = wrap((product >> 64n) + (product << 1n));
     const low = wrap(product) ^ (high >> 3n);
     const mixed = wrap((low ^ (low >> 35n)) * mixer);
     return Uint128.$make(finish(high), mixed ^ (mixed >> 28n));
   }
   const end = word(read, length - 8);
-  const product = (word(read, 0) ^ end ^ at(keys, 32) ^ at(keys, 40)) * prime1;
-  const keyed = end ^ at(keys, 48) ^ at(keys, 56);
+  const product = (word(read, 0) ^ end ^ left128Mask) * prime1;
+  const keyed = end ^ right128Mask;
   const high = wrap((product >> 64n) + keyed + (keyed & mask32) * 2246822518n);
   const low = wrap(product + (BigInt(length - 1) << 54n)) ^ reverse(high);
   const scaled = low * prime2;
@@ -157,15 +167,15 @@ function short64(read: ByteAt, length: number): bigint {
   if (length <= 3) return tinyLow(tinyInput(read, length));
   if (length <= 8) {
     const input = (word32(read, 0) << 32n) | word32(read, length - 4);
-    const keyed = input ^ at(keys, 8) ^ at(keys, 16);
+    const keyed = input ^ short64Mask;
     const rotated = keyed ^ (keyed << 49n) ^ (keyed >> 15n) ^ (keyed << 24n) ^ (keyed >> 40n);
     const first = wrap(rotated * mixer);
     const second = wrap((first ^ ((first >> 35n) + BigInt(length))) * mixer);
     return second ^ (second >> 28n);
   }
   if (length <= 16) {
-    const left = word(read, 0) ^ at(keys, 24) ^ at(keys, 32);
-    const right = word(read, length - 8) ^ at(keys, 40) ^ at(keys, 48);
+    const left = word(read, 0) ^ left64Mask;
+    const right = word(read, length - 8) ^ right64Mask;
     return finish(BigInt(length) + reverse(left) + right + fold(left, right));
   }
   let sum = BigInt(length) * prime1;
@@ -289,40 +299,26 @@ export const Uint128$Storage: {
 export type Uint128$Storage = typeof Uint128$Storage;
 
 export class Uint128 {
-  declare private readonly $goType: void;
+  declare private readonly $goType?: void;
+  declare Hi: uint64;
+  declare Lo: uint64;
 
-  private constructor(private readonly $storage: Uint128$Storage) {}
+  private constructor() {}
 
   public static $make(hi: uint64, lo: uint64): Uint128 {
-    return new Uint128({ Hi: hi, Lo: lo });
+    return { Hi: hi, Lo: lo };
   }
 
   public static $storageOf(source: Uint128): Uint128$Storage {
-    return source.$storage;
+    return source;
   }
 
   public static $fromStorage(source: Uint128$Storage): Uint128 {
-    return new Uint128(source);
+    return source;
   }
 
   public static $zeroStorage(): Uint128$Storage {
     return { Hi: 0n, Lo: 0n };
-  }
-
-  public get Hi(): uint64 {
-    return this.$storage.Hi;
-  }
-
-  public set Hi(value: uint64) {
-    this.$storage.Hi = value;
-  }
-
-  public get Lo(): uint64 {
-    return this.$storage.Lo;
-  }
-
-  public set Lo(value: uint64) {
-    this.$storage.Lo = value;
   }
 
   public static $zero(): Uint128 {
@@ -353,8 +349,8 @@ export class Uint128 {
     );
   }
 
-  public Bytes(): GoArray<uint8, 16> {
-    const values = [...encodeWord(this.Hi), ...encodeWord(this.Lo)];
+  public static Bytes(source: Uint128): GoArray<uint8, 16> {
+    const values = [...encodeWord(source.Hi), ...encodeWord(source.Lo)];
     return GoArray.literal<uint8, 16>(
       16,
       0,
@@ -384,7 +380,7 @@ export class Hasher {
   }
 
   private static state(hasher: Pointer<Hasher> | undefined): HashState {
-    return loadPointer(hasher ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference")).$storage;
+    return loadPointer(hasher ?? GoPanic.nilPointer()).$storage;
   }
 
   public static Reset(

@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 12,
+  "schemaVersion": 13,
   "execution": "synchronous",
   "assembly": {
     "modulePackaging": "single-esm",
@@ -10,13 +10,32 @@
     "scalarProjections": "closed-direct",
     "representationProjections": "closed-direct"
   },
+  "compilerStableFields": {
+    "inputDigest": "59dfdb7ad74b9b30edaa72f70488b3cc806e5ac7db821b14a332ba1ab5cc1492",
+    "fields": [
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "NodeDefault",
+        "field": "Node",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
+        "addresses": 769
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "TypeBase",
+        "field": "Type",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      }
+    ]
+  },
   "acceptance": {
     "compiler": {
       "pointerKeyMapCount": 74,
-      "dominatingNilCheckEliminationCount": 7857,
-      "sourcePrimitiveTypeReferenceCount": 16352,
+      "dominatingNilCheckEliminationCount": 10807,
+      "sourcePrimitiveTypeReferenceCount": 16347,
       "sourcePrimitiveImportBindingCount": 93,
-      "representationTransportCallCount": 348
+      "representationTransportCallCount": 347
     },
     "scalar": {
       "pointerKeyMapCount": 0,

@@ -112,16 +112,25 @@ identity; the temporary tool module's language directive is the numeric Go
 version declared by GoToTS, not a version guessed from the builder's name.
 
 `gotots.json` selects `./cmd/tsc` for Linux/amd64 with cgo disabled and the
-`noasm` build tag. Fixed-width `int64` and `uint64` use the exact
-`fixed64-bigint` profile while native `int`, `uint`, `uintptr`, and narrower
-integers remain JavaScript numbers. Evaluation order uses the direct profile.
-Standard-library and external providers are enabled. This profile is required
-because reached JSON parser state uses the high bit of a `uint64` as control
-data; the number profile cannot distinguish that value from its incremented
-successor.
+`noasm` build tag. Evaluation order uses the direct profile. Standard-library
+and external providers are enabled. The product owns one execution extension
+under `implementations.execution`, pinned to the same source program as the
+callable implementations. Review that selection again when its source or
+build changes. No assumption transfers to a standalone fixture or a different
+program.
 
-This is one synchronous product. GoToTS owns one fixed serial execution
-semantics and emits ordinary synchronous callable contracts. The
+The compiler declares a bounded domain for native `int`, `uint` and `uintptr`
+only: the selected execution depends on exact number operations on that
+domain, including intermediate values and control decisions. A native-size
+calculation requiring wider precision or full-width bit operations is outside
+this assertion and requires an exact implementation. Fixed-width `int64` and
+`uint64` retain BigInt (ABI `fixed64-bigint`): JSON parser state uses the high
+bit of a `uint64` and must distinguish consecutive values. All narrower
+results preserve Go overflow. Source identity is not a numerical proof;
+retain executable differentials on real projects and boundary inputs.
+
+This is one synchronous product. The same execution extension selects inline
+goroutine execution. GoToTS emits ordinary synchronous callable contracts. The
 TypeScript target may change pointer, scalar, and representation shapes, but
 it does not infer callable effects or remove `Promise`, `async`, or `await`
 after generation. The product runner selects TS-Go's own `--singleThreaded`
@@ -131,7 +140,8 @@ queues source work and drains it in `RunAndWait` without requiring JavaScript
 tasks, promises, or a second scheduler model. A reached Go goroutine outside
 that source-owned serial path still follows GoToTS's fixed contract: it runs
 inline, and a channel or synchronization operation that would suspend fails
-loudly at its typed owner. This is a bounded serial product semantics, not a
+loudly at its typed owner. Channel suspension is a host error, not a
+recoverable Go panic. This is a bounded serial product semantics, not a
 claim of Go concurrency parity, and no alternate execution profile exists.
 
 `typescript-target.json` also selects one executable packaging route:
@@ -158,13 +168,36 @@ an external boundary rather than becoming an optimization exception.
 
 The target assembly selects one input (`compiler` or `scalar`), which fixes
 the canonical source directory, runner, output directory and acceptance row
-together. Both use the same target options and certified transport manifest.
-Schema 12 of `typescript-target.json` requires both rows. These counts verify
+together. Both use the same pointer, scalar and representation policies
+and certified transport manifest. Schema 13 of `typescript-target.json`
+requires both rows. These counts verify
 the target's independent decisions; they never select an optimization.
+
+The compiler additionally certifies addresses of two embedded object
+headers: `NodeDefault.Node` in the AST factory module and `TypeBase.Type`
+in the checker types module. The canonical zero and copy constructors
+initialize a distinct header before its address escapes. Assignment
+updates the fields of that header **in place**. No write through a
+structural or pointer alias may replace the header itself. The target
+may therefore retain the referent in an ordinary location while preserving
+the owner and key for equality, hashing and enclosing-record lookups.
+Reflection takes addresses through its own, replaceable storage. Those
+producers are not certified. Scalar assembly supplies no such claims.
+
+Each claim names the exact declaring document, class, field, document
+taking the address and checked address count. Before lowering, the
+compiler input must match the reviewed digest of the canonical files
+in manifest order (including the manifest itself), followed by the
+assembly runner. Use the package file digest over actual staged bytes.
+The target checks declaration identity, writes, storage eligibility and
+counts; these do not prove freedom from hidden alias writes. A changed
+input requires renewed review of initialization, assignment and alias
+behavior, not automatic renewal of the digest. Neither contract changes
+GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 7,857 | 16,352 | 93 | 348 |
+| Compiler | 74 | 10,807 | 16,347 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -175,18 +208,19 @@ private staging, before manifest sealing and publication. A mismatch preserves
 the unpublished candidate and leaves the previous output untouched.
 
 Of the compiler's pointer-key maps, 73 belong to generated map support and one to
-the checker. Of 56,518 candidate nil checks, 45,728 remain outside the
-optimization. The other 10,790 include 2,933 first checks that remain in
-place. Only the dominated checks are eliminated. These counts describe
+the checker. The first check of a receiver stays in place. Only dominated
+checks are eliminated. These counts describe
 this pinned input, not a general optimization ratio or a runtime guarantee.
 For example, in the scanner the checked scanner pointer is the receiver
 of a string field access in `s.text.slice(s.pos)`. The receiver must be
 evaluated before the bound. The first pointer check remains; the second
 use can reuse the checked binding. Neither a check of the string bounds
-nor an independent pointer check may be removed on that basis. A load
-through a retained mutable location is not an erased load. For example,
-a field address that survives replacement of its containing record must
-read the new contents, not an earlier snapshot.
+nor an independent pointer check may be removed on that basis. Checking
+a stable pointer once does not authorize sharing its contents. Every load
+through a retained mutable location still executes. For example, a field
+address that survives replacement of its containing record must read the
+new contents, not an earlier snapshot. A binding with its own address
+taken cannot share a check: an alias may reassign it.
 
 Each product build also translates GoToTS's package-state record fixture from
 the toolchain's exact pinned Git object. The real shared checker and TypeScript
@@ -194,6 +228,14 @@ target lower its canonical `struct`/`field` declarations; strict checking and
 execution compare both calls with native Go. A missing-initialization control
 must disagree. GoToTS retains the canonical golden and typecheck, but never
 executes resolution-only marker bodies to simulate a target.
+
+Both pointer profiles must also reproduce the native array-storage case
+where a pointer to a generic page survives replacement of its enclosing
+record. The page holds a slice and a pointer, not a payload by value.
+Bound and unbound methods share slice elements without aliasing their
+receiver copies. The companion record with a payload by value still needs
+the actual storage projection. Neither layout depends on which concrete
+type argument was first encountered.
 
 Target-neutral primitive facts are required lowering rather than an optional
 optimization. The checked source selects each primitive by exact declaration
@@ -237,7 +279,11 @@ private runtime dependencies; no second `@tsonic/core` declaration owner is
 permitted.
 
 `implementations/xxh3` atomically replaces
-`github.com/zeebo/xxh3@v1.1.0` for this profile. Its unseeded 64- and 128-bit
+`github.com/zeebo/xxh3@v1.1.0` for this profile. Short keys use precomputed
+secret masks and unsigned 32-bit byte permutations. Whole words and products
+use bigint, including both halves of a 128-bit product. `Uint128` uses the
+two-word record itself as storage, with an independent value on copy and
+the explicit receiver `Uint128.Bytes(digest)`. Its unseeded 64- and 128-bit
 results must match that Go implementation byte for byte. Incremental file
 versions and mapper identities serialize the digest; trace identifiers
 depend on Sum64, which is not in general the low word of Sum128. Hash128
@@ -268,20 +314,47 @@ GoToTS or TypeScript-target profile. Neither class may patch generated text:
 its result becomes visible only by regenerating the complete transient product
 and passing the differential gates.
 
+### Enclosing storage
+
+The compiler's execution declaration selects a source-pinned enclosing
+index factory from `implementations/enclosing-index.ts`. The factory receives
+no compiler objects, names or global registry. Each zero-offset view gets
+one typed index; its key is the actual innermost storage object, and its
+value is the original enclosing location. Registration replaces only the
+location for the same view and key. An absent or crossed view remains
+absent, so the generated checked lookup still fails.
+
+Only this closed product owns these extensible records. One private symbol
+holds a chain of view bindings. No index retains a key. Ordinary assignment
+changes the declared fields in an existing record; copying constructs fresh
+storage from those fields and never transports bindings. For example, a
+`TypeReference` and its embedded `ObjectType` must both resolve on the same
+`Type` key, even after a repeated registration through a new location.
+The compiler's generated records and hand implementations must not clone
+keys by symbol-inclusive spread, freeze them, inspect private symbols, or
+pass them to an unreviewed external observer. Review those operations and
+the complete selected key families on source changes. A frozen key or stale
+implementation is an error, not grounds for using another index.
+
+### Callable implementations
+
 The callable root is `implementations/callables`. Each directly exported
 function carries one fully qualified `@go import/path#declaration` JSDoc tag.
-Methods identify the declared value or pointer receiver; `kernel` requests
-the generic kernel ABI. Adjacent envelope files describe bounded intentional
+Methods identify the declared value or pointer receiver. Selected bindings
+refer to the authored function itself, not a forwarder. The compiler checks
+the Go body but does not translate it. A generic replacement names only
+its required operations after `kernel`. Adjacent envelope files describe bounded intentional
 differences, not selection. The one generated `implementations.lock.json`
 is reviewed with changes to these modules or their selected Go snapshot.
 The pinned toolchain's `gotots implementations check` never modifies it.
 Use `gotots implementations update` with the same source and tool selection
 as generation, then review and run the complete product gates.
 
-Each schema-5 callable contract declares via qualified `@goUses` tags the exact source helpers its
-implementation needs. The scheduler names the eight original methods it
-calls. The core replacements require none. No helper is selected by its
-TypeScript spelling or by a wildcard.
+The replacement's own TypeScript references select dependencies. For
+example, the scheduler reaches the status reporter through its private
+listing helper. The two report methods have different generated owners,
+so one cannot retain the other just by sharing a name. Removing an
+original Go call removes its demand unless another live path needs it.
 
 The project build scheduler selects `Orchestrator.buildOrCleanOrder`. The
 native CLI starts a goroutine that waits on each task's completion before
@@ -295,7 +368,6 @@ task channels, cancellation, circularity, diagnostics and final status are
 not replaced by a second project builder. The ordinary Go channel contract
 still rejects operations that would block.
 
-The two core substitutions are `Arena.New` and `LinkStore.Get`.
 `Arena.New` returns
 one fresh zero-valued pointer cell directly: its Go backing slice is private,
 its capacity and allocation order are unobservable, and retaining the same
@@ -303,9 +375,21 @@ value through both the returned pointer and an arena slice would duplicate the
 JavaScript reachability graph. Its named internal-algorithm envelope still
 preserves the native nil-receiver panic exactly. `LinkStore.Get` likewise lets
 its entries map own each fresh value rather than retaining it through a second
-arena. Both implementations receive the generated replacement signature.
+arena. Arena requests only `zero:T`; LinkStore also requests the map constructor
+selected by the exact receiver field `s.entries`.
 Neither allocates chunks or requests the element-size operation used by
 `nextArenaSize` in the original allocation path.
+
+The checker routes node and symbol IDs below `maxPageLinkCount` (2²⁴),
+relative to `BlockIdOffset`, to `PagedLinkStore.Get` and `TryGet`.
+Get receives the element zero operation; TryGet needs no capabilities.
+Both use exact number arithmetic on that range and retain the
+original slice of pointers to 256-entry pages. Copies share backing slots,
+including the space exposed by reslicing, up to reallocation. A missing
+page or link is allocated only by Get. A new link uses the same independent
+zero allocation as the other core kernels. There is no secondary index.
+Compare a boundary and mutation trace and nil receiver failures with Go;
+exercise holes, spare capacity and independent descriptor growth directly.
 
 The selected AST symbol table has one ordered slice of entries and one
 native position index. The index is local to the table, allocated on the
@@ -324,7 +408,11 @@ successor before that successor can be overwritten.
 Clone owns an independent index and entry sequence but shares the symbols.
 Clear releases every reference. The generated KeyAt, SymbolAt, iterators,
 Get and Lookup still own key and symbol reads; lazy member instantiation
-remains the checker's responsibility. Verify the full mutation sequence,
+remains the checker's responsibility. The checker constructs all enclosing
+locations when it creates the type. Reading lazy state addresses the embedded
+Type directly, retaining the selected object flags and AsTypeReference kind
+check without re-registering intermediate owners or caching a mutable result.
+Verify the full mutation sequence,
 nil and alias semantics, byte collisions and both sides of the upstream
 linear cutoff against the pinned native package before sealing the CLI.
 

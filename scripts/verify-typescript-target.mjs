@@ -110,7 +110,7 @@ assert.deepEqual(JSON.parse(optimizationArtifact.text), {
   schemaVersion: 31,
   sourceExecution: "synchronous",
   profileIdentity:
-    "typescript-optimization-v5/pointer=location/scalar=preserve/representations=preserve",
+    "typescript-optimization-v6/pointer=location/scalar=preserve/representations=preserve/stable=[]",
   sourceMembership: ["index.ts"],
   programIndex: {
     nodeVisits: 75,

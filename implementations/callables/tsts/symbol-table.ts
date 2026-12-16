@@ -17,7 +17,7 @@ interface OrderedSymbols extends SymbolMap {
 }
 
 function entriesOf(table: Table): OrderedSymbols {
-  return loadPointer(table ?? GoPanic.raiseRuntime("invalid memory address or nil pointer dereference"));
+  return loadPointer(table ?? GoPanic.nilPointer());
 }
 
 /** @go github.com/microsoft/TypeScript/tsc/internal/ast#NewSymbolTableWithCapacity */
@@ -38,7 +38,6 @@ export function find(table: Table, key: gostring): int {
 
 /**
  * @go github.com/microsoft/TypeScript/tsc/internal/ast#(*SymbolMap).setOrAdd
- * @goUses github.com/microsoft/TypeScript/tsc/internal/ast#makeEntry
  */
 export function setOrAdd(table: Table, key: gostring, symbol: SymbolRef, replace: bool): bool {
   const owner = entriesOf(table);

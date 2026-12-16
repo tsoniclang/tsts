@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "distribution": {
     "root": "tools/gotots"
   },
@@ -15,7 +15,6 @@
     "tags": ["noasm"]
   },
   "semantics": {
-    "integers": "fixed64-bigint",
     "evaluationOrder": "direct"
   },
   "providers": {
@@ -23,6 +22,17 @@
     "externals": true
   },
   "implementations": {
+    "execution": {
+      "package": "./cmd/tsc",
+      "mode": "main",
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "boundedIntegers": "native",
+      "goroutines": "inline",
+      "enclosingIndex": {
+        "source": "implementations/enclosing-index.ts",
+        "sourceDigest": "b7ba8122a6643d241269ebc3ad014a87bbac5643aed7c5d39c5a7f1610602d30"
+      }
+    },
     "certificationSources": [
       "implementations/certification/tsonic-core.d.ts"
     ],

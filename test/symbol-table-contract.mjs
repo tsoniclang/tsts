@@ -9,10 +9,11 @@ import { removeSuccessfulScratchTree } from "../scripts/scratch-lifecycle.mjs";
 const root = resolve(process.argv[2]);
 const output = join(root, ".temp/target/out");
 const { GoString } = await import(pathToFileURL(join(output, "node_modules/@gotots/runtime/string-value.js")).href);
+const { GoPanic, GoRuntimePanicValue } = await import(pathToFileURL(join(output, "node_modules/@gotots/runtime/panic.js")).href);
 const { SymbolMap, Symbol: AstSymbol, NewSymbol, NewSymbolTableWithCapacity } = await import(
   pathToFileURL(join(output, "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js")).href
 );
-const { sameLocation } = await import(pathToFileURL(
+const { location, propertyLocation, sameLocation } = await import(pathToFileURL(
   join(output, "node_modules/@tsonic/typescript-runtime/dist/location.js"),
 ).href);
 
@@ -20,6 +21,65 @@ const { $initialize } = await import(
   pathToFileURL(join(output, "packages/github.com/microsoft/!type!script/tsc/internal/ast/package.js")).href
 );
 $initialize();
+
+const checkerModule = join(output, "modules/github.com/microsoft/!type!script/tsc/internal/checker");
+const { Checker } = await import(pathToFileURL(join(checkerModule, "checker.js")).href);
+const {
+  LazyState, StructuredType, Type, TypeBase,
+  ObjectFlagsAnonymous, ObjectFlagsClass, ObjectFlagsInterface,
+  ObjectFlagsReference, ObjectFlagsTuple,
+} = await import(pathToFileURL(join(checkerModule, "types.js")).href);
+const { NodeFactory } = await import(pathToFileURL(join(checkerModule, "../ast/ast_generated.js")).href);
+const { NodeDefault } = await import(pathToFileURL(join(checkerModule, "../ast/ast.js")).href);
+const identifier = NodeFactory.NewIdentifier(location(NodeFactory.$zero()), GoString.fromText("name"));
+const typeHeader = TypeBase.$zeroStorage();
+const typeAddress = TypeBase.AsType(location(typeHeader));
+for (const [address, name, record, key] of [
+  [identifier, "Node", NodeDefault, "Flags"],
+  [typeAddress, "Type", TypeBase, "flags"],
+]) {
+  assert.equal(Object.isFrozen(address), true);
+  const owner = address.storageIdentity;
+  const original = owner[name];
+  const live = propertyLocation(owner, name);
+  assert.equal(sameLocation(address, live), true);
+  const incoming = record.$zeroStorage();
+  incoming[name][key] = 17;
+  record.$assign(owner, incoming);
+  assert.equal(address.value === original && live.value === original, true);
+  assert.equal(address.value[key], 17);
+  assert.throws(() => { address.value = incoming[name]; }, TypeError);
+}
+const checker = location(Checker.$zero());
+const reference = ObjectFlagsReference;
+for (const flags of [
+  reference, ObjectFlagsClass, ObjectFlagsInterface,
+  reference | ObjectFlagsTuple,
+]) {
+  const type = Checker.newObjectType(checker, flags, undefined);
+  const receiver = Type.AsStructuredType(type);
+  const constrained = Type.AsConstrainedType(type);
+  const owner = Type.AsTypeReference(type);
+  assert.equal(StructuredType.getLazyState(receiver), undefined);
+  for (let index = 0; index < 2; index++) {
+    const state = location(LazyState.$zero());
+    owner.value.lazy = state;
+    assert.equal(StructuredType.getLazyState(receiver) === state, true);
+    assert.equal(Type.AsTypeReference(type) === owner, true);
+    assert.equal(Type.AsStructuredType(type) === receiver, true);
+    assert.equal(Type.AsConstrainedType(type) === constrained, true);
+  }
+}
+const ordinary = Checker.newObjectType(checker, ObjectFlagsAnonymous, undefined);
+const ordinaryReceiver = Type.AsStructuredType(ordinary);
+assert.equal(StructuredType.getLazyState(ordinaryReceiver), undefined);
+ordinary.value.objectFlags = reference;
+for (const receiver of [ordinaryReceiver, undefined]) {
+  assert.throws(() => StructuredType.getLazyState(receiver), failure =>
+    failure instanceof GoPanic && failure.value instanceof GoRuntimePanicValue &&
+    failure.value.message === "invalid memory address or nil pointer dereference"
+  );
+}
 
 const names = ["", "\xfeindex", "\xffindex", "\xef\xbf\xbdindex", "__proto__", "a\x00b", "\xc3\xa9", "e\xcc\x81"];
 for (let index = 0; index < 36; index++) names.push("key" + index);

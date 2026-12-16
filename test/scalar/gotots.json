@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 5,
+  "schemaVersion": 6,
   "distribution": {
     "root": "../../tools/gotots"
   },
@@ -15,7 +15,6 @@
     "tags": []
   },
   "semantics": {
-    "integers": "number",
     "evaluationOrder": "direct"
   },
   "providers": {

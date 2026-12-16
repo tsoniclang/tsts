@@ -58,6 +58,12 @@ const vectors = [
   [7, 0x7eaa6d7975e56d90n, 0x7c4d7ff2cb707838n, 0x751dde68a86e0bd9n],
   [8, 0x71dab3aa98a5b530n, 0x5a6a826bc4255f2dn, 0x651ef4beb4e32308n],
   [9, 0xc4311f9a26364129n, 0x5c0ca975aec38546n, 0x88d16167f14d6e59n],
+  [10, 0x3de2283dbc53ba1bn, 0xf5c604d4f626c8d3n, 0xf793d6cafac08e2dn],
+  [11, 0x17250e9e70378355n, 0xe667c00f0fbe60fan, 0xa21c5a0fbda56a38n],
+  [12, 0xf005a397e37936c8n, 0x11a2fe404b5b9555n, 0x9aa05887ecee6d2en],
+  [13, 0x25e54017e9c3d6adn, 0x28b76230bc68b239n, 0x68b766cae2bf65ben],
+  [14, 0xa46f3843a234fe3bn, 0xb0b67e81edce6deen, 0x3687db7aeec660cbn],
+  [15, 0x08984f7b2641f5b4n, 0x9070196e45fbb7c0n, 0x29fe0e51dfe0b902n],
   [16, 0xa8e548c93765f99bn, 0x7276240e195aea9dn, 0x525dfb9b71e2ec3an],
   [17, 0xfca58b16181417d1n, 0x6d9aaec4f1d172ddn, 0x0a3a88d987e14362n],
   [32, 0xb45d8a40cf80b804n, 0x5db84f5b0af02de6n, 0x7fbe0b1ced61e6een],
@@ -210,7 +216,9 @@ assertSameDigest(
   "string and UTF-8 byte hashing",
 );
 
-const projected = implementation.HashString128(GoString.fromText("canonical-bytes")).Bytes();
+const projected = implementation.Uint128.Bytes(
+  implementation.HashString128(GoString.fromText("canonical-bytes")),
+);
 assert.equal(projected.length, 16);
 const projectedBytes = Array.from(
   { length: 16 },
@@ -219,17 +227,22 @@ const projectedBytes = Array.from(
 assert.equal(projectedBytes.every((value) => value >= 0 && value <= 255), true);
 
 const wide = implementation.Uint128.$make(0x8000_0000_0000_0000n, 1n);
+assert.equal("Bytes" in wide, false);
+const wideBytes = implementation.Uint128.Bytes(wide);
 assert.deepEqual(
-  Array.from({ length: 16 }, (_, index) => wide.Bytes().get(index)),
+  Array.from({ length: 16 }, (_, index) => wideBytes.get(index)),
   [128, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1],
 );
 assertSameDigest(implementation.Uint128.$copy(wide), wide, "wide-word copy");
 const assigned = implementation.Uint128.$zero();
 const retainedStorage = implementation.Uint128.$storageOf(assigned);
+assert.equal(retainedStorage, assigned);
+assert.equal(implementation.Uint128.$fromStorage(retainedStorage), assigned);
 implementation.Uint128.$assign(assigned, wide);
 assert.equal(implementation.Uint128.$storageOf(assigned), retainedStorage);
 assert.deepEqual(retainedStorage, { Hi: wide.Hi, Lo: wide.Lo });
 const independent = implementation.Uint128.$copy(assigned);
+assert.notEqual(independent, assigned);
 implementation.Uint128.$assign(assigned, implementation.Uint128.$zero());
 assert.deepEqual(retainedStorage, { Hi: 0n, Lo: 0n });
 assertSameDigest(independent, wide, "assignment preserves an independent copy");
