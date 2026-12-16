@@ -546,8 +546,11 @@ The current checks cover:
 - Symbol tables: restrict the ordered storage and private index to their
   actual consumers. A shallow copy can share entries without the position
   index. A rename after insertion can change the result of Go's linear
-  search without changing the indexed key. Reject table dereferences,
-  unexpected accesses to the name storage, indirect writers and setters
+  search without changing the indexed key. Reject storage used by value,
+  including implicit local copies. Require the existing table readers to
+  read length, select an entry or range over the captured slice without
+  exposing it. Only the setter and the fresh proxy constructor may store
+  a name. Reject unexpected accesses, indirect writers and setters
   outside fresh initialization. A fresh local may have its flags set
   before its name or shared data, but may not be published first.
 - Allocation: the binder's singleton arena belongs to its declaration

@@ -38,20 +38,16 @@ func checkSymbolWrites(nodes, core *packages.Package, owners map[string]*package
 	for _, pkg := range owners {
 		for _, file := range pkg.Syntax {
 			for node, parents := range withParents(file) {
-				switch current := node.(type) {
-				case *ast.StarExpr:
-					value := pkg.TypesInfo.Types[current]
+				if expr, ok := node.(ast.Expr); ok {
+					value := pkg.TypesInfo.Types[expr]
 					if value.IsValue() {
-						for _, stable := range []*types.Named{table, pair, symbol, data} {
-							if types.Identical(value.Type, stable) {
-								return fmt.Errorf("%s: %s used by value", pkg.Fset.Position(node.Pos()), stable.Obj().Name())
-							}
+						named, _ := types.Unalias(value.Type).(*types.Named)
+						if (named == table || named == pair || named == symbol || named == data) && !ops.freshOrEmbedded(pkg.TypesInfo, expr, parents) {
+							return fmt.Errorf("%s: %s used by value", pkg.Fset.Position(node.Pos()), named.Obj().Name())
 						}
 					}
-				case *ast.CompositeLit:
-					if types.Identical(pkg.TypesInfo.TypeOf(current), table) && len(current.Elts) != 0 {
-						return fmt.Errorf("%s: nonempty SymbolMap literal", pkg.Fset.Position(node.Pos()))
-					}
+				}
+				switch current := node.(type) {
 				case *ast.InterfaceType:
 					contract, ok := pkg.TypesInfo.TypeOf(current).(*types.Interface)
 					if ok && contract.IsMethodSet() && types.Implements(pointer, contract) {
@@ -74,6 +70,25 @@ func checkSymbolWrites(nodes, core *packages.Package, owners map[string]*package
 		}
 	}
 	return nil
+}
+
+func (ops symbolMethods) freshOrEmbedded(info *types.Info, expr ast.Expr, parents []ast.Node) bool {
+	if len(parents) < 2 {
+		return false
+	}
+	parent := parents[len(parents)-1]
+	address, taking := parent.(*ast.UnaryExpr)
+	taking = taking && address.Op == token.AND && address.X == expr
+	if literal, ok := expr.(*ast.CompositeLit); ok {
+		return taking && len(literal.Elts) == 0
+	}
+	method, ok := parents[1].(*ast.FuncDecl)
+	if !ok || info.Defs[method.Name] != ops.initialize {
+		return false
+	}
+	_, embedded := expr.(*ast.SelectorExpr)
+	field, projecting := parent.(*ast.SelectorExpr)
+	return embedded && (taking || projecting && field.X == expr)
 }
 
 func (ops symbolMethods) projectsData(info *types.Info, parents []ast.Node) bool {
@@ -133,11 +148,7 @@ func (ops symbolMethods) initializes(info *types.Info, writer types.Object, pare
 		before = block.List[position-2]
 	}
 	assign, ok := before.(*ast.AssignStmt)
-	if !ok || assign.Tok != token.DEFINE || len(assign.Lhs) != 1 || len(assign.Rhs) != 1 || uses(info, call.Args[0], local) {
-		return false
-	}
-	name, ok := assign.Lhs[0].(*ast.Ident)
-	if !ok || info.Defs[name] != local {
+	if !ok || len(assign.Rhs) != 1 || freshLocal(info, before, assign.Rhs[0]) != local || uses(info, call.Args[0], local) {
 		return false
 	}
 	value := assign.Rhs[0]
