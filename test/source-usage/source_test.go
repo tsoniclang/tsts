@@ -109,6 +109,14 @@ func TestChangedUses(t *testing.T) {
 		{"new binder consumer", "binder/binder.go", "", "func (b *Binder) chunks() { b.singleDeclarationsArena.New() }", "unexpected Binder.singleDeclarationsArena"},
 		{"new link allocator consumer", "core/linkstore.go", "", "func (s *LinkStore[K,V]) alloc() *V { return s.arena.New() }", "unexpected LinkStore.arena"},
 		{"new page range", "checker/links.go", "0x100_0000", "0x200_0000", "maxPageLinkCount"},
+		{"node hit now counts", "ast/utilities.go", "GetNodeId(node *Node) NodeId {\n\tid := node.id.Load()\n\tif id == 0 {\n\t\tif a.nextId", "GetNodeId(node *Node) NodeId {\n\tid := node.id.Load()\n\ta.nextId++\n\tif id == 0 {\n\t\tif a.nextId", "NodeIdGenerator.GetNodeId"},
+		{"symbol hit remapped", "ast/utilities.go", "return SymbolId(id)\n}\n\nfunc GetSymbolTable", "return SymbolId(id + 1)\n}\n\nfunc GetSymbolTable", "SymbolIdGenerator.GetSymbolId"},
+		{"symbol hit else branch", "ast/utilities.go", "}\n\treturn SymbolId(id)\n}\n\nfunc GetSymbolTable", "} else { a.nextId++ }\n\treturn SymbolId(id)\n}\n\nfunc GetSymbolTable", "SymbolIdGenerator.GetSymbolId"},
+		{"symbol miss only", "ast/utilities.go", "a.nextId = nextSymbolBlockId", "a.nextId++\n\t\t\ta.nextId = nextSymbolBlockId", ""},
+		{"property hit now notifies", "checker/types.go", "member := t.properties[index]", "member := t.properties[index]; defer func() { println(index) }()", "StructuredType.getPropertyAt"},
+		{"property hit different slot", "checker/types.go", "member := t.properties[index]", "member := t.properties[index+1]", "StructuredType.getPropertyAt"},
+		{"property guard effect", "checker/types.go", "member := t.properties[index]\n\tif member == nil {", "member := t.properties[index]\n\tif println(index); member == nil {", "StructuredType.getPropertyAt"},
+		{"property miss only", "checker/types.go", "member := t.properties[index]\n\tif member == nil {", "member := t.properties[index]\n\tif member == nil {\n\t\tprintln(index)", ""},
 	} {
 		t.Run(change.name, func(t *testing.T) {
 			config, entry := sourceConfig(t)

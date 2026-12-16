@@ -46,6 +46,9 @@ func inspect(t *testing.T, config packages.Config, entry string) error {
 	if err := checkLinkGeometry(core, nodes, owners[internal+"checker"]); err != nil {
 		return err
 	}
+	if err := checkCacheHits(nodes, owners[internal+"checker"]); err != nil {
+		return err
+	}
 	if err := checkStorage(nodes, core, owners[internal+"binder"]); err != nil {
 		return err
 	}

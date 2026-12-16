@@ -574,7 +574,15 @@ The current checks cover:
   records under the allocator checks above. Other generic containers of
   protected values require review before they can enter the build.
 - Checker links: page geometry, block IDs and the dense range must match
-  the constants assumed by the implementation.
+  the constants assumed by the implementation. An already assigned ID
+  bypasses its generator. Require both generator bodies to read the key's
+  own atomic ID, guard the allocation with a zero test and return that
+  same 64-bit value. Extra work on a hit invalidates the shortcut.
+- Lazy member lookup: the checker can return an existing non-nil property
+  only while the original method reads that same slot and returns it
+  unchanged. Check the exact receiver, lazy-state call, index, nil guards
+  and returned local. In both optimizations miss bodies still execute
+  upstream; the hit checks do not constrain their implementations.
 
 These are source-use checks, not proofs of arbitrary aliasing or algorithm
 equivalence. Keep the independent source and body locks, target checks
