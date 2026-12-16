@@ -79,6 +79,7 @@ run_toolchain "$node" "$root/test/core-hotpaths-contract.mjs" "$root"
 run_toolchain "$node" "$root/test/file-text-contract.mjs" "$root"
 run_toolchain "$node" "$root/test/source-fastpaths-contract.mjs" "$root"
 run_toolchain "$node" "$root/test/symbol-table-contract.mjs" "$root"
+run_toolchain "$node" "$root/test/checker-addresses-contract.mjs" "$root"
 run_toolchain "$node" "$root/test/checker-keys-contract.mjs" "$root"
 run_toolchain "$node" "$root/scripts/seal-executable.mjs" \
   "$root" "$target" "$toolchain_digest" "$toolchain_root"

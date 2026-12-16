@@ -173,11 +173,18 @@ and certified transport manifest. Schema 14 of `typescript-target.json`
 requires both rows. These counts verify
 the target's independent decisions; they never select an optimization.
 
-The compiler additionally certifies addresses of four embedded records:
+The compiler additionally certifies addresses of embedded records:
 `NodeDefault.Node` in the AST factory module, `SymbolWithData.s` and
 `SymbolWithData.d` in the AST symbol module and `TypeBase.Type` in the
 checker types module. A symbol may change which data it refers to; the
 address of the data embedded in its original owner does not change.
+In the checker, the five `$prefix` producers in the object, interface,
+union-or-intersection, union and intersection storage declarations address
+the existing embedded record. The address belongs to the exact field of
+that record, not to a reconstructed type or a structural peer. Each mapper
+constructor takes the address of the embedded `TypeMapperBase.TypeMapper`
+after initialization. Inference owns two distinct mapper slots; the fixing
+and non-fixing mappers cannot share an address.
 The canonical zero and copy constructors
 initialize a distinct header before its address escapes. Assignment
 updates the fields of that header **in place**. No write through a
@@ -187,8 +194,10 @@ the owner and key for equality, hashing and enclosing-record lookups.
 Reflection takes addresses through its own, replaceable storage. Those
 producers are not certified. Scalar assembly supplies no such claims.
 
-Each field claim names the exact declaring document, class, field, document
-taking the address and checked address count.
+Each field claim names the exact declaring document, owner, field, document
+taking the address and checked address count. The owner is the declaring
+class or the top-level constant whose explicit type declares the storage
+field. Equal record shapes do not share an approved identity.
 
 The checker module also selects stable static calls on `Checker`. Go methods
 have a fixed implementation. The generated class takes the Go receiver as

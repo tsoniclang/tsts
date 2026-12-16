@@ -42,9 +42,58 @@
         "addresses": 1
       },
       {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "owner": "TypeMapperBase",
+        "field": "TypeMapper",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "owner": "TypeMapperBase",
+        "field": "TypeMapper",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "addresses": 7
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "InterfaceType$Storage",
+        "field": "TypeReference",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "IntersectionType$Storage",
+        "field": "UnionOrIntersectionType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "ObjectType$Storage",
+        "field": "StructuredType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "owner": "TypeBase",
         "field": "Type",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "UnionOrIntersectionType$Storage",
+        "field": "StructuredType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "UnionType$Storage",
+        "field": "UnionOrIntersectionType",
         "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "addresses": 1
       }
