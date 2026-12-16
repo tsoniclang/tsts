@@ -15,7 +15,7 @@ type symbolMethods struct {
 	create, allocate, initialize, flags, name, share types.Object
 }
 
-func checkSymbolWrites(nodes, core *packages.Package, owners map[string]*packages.Package) error {
+func checkStorageUses(nodes, core *packages.Package, owners map[string]*packages.Package) error {
 	scope := nodes.Types.Scope()
 	symbol, pair := declaration(scope, "Symbol"), declaration(scope, "SymbolWithData")
 	table, data := declaration(scope, "SymbolMap"), declaration(scope, "symbolData")
@@ -35,6 +35,11 @@ func checkSymbolWrites(nodes, core *packages.Package, owners map[string]*package
 		return fmt.Errorf("missing symbol construction or mutation operations")
 	}
 	pointer := types.NewPointer(symbol)
+	factory, err := freshNodeFactory(nodes)
+	if err != nil {
+		return err
+	}
+	storageTypes := protectedStorage{arena: "arena", table: "SymbolMap", pair: "SymbolWithData", symbol: "Symbol", data: "symbolData"}
 	for _, pkg := range owners {
 		for _, file := range pkg.Syntax {
 			for node, parents := range withParents(file) {
@@ -45,9 +50,20 @@ func checkSymbolWrites(nodes, core *packages.Package, owners map[string]*package
 						if (named == table || named == pair || named == symbol || named == data) && !ops.freshOrEmbedded(pkg.TypesInfo, expr, parents) {
 							return fmt.Errorf("%s: %s used by value", pkg.Fset.Position(node.Pos()), named.Obj().Name())
 						}
+						if kind := storageTypes.contains(value.Type); kind != "" && !storageReference(pkg.TypesInfo, expr, parents, factory) {
+							return fmt.Errorf("%s: copies %s storage", pkg.Fset.Position(node.Pos()), kind)
+						}
 					}
 				}
 				switch current := node.(type) {
+				case *ast.FuncDecl:
+					if current.Recv == nil {
+						continue
+					}
+					receiver := pkg.TypesInfo.TypeOf(current.Recv.List[0].Type)
+					if kind := storageTypes.contains(receiver); kind != "" {
+						return fmt.Errorf("%s: value receiver copies %s storage", pkg.Fset.Position(current.Pos()), kind)
+					}
 				case *ast.InterfaceType:
 					contract, ok := pkg.TypesInfo.TypeOf(current).(*types.Interface)
 					if ok && contract.IsMethodSet() && types.Implements(pointer, contract) {

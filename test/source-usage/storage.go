@@ -74,6 +74,7 @@ func checkStorage(nodes, core, binder *packages.Package) error {
 		{nodes, "symbolData", []string{"name"}, []string{"Symbol.SetName", "Symbol.Name", "makeEntry"}},
 		{core, "Arena", []string{"data"}, []string{"Arena.New", "Arena.NewSlice"}},
 		{core, "LinkStore", []string{"arena"}, []string{"LinkStore.Get"}},
+		{core, "PagedLinkStore", []string{"arena"}, []string{"PagedLinkStore.Get"}},
 		{binder, "Binder", []string{"singleDeclarationsArena"}, []string{"Binder.newSingleDeclaration"}},
 	} {
 		scope := rule.pkg.Types.Scope()

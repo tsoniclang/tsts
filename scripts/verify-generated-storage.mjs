@@ -60,8 +60,9 @@ const selected = proofKind === "package-state" ? {
     "ByteString", "EmptyString", "RetainedStringLocation", "EmptyPointerView",
     "StringBeyondSliceLength", "SliceBackingAlias", "NamedBacking", "OrderedBacking",
     "InvalidAddress", "EmptyElementView", "EnclosingAlias", "EnclosingOperand",
+    "NestedRecordLocations",
   ],
-  expected: "true\n".repeat(12),
+  expected: "true\n".repeat(13),
   profiles: ["location", "closed-direct"],
 } : {
   fixture: "testdata/constructs/value/arraystorage",

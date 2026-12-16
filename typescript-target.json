@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStability": {
-    "inputDigest": "06977dd5a17d5aac059522e22b27cbcfe9138afb421677aea7b2e04d70ea3094",
+    "inputDigest": "4dd95be029cc3bdfe2189a588368857d754eda43e3c27f5b9f1cbcadee88f003",
     "staticCalls": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
@@ -103,7 +103,7 @@
     "compiler": {
       "pointerKeyMapCount": 74,
       "dominatingNilCheckEliminationCount": 10676,
-      "sourcePrimitiveTypeReferenceCount": 16347,
+      "sourcePrimitiveTypeReferenceCount": 13631,
       "sourcePrimitiveImportBindingCount": 93,
       "representationTransportCallCount": 347
     },

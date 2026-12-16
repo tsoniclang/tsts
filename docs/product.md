@@ -555,7 +555,15 @@ The current checks cover:
   before its name or shared data, but may not be published first.
 - Allocation: the binder's singleton arena belongs to its declaration
   constructor. Only the arena allocators can consult private chunk data,
-  and only the link allocator can access its private arena.
+  and only each link store's allocator can access that store's private
+  arena. A shallow copy of a used arena can give two independent cursors
+  into the same backing chunk. Reject copies of arenas or symbol storage
+  through a containing record or array, including promoted methods that
+  hide the embedded field. Reject value receivers even when invoked on
+  pointers. Distinguish pointer aliases and assignment
+  destinations from copies. The printer embeds a dereferenced fresh AST
+  factory; check that the selected constructor returns the address of a
+  fresh literal and not a previously used factory.
 - Checker links: page geometry, block IDs and the dense range must match
   the constants assumed by the implementation.
 

@@ -49,7 +49,7 @@ func inspect(t *testing.T, config packages.Config, entry string) error {
 	if err := checkStorage(nodes, core, owners[internal+"binder"]); err != nil {
 		return err
 	}
-	if err := checkSymbolWrites(nodes, core, owners); err != nil {
+	if err := checkStorageUses(nodes, core, owners); err != nil {
 		return err
 	}
 	return checkPhysicalReader(owners[internal+"vfs/osvfs"], owners[internal+"vfs/internal"])
