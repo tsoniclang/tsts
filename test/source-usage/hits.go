@@ -28,7 +28,7 @@ func checkCacheHits(nodes, checker *packages.Package) error {
 
 func checkHitMethod(pkg *packages.Package, receiver, method string, accepts func(*types.Named, *types.Signature, []ast.Stmt) bool) error {
 	owner := declaration(pkg.Types.Scope(), receiver)
-	missing := fmt.Errorf("%s: missing cache method %s.%s", pkg.PkgPath, receiver, method)
+	missing := fmt.Errorf("%s: missing cache pointer method %s.%s", pkg.PkgPath, receiver, method)
 	if owner == nil {
 		return missing
 	}
@@ -37,6 +37,11 @@ func checkHitMethod(pkg *packages.Package, receiver, method string, accepts func
 		return missing
 	}
 	sig := target.Signature()
+	pointer, indirect := sig.Recv().Type().(*types.Pointer)
+	if !indirect {
+		return missing
+	}
+	instance, named := pointer.Elem().(*types.Named)
 	for _, file := range pkg.Syntax {
 		for _, top := range file.Decls {
 			fn, ok := top.(*ast.FuncDecl)
@@ -44,8 +49,8 @@ func checkHitMethod(pkg *packages.Package, receiver, method string, accepts func
 				continue
 			}
 			if fn.Body == nil || sig.Params().Len() != 1 || sig.Results().Len() != 1 ||
-				!types.Identical(sig.Recv().Type(), types.NewPointer(owner)) || !accepts(owner, sig, fn.Body.List) {
-				return fmt.Errorf("%s: changed cache hit in %s.%s", pkg.Fset.Position(fn.Pos()), receiver, method)
+				!named || instance.Origin() != owner || !accepts(owner, sig, fn.Body.List) {
+				return fmt.Errorf("%s: changed cache contract in %s.%s", pkg.Fset.Position(fn.Pos()), receiver, method)
 			}
 			return nil
 		}
@@ -94,7 +99,7 @@ func hitResult(statement ast.Stmt) ast.Expr {
 
 func hitSelector(info *types.Info, expr ast.Expr, base, field types.Object) bool {
 	access, ok := expr.(*ast.SelectorExpr)
-	return ok && field != nil && info.Uses[access.Sel] == field && refersTo(info, access.X, base)
+	return ok && field != nil && origin(info.Uses[access.Sel]) == field && refersTo(info, access.X, base)
 }
 
 func assignedIDHit(info *types.Info, key, field types.Object, body []ast.Stmt) bool {

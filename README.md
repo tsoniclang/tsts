@@ -95,6 +95,20 @@ Product-specific hot-path rewrites remain authoritative under
 then flow into transient output through regeneration. Generated files are
 never the editing surface.
 
+Before generation, the `source-usage` build phase checks the selected TS-Go
+program with Go's parser and type checker. Callable locks cover replaced
+bodies. When an optimization also relies on behavior outside those bodies,
+check that assumption in `test/source-usage/` before enabling the optimization.
+Use the resolved declarations, not names in source text. Include an upstream
+mutation that violates the assumption and a control that still works.
+
+For example, the checker indexes dense links directly. Its contract checks the
+ID range, page growth, allocation, publication and missing-key behavior in
+the original core stores. A different page lookup or a new side effect in
+a bypassed read stops the build. Updating a source digest alone does not
+approve the change. Reconcile the affected implementation and its checks
+with the new source, then compare against the pinned native compiler.
+
 All package and callable implementations share the certified source-core
 declaration projection at `implementations/certification/tsonic-core.d.ts`.
 Run `node scripts/tsonic-core-certification.mjs --check` to verify that it is
