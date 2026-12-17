@@ -41,6 +41,7 @@ export function scopeExecutable(source) {
     throw new Error("Executable exports require top-level output variables");
   }
   module.body = [...outer, ...module.body, ...exports];
+  selectObjectMethods(module);
   const linked = generate(module, {
     indent: "",
     expressionsPrecedence: { ...EXPRESSIONS_PRECEDENCE, ChainExpression: NEEDS_PARENTHESES },
@@ -49,6 +50,33 @@ export function scopeExecutable(source) {
     throw new Error("Executable scope printer changed the linked syntax tree");
   }
   return linked;
+}
+
+function selectObjectMethods(node) {
+  if (!node || typeof node !== "object") return true;
+  if (node.type === "ThisExpression" || node.type === "Super" || node.type === "MetaProperty" ||
+      (node.type === "Identifier" && (node.name === "arguments" || node.name === "eval"))) {
+    return false;
+  }
+  let independent = true;
+  for (const child of Object.values(node)) {
+    if (!selectObjectMethods(child)) independent = false;
+  }
+  if (independent && node.type === "Property" && node.kind === "init" && !node.computed &&
+      (node.key.name ?? node.key.value) !== "__proto__" && node.value.type === "ArrowFunctionExpression") {
+    const arrow = node.value;
+    node.method = true;
+    node.value = {
+      ...arrow,
+      type: "FunctionExpression",
+      id: null,
+      expression: false,
+      body: arrow.expression
+        ? { type: "BlockStatement", body: [{ type: "ReturnStatement", argument: arrow.body }] }
+        : arrow.body,
+    };
+  }
+  return independent;
 }
 
 function sameSyntax(left, right) {

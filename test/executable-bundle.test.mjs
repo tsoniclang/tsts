@@ -17,6 +17,7 @@ import {
   verifyExecutableBundle,
 } from "../scripts/executable-bundle.mjs";
 import { removeSuccessfulScratchTree } from "../scripts/scratch-lifecycle.mjs";
+import { scopeExecutable } from "../scripts/executable-scope.mjs";
 import { sealTargetManifest } from "../scripts/target-manifest.mjs";
 
 const repositoryRoot = resolve(".");
@@ -102,6 +103,60 @@ test("a worker reenters the scoped module and observes the completion of its top
   } finally {
     await removeSuccessfulScratchTree(repositoryRoot, fixture.root);
   }
+});
+
+test("only context-independent object callbacks become concise methods", async () => {
+  const source = `
+    class Base { get value() { return this.label; } }
+    class Factory extends Base {
+      make(first) {
+        return {
+          label: "callback",
+          plain: (left, right = 2) => ({ sum: left + right, first }),
+          block: value => { return value?.nested; },
+          task: async value => await value,
+          nested: () => () => this.label,
+          param: (key = this.label) => key,
+          outer: () => arguments[0],
+          parent: () => super.value,
+          direct: () => eval("this.label"),
+          ["computed"]: () => first,
+          __proto__: () => first,
+        };
+      }
+    }
+    function Construct() { this.test = { target: () => new.target }; }
+    var factory = new Factory();
+    factory.label = "owner";
+    var make = () => factory.make(7), built = new Construct(), ctor = Construct;
+    export { make, built, ctor };
+  `;
+  const linked = scopeExecutable(source);
+  assert.match(linked, /plain\(left, right = 2\) \{/u);
+  assert.match(linked, /block\(value\) \{/u);
+  assert.match(linked, /async task\(value\) \{/u);
+  assert.match(linked, /\["computed"\]: \(\) =>/u);
+  const module = await import(`data:text/javascript,${encodeURIComponent(linked)}`);
+  const result = module.make();
+  assert.notEqual(result.plain, module.make().plain);
+  const { plain } = result;
+  assert.equal(plain.name, "plain");
+  assert.equal(plain.length, 1);
+  assert.deepEqual(plain(3), { sum: 5, first: 7 });
+  assert.throws(() => new plain(3), TypeError);
+  assert.equal(Object.hasOwn(plain, "prototype"), false);
+  assert.deepEqual(Object.getOwnPropertyDescriptor(result, "plain"), {
+    value: plain, writable: true, enumerable: true, configurable: true,
+  });
+  assert.equal(result.block(null), undefined);
+  assert.equal(await result.task(11), 11);
+  assert.equal(result.nested()(), "owner");
+  assert.equal(result.param(), "owner");
+  assert.equal(result.outer(29), 7);
+  assert.equal(result.parent(), "owner");
+  assert.equal(result.direct(), "owner");
+  assert.equal(Object.getPrototypeOf(result)(), 7);
+  assert.equal(module.built.test.target(), module.ctor);
 });
 
 test("single-esm assembly records input drift and rejects output mutation", async () => {

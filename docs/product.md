@@ -156,6 +156,16 @@ ABI permits named output variables, not arbitrary library exports. The linker
 keeps their module bindings and evaluates their initializers at the original
 positions alongside the other statements. This includes the scalar runner.
 
+In that scope the linker emits independent object-literal arrow properties
+as concise methods. V8 can defer parsing method bodies on the cold CLI path,
+including the generated reflection operations. Both forms create a fresh,
+non-constructible function per object with the same name, arity and property
+attributes. Keep expression results as explicit returns. Exclude computed
+keys, the prototype setter and any subtree mentioning `this`, `super`,
+`arguments`, meta-properties or `eval`, including parameters and nested
+functions. Other arrows stay arrows. The executable does not expose source
+spelling of its internal functions as a reflection contract.
+
 The linker operates on an ES2022 syntax tree, keeps optional-chain boundaries,
 and rejects a printed tree that does not parse back to the same structure.
 The scope does not introduce scheduling within the compiler. Module completion
