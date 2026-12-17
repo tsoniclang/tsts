@@ -37,10 +37,13 @@ func inspect(t *testing.T, config packages.Config, entry string) error {
 		owners[pkg.PkgPath] = pkg
 		return true
 	}, nil)
-	for _, name := range []string{"ast", "binder", "checker", "core", "vfs/internal", "vfs/osvfs"} {
+	for _, name := range []string{"ast", "binder", "checker", "core", "scanner", "stringutil", "vfs/internal", "vfs/osvfs"} {
 		if pkg := owners[internal+name]; pkg == nil || len(pkg.Syntax) == 0 {
 			t.Fatalf("missing source for %s%s", internal, name)
 		}
+	}
+	if err := checkScanner(owners[internal+"scanner"], owners[internal+"stringutil"]); err != nil {
+		return err
 	}
 	nodes, core := owners[internal+"ast"], owners[internal+"core"]
 	if err := checkLinkGeometry(core, nodes, owners[internal+"checker"]); err != nil {

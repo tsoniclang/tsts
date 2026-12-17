@@ -121,6 +121,13 @@ Removing the capacity bound would let an append overwrite the next
 declaration. The build rejects that change, but permits tuning the chunk
 limit without changing how declarations share storage.
 
+The scanner inlines byte tests from helpers outside its locked methods.
+The source check compares the resolved identifier and JSDoc predicates
+over every byte, checks the end-of-input sentinel and cursor movement, and
+rejects additional uses of the identifier table. For example, admitting
+`+` in the table would turn `a+b` into one identifier in Go but not in TSTS.
+Reordering equivalent character tests does not change the accepted set.
+
 Updating a source digest alone does not approve the change. Reconcile the
 affected implementation and its checks with the new source, then compare
 against the pinned native compiler.
