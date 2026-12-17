@@ -310,8 +310,10 @@ permitted.
 
 `implementations/xxh3` atomically replaces
 `github.com/zeebo/xxh3@v1.1.0` for this profile. Short keys use precomputed
-secret masks and unsigned 32-bit byte permutations. Whole words and products
-use bigint, including both halves of a 128-bit product. `Uint128` uses the
+secret masks and unsigned 32-bit byte permutations. For 9–240 byte inputs,
+the 128-bit digest multiplies pairs of 32-bit words using exact 16-bit
+partial products and explicit carries. No full 64-bit operand passes
+through a JavaScript number. Digest halves remain bigint. `Uint128` uses the
 two-word record itself as storage, with an independent value on copy and
 the explicit receiver `Uint128.Bytes(digest)`. Its unseeded 64- and 128-bit
 results must match that Go implementation byte for byte. Incremental file
@@ -320,8 +322,10 @@ depend on Sum64, which is not in general the low word of Sum128. Hash128
 and HashString128 consume the same octets as successive Write and
 WriteString calls, including split and ill-formed UTF-8. The state retains
 bounded storage, supports independent copy and reset, and finalization does
-not consume it. The product gate checks Go vectors at the size transitions
-and verifies canonical big-endian projection.
+not consume it. The product gate compares offset slices, raw byte strings
+and incremental hashes against the pinned Go package for every length from
+0 through 256, checks longer stripe transitions and verifies canonical
+big-endian projection.
 
 The Linux amd64 Unix implementation uses the selected descriptor flags and
 path bytes. Readlink copies one link's bytes, up to the caller's buffer

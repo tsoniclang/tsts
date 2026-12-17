@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -45,6 +46,29 @@ function digestKey(value) {
 function assertSameDigest(actual, expected, message) {
   assert.equal(actual.Hi, expected.Hi, `${message}: high word differs`);
   assert.equal(actual.Lo, expected.Lo, `${message}: low word differs`);
+}
+
+const native = spawnSync("go", [
+  "run", "-tags=noasm", join(repositoryRoot, "test/fixtures/xxh3.go"),
+], { cwd: join(repositoryRoot, "vendor/typescript-go/tsc"), encoding: "utf8" });
+assert.equal(native.status, 0, native.stderr);
+const reference = native.stdout.trimEnd().split("\n");
+assert.equal(reference.length, 257 * 6);
+for (const [index, row] of reference.entries()) {
+  const [digest, short, hex] = row.split(":");
+  const data = Buffer.from(hex, "hex");
+  assert.equal(data.length, Math.floor(index / 6));
+  const expected = { Hi: BigInt("0x" + digest.slice(0, 16)), Lo: BigInt("0x" + digest.slice(16)) };
+  const offset = RuntimeSlice.literal([42, ...data, 66]).slice(1, 1 + data.length, null);
+  assertSameDigest(implementation.Hash128(offset), expected, "offset slice " + index);
+  const stream = implementation.New();
+  const split = data.length >>> 1;
+  implementation.Hasher.Write(stream, offset.slice(0, split, null));
+  implementation.Hasher.Write(stream, offset.slice(split, data.length, null));
+  assertSameDigest(implementation.Hasher.Sum128(stream), expected, "stream " + index);
+  assert.equal(implementation.Hasher.Sum64(stream), BigInt("0x" + short), "short " + index);
+  const text = GoString.fromText(data.toString("latin1"));
+  assertSameDigest(implementation.HashString128(text), expected, "byte string " + index);
 }
 
 const vectors = [
@@ -257,5 +281,5 @@ assertSameDigest(
 );
 
 console.log(
-  `xxh3: ${corpus.length} unique inputs; streaming, reset, and bytes verified`,
+  `xxh3: ${reference.length} native vectors, ${corpus.length} unique inputs; streaming, reset, and bytes verified`,
 );

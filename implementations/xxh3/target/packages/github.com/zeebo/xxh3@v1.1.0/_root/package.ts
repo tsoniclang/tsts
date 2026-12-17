@@ -29,9 +29,13 @@ function at<Value extends number | bigint>(values: ArrayLike<Value>, index: numb
   return value;
 }
 
+function read32(read: ByteAt, offset: number): number {
+  return read(offset) | (read(offset + 1) << 8) |
+    (read(offset + 2) << 16) | (read(offset + 3) << 24);
+}
+
 function word32(read: ByteAt, offset: number): bigint {
-  return BigInt((read(offset) | (read(offset + 1) << 8) |
-    (read(offset + 2) << 16) | (read(offset + 3) << 24)) >>> 0);
+  return BigInt(read32(read, offset) >>> 0);
 }
 
 function word(read: ByteAt, offset: number): bigint {
@@ -84,10 +88,67 @@ function fold(left: bigint, right: bigint): bigint {
   return wrap(product) ^ (product >> 64n);
 }
 
+const radix = 0x1_0000_0000;
+
+function lowWord(value: bigint): number {
+  return Number(value & mask32);
+}
+
+function highWord(value: bigint): number {
+  return lowWord(value >> 32n);
+}
+
+const prime1Low = lowWord(prime1);
+const prime1High = highWord(prime1);
+const prime2Low = lowWord(prime2);
+const prime2High = highWord(prime2);
+const prime4Low = lowWord(prime4);
+const prime4High = highWord(prime4);
+const leftMaskLow = lowWord(left128Mask);
+const leftMaskHigh = highWord(left128Mask);
+const rightMaskLow = lowWord(right128Mask);
+const rightMaskHigh = highWord(right128Mask);
+const secretWords = keys.map(lowWord);
+
+function multiplyHigh(left: number, right: number): number {
+  const leftHigh = left >>> 16;
+  const rightHigh = right >>> 16;
+  const carry = (left & 0xffff) * rightHigh + leftHigh * (right & 0xffff) +
+    (((left & 0xffff) * (right & 0xffff)) >>> 16);
+  return leftHigh * rightHigh + Math.floor(carry / 0x10000);
+}
+
+function productHighWord(low: number, high: number, factorLow: number, factorHigh: number): number {
+  return (multiplyHigh(low, factorLow) + Math.imul(high, factorLow) + Math.imul(low, factorHigh)) | 0;
+}
+
+interface WideProduct {
+  readonly word0: number;
+  readonly word1: number;
+  readonly word2: number;
+  readonly word3: number;
+}
+
+function multiplyWide(low: number, high: number, factorLow: number, factorHigh: number): WideProduct {
+  const middle = multiplyHigh(low, factorLow) + (Math.imul(high, factorLow) >>> 0) + (Math.imul(low, factorHigh) >>> 0);
+  const upper = multiplyHigh(high, factorLow) + multiplyHigh(low, factorHigh) +
+    (Math.imul(high, factorHigh) >>> 0) + Math.floor(middle / radix);
+  return {
+    word0: Math.imul(low, factorLow),
+    word1: middle | 0,
+    word2: upper | 0,
+    word3: (multiplyHigh(high, factorHigh) + Math.floor(upper / radix)) | 0,
+  };
+}
+
+function finishWords(low: number, high: number): bigint {
+  const input = low ^ (high >>> 5);
+  const top = productHighWord(input, high, 0x9e3779f9, 0x16566791);
+  return (BigInt(top >>> 0) << 32n) | BigInt((Math.imul(input, 0x9e3779f9) ^ top) >>> 0);
+}
+
 function finish(value: bigint): bigint {
-  const input = wrap(value);
-  const mixed = wrap((input ^ (input >> 37n)) * 0x165667919e3779f9n);
-  return mixed ^ (mixed >> 32n);
+  return finishWords(lowWord(value), highWord(value));
 }
 
 function finishSmall(value: bigint): bigint {
@@ -121,13 +182,23 @@ function tinyDigest(read: ByteAt, length: number): Uint128 {
     const mixed = wrap((low ^ (low >> 35n)) * mixer);
     return Uint128.$make(finish(high), mixed ^ (mixed >> 28n));
   }
-  const end = word(read, length - 8);
-  const product = (word(read, 0) ^ end ^ left128Mask) * prime1;
-  const keyed = end ^ right128Mask;
-  const high = wrap((product >> 64n) + keyed + (keyed & mask32) * 2246822518n);
-  const low = wrap(product + (BigInt(length - 1) << 54n)) ^ reverse(high);
-  const scaled = low * prime2;
-  return Uint128.$make(finish((scaled >> 64n) + high * prime2), finish(scaled));
+  const endLow = read32(read, length - 8);
+  const endHigh = read32(read, length - 4);
+  const product = multiplyWide(
+    read32(read, 0) ^ endLow ^ leftMaskLow, read32(read, 4) ^ endHigh ^ leftMaskHigh,
+    prime1Low, prime1High,
+  );
+  const keyedLow = endLow ^ rightMaskLow;
+  const keyedHigh = endHigh ^ rightMaskHigh;
+  const sumLow = (product.word2 >>> 0) + (Math.imul(keyedLow, 2246822519) >>> 0);
+  const sumHigh = product.word3 + keyedHigh + multiplyHigh(keyedLow, 2246822519) + (sumLow >= radix ? 1 : 0);
+  const scaled = multiplyWide(
+    product.word0 ^ reverse32(sumHigh), (product.word1 + ((length - 1) << 22)) ^ reverse32(sumLow),
+    prime2Low, prime2High,
+  );
+  const lower = (scaled.word2 >>> 0) + (Math.imul(sumLow, prime2Low) >>> 0);
+  const upper = scaled.word3 + productHighWord(sumLow, sumHigh, prime2Low, prime2High) + (lower >= radix ? 1 : 0);
+  return Uint128.$make(finishWords(lower, upper), finishWords(scaled.word0, scaled.word1));
 }
 
 function pair(read: ByteAt, offset: number, key: number): bigint {
@@ -135,30 +206,65 @@ function pair(read: ByteAt, offset: number, key: number): bigint {
 }
 
 function middleDigest(read: ByteAt, length: number): Uint128 {
-  let low = wrap(BigInt(length) * prime1);
-  let high = 0n;
+  let low0 = Math.imul(length, prime1Low);
+  let low1 = productHighWord(length, 0, prime1Low, prime1High);
+  let high0 = 0;
+  let high1 = 0;
+
   function mix(left: number, right: number, key: number): void {
-    const first = word(read, left);
-    const second = word(read, left + 8);
-    const third = word(read, right);
-    const fourth = word(read, right + 8);
-    low = wrap((low + fold(first ^ at(keys, key), second ^ at(keys, key + 8))) ^ (third + fourth));
-    high = wrap((high + fold(third ^ at(keys, key + 16), fourth ^ at(keys, key + 24))) ^ (first + second));
+    const firstLow = read32(read, left);
+    const firstHigh = read32(read, left + 4);
+    const secondLow = read32(read, left + 8);
+    const secondHigh = read32(read, left + 12);
+    const thirdLow = read32(read, right);
+    const thirdHigh = read32(read, right + 4);
+    const fourthLow = read32(read, right + 8);
+    const fourthHigh = read32(read, right + 12);
+    const first = multiplyWide(
+      firstLow ^ at(secretWords, key), firstHigh ^ at(secretWords, key + 4),
+      secondLow ^ at(secretWords, key + 8), secondHigh ^ at(secretWords, key + 12),
+    );
+    const second = multiplyWide(
+      thirdLow ^ at(secretWords, key + 16), thirdHigh ^ at(secretWords, key + 20),
+      fourthLow ^ at(secretWords, key + 24), fourthHigh ^ at(secretWords, key + 28),
+    );
+    const leftSum = (firstLow >>> 0) + (secondLow >>> 0);
+    const rightSum = (thirdLow >>> 0) + (fourthLow >>> 0);
+    const lower = (low0 >>> 0) + ((first.word0 ^ first.word2) >>> 0);
+    const upper = (high0 >>> 0) + ((second.word0 ^ second.word2) >>> 0);
+    low0 = lower ^ rightSum;
+    low1 = (low1 + (first.word1 ^ first.word3) + (lower >= radix ? 1 : 0)) ^
+      (thirdHigh + fourthHigh + (rightSum >= radix ? 1 : 0));
+    high0 = upper ^ leftSum;
+    high1 = (high1 + (second.word1 ^ second.word3) + (upper >= radix ? 1 : 0)) ^
+      (firstHigh + secondHigh + (leftSum >= radix ? 1 : 0));
   }
+
   if (length <= 128) {
     for (let offset = ((length - 1) >> 5) * 16; offset >= 0; offset -= 16) {
       mix(offset, length - offset - 16, offset * 2);
     }
   } else {
     for (let offset = 0; offset < 128; offset += 32) mix(offset, offset + 16, offset);
-    low = finish(low);
-    high = finish(high);
+    const low = finishWords(low0, low1);
+    const high = finishWords(high0, high1);
+    low0 = lowWord(low) | 0;
+    low1 = highWord(low) | 0;
+    high0 = lowWord(high) | 0;
+    high1 = highWord(high) | 0;
     for (let offset = 128; offset + 32 <= length; offset += 32) mix(offset, offset + 16, offset - 125);
     mix(length - 16, length - 32, 103);
   }
+
+  const sum = (low0 >>> 0) + (high0 >>> 0);
+  const lower = (Math.imul(low0, prime1Low) >>> 0) + (Math.imul(high0, prime4Low) >>> 0) +
+    (Math.imul(length, prime2Low) >>> 0);
+  const upper = productHighWord(low0, low1, prime1Low, prime1High) +
+    productHighWord(high0, high1, prime4Low, prime4High) +
+    productHighWord(length, 0, prime2Low, prime2High) + Math.floor(lower / radix);
   return Uint128.$make(
-    wrap(-finish(low * prime1 + high * prime4 + BigInt(length) * prime2)),
-    finish(low + high),
+    wrap(-finishWords(lower, upper)),
+    finishWords(sum, low1 + high1 + (sum >= radix ? 1 : 0)),
   );
 }
 
