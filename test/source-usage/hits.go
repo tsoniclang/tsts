@@ -45,20 +45,39 @@ func checkPointerMethod(pkg *packages.Package, receiver, method string, params, 
 		return missing
 	}
 	instance, named := pointer.Elem().(*types.Named)
+	if !named || instance.Origin() != owner {
+		return missing
+	}
+	return checkBody(pkg, target, receiver+"."+method, params, results, func(body []ast.Stmt) bool {
+		return accepts(owner, sig, body)
+	})
+}
+
+func checkResultFunction(pkg *packages.Package, name string, params int, accepts func(*types.Tuple, []ast.Stmt) bool) error {
+	target, ok := pkg.Types.Scope().Lookup(name).(*types.Func)
+	if !ok {
+		return fmt.Errorf("%s: missing function %s", pkg.PkgPath, name)
+	}
+	return checkBody(pkg, target, name, params, 1, func(body []ast.Stmt) bool {
+		return accepts(target.Signature().Params(), body)
+	})
+}
+
+func checkBody(pkg *packages.Package, target *types.Func, name string, params, results int, accepts func([]ast.Stmt) bool) error {
+	sig := target.Signature()
 	for _, file := range pkg.Syntax {
 		for _, top := range file.Decls {
 			fn, ok := top.(*ast.FuncDecl)
 			if !ok || pkg.TypesInfo.Defs[fn.Name] != target {
 				continue
 			}
-			if fn.Body == nil || sig.Params().Len() != params || sig.Results().Len() != results ||
-				!named || instance.Origin() != owner || !accepts(owner, sig, fn.Body.List) {
-				return fmt.Errorf("%s: changed source contract in %s.%s", pkg.Fset.Position(fn.Pos()), receiver, method)
+			if fn.Body == nil || sig.Params().Len() != params || sig.Results().Len() != results || !accepts(fn.Body.List) {
+				return fmt.Errorf("%s: changed source contract in %s", pkg.Fset.Position(fn.Pos()), name)
 			}
 			return nil
 		}
 	}
-	return missing
+	return fmt.Errorf("%s: missing body of %s", pkg.PkgPath, name)
 }
 
 func localRead(info *types.Info, statement ast.Stmt) (types.Object, ast.Expr) {

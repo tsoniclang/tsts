@@ -107,6 +107,13 @@ ID range, page growth, allocation, publication and missing-key behavior in
 the original core stores. A different page lookup or a new side effect in
 a bypassed read stops the build.
 
+The symbol table keeps an index of the keys supplied at insertion. Native
+lookup reads the name of the entry at each candidate position. The source
+check follows that read through `KeyAt` and `Name`. It also checks that
+`makeEntry` uses the symbol itself for a matching name and a fresh proxy
+with its own name for an alias. Always reading slot zero, for example, would
+make native lookup miss the second name while the cached index found it.
+
 The five packed checker-key implementations depend on more than the bodies
 they replace. The same phase checks the selected `keyBuilder` methods that
 write IDs, counts, list elements and aliases, including word order, spill

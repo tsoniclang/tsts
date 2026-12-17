@@ -19,12 +19,12 @@ func checkScanner(scanner, text *packages.Package) error {
 	identifier := func(value int) bool {
 		return letters(value) || value >= '0' && value <= '9' || value == '_' || value == '$'
 	}
-	if err := scannerPredicate(text, "IsASCIILetter", 1, func(args *types.Tuple, body []ast.Stmt) bool {
+	if err := checkResultFunction(text, "IsASCIILetter", 1, func(args *types.Tuple, body []ast.Stmt) bool {
 		return len(body) == 1 && sameByteSet(text.TypesInfo, hitResult(body[0]), args.At(0), letters)
 	}); err != nil {
 		return err
 	}
-	if err := scannerPredicate(scanner, "hasJSDocTag", 2, func(args *types.Tuple, body []ast.Stmt) bool {
+	if err := checkResultFunction(scanner, "hasJSDocTag", 2, func(args *types.Tuple, body []ast.Stmt) bool {
 		return tagMatch(scanner, args.At(0), args.At(1), body)
 	}); err != nil {
 		return err
@@ -33,25 +33,6 @@ func checkScanner(scanner, text *packages.Package) error {
 		return err
 	}
 	return checkByteCursor(scanner)
-}
-
-func scannerPredicate(pkg *packages.Package, name string, count int, accepts func(*types.Tuple, []ast.Stmt) bool) error {
-	fn, ok := pkg.Types.Scope().Lookup(name).(*types.Func)
-	if ok && fn.Signature().Params().Len() == count {
-		for _, file := range pkg.Syntax {
-			for _, decl := range file.Decls {
-				body, found := decl.(*ast.FuncDecl)
-				if !found || pkg.TypesInfo.Defs[body.Name] != fn {
-					continue
-				}
-				if body.Body == nil || !accepts(fn.Signature().Params(), body.Body.List) {
-					return fmt.Errorf("%s: changed byte predicate %s", pkg.Fset.Position(body.Pos()), name)
-				}
-				return nil
-			}
-		}
-	}
-	return fmt.Errorf("%s: missing byte predicate %s", pkg.PkgPath, name)
 }
 
 func sameByteSet(info *types.Info, expr ast.Expr, input types.Object, want func(int) bool) bool {

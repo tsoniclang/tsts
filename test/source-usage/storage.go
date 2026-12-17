@@ -123,7 +123,7 @@ func checkStorage(nodes, core, binder *packages.Package) error {
 			}
 		}
 	}
-	return nil
+	return checkSymbolKeys(nodes)
 }
 
 func declaration(scope *types.Scope, name string) *types.Named {
@@ -143,10 +143,7 @@ func permitsUse(info *types.Info, consumer string, parents []ast.Node) bool {
 	}
 	parent := parents[end-1]
 	switch consumer {
-	case "Symbol.Name":
-		result, ok := parent.(*ast.ReturnStmt)
-		return ok && len(result.Results) == 1 && result.Results[0] == field
-	case "Symbol.SetName", "makeEntry":
+	case "Symbol.SetName":
 		decl, ok := parents[1].(*ast.FuncDecl)
 		set, direct := parent.(*ast.AssignStmt)
 		data, nested := field.X.(*ast.SelectorExpr)
@@ -158,21 +155,14 @@ func permitsUse(info *types.Info, consumer string, parents []ast.Node) bool {
 		if !ok || signature.Params().Len() == 0 || !refersTo(info, set.Rhs[0], signature.Params().At(0)) {
 			return false
 		}
-		if consumer == "Symbol.SetName" {
-			return refersTo(info, data.X, signature.Recv())
-		}
-		return freshProxy(info, decl.Body, set, data.X, function.Pkg().Scope())
+		return refersTo(info, data.X, signature.Recv())
 	case "SymbolMap.Len":
 		call, ok := parent.(*ast.CallExpr)
 		return ok && len(call.Args) == 1 && call.Args[0] == field && refersTo(info, call.Fun, types.Universe.Lookup("len"))
-	case "SymbolMap.KeyAt", "SymbolMap.SymbolAt":
+	case "SymbolMap.SymbolAt":
 		index, ok := parent.(*ast.IndexExpr)
 		if !ok || index.X != field {
 			return false
-		}
-		if consumer == "SymbolMap.KeyAt" {
-			read, ok := parents[end-2].(*ast.SelectorExpr)
-			return ok && read.X == index && info.Uses[read.Sel] == member(declaration(info.Uses[field.Sel].Pkg().Scope(), "Symbol"), "Name")
 		}
 		return freshLocal(info, parents[end-2], index) != nil
 	case "SymbolMap.All", "SymbolMap.Keys", "SymbolMap.Values":
@@ -190,27 +180,6 @@ func permitsUse(info *types.Info, consumer string, parents []ast.Node) bool {
 		}
 	}
 	return true
-}
-
-func freshProxy(info *types.Info, body *ast.BlockStmt, write *ast.AssignStmt, base ast.Expr, scope *types.Scope) bool {
-	for position, statement := range body.List {
-		if statement != write || position < 2 {
-			continue
-		}
-		create, ok := body.List[position-2].(*ast.AssignStmt)
-		if !ok || len(create.Rhs) != 1 || constructor(info, create.Rhs[0]) != scope.Lookup("NewSymbol") {
-			return false
-		}
-		proxy := freshLocal(info, create, create.Rhs[0])
-		flags, ok := body.List[position-1].(*ast.AssignStmt)
-		if proxy == nil || !refersTo(info, base, proxy) || !ok || flags.Tok != token.ASSIGN || len(flags.Lhs) != 1 || len(flags.Rhs) != 1 {
-			return false
-		}
-		field, ok := flags.Lhs[0].(*ast.SelectorExpr)
-		return ok && refersTo(info, field.X, proxy) && info.Uses[field.Sel] == member(declaration(scope, "Symbol"), "flags") &&
-			refersTo(info, flags.Rhs[0], scope.Lookup("SymbolFlagsNameProxy"))
-	}
-	return false
 }
 
 func freshLocal(info *types.Info, node ast.Node, value ast.Expr) types.Object {
