@@ -17,13 +17,58 @@ import {
   verifyExecutableBundle,
 } from "../scripts/executable-bundle.mjs";
 import { removeSuccessfulScratchTree } from "../scripts/scratch-lifecycle.mjs";
-import { scopeExecutable } from "../scripts/executable-scope.mjs";
+import { linkSliceRuntime, scopeExecutable } from "../scripts/executable-scope.mjs";
 import { sealTargetManifest } from "../scripts/target-manifest.mjs";
 
 const repositoryRoot = resolve(".");
 const scratchRoot = resolve(".temp", "executable-bundle-tests");
 const esbuild = resolve("node_modules", "esbuild", "bin", "esbuild");
 const executableScope = resolve("scripts", "executable-scope.mjs");
+
+const sliceModule = `
+export class RuntimeSlice {
+  backing;
+  offset;
+  length;
+  capacity;
+  constructor(backing, offset, length, capacity) {
+    this.backing = backing;
+    this.offset = offset;
+    this.length = length;
+    this.capacity = capacity;
+  }
+  static nil() { return new RuntimeSlice(null, 0, 0, 0); }
+  static make() { return new RuntimeSlice([], 0, 0, 0); }
+}
+export class Window extends RuntimeSlice {}
+`;
+
+test("only the executable's immutable nil descriptor shares storage", async () => {
+  const linked = linkSliceRuntime(sliceModule);
+  const { RuntimeSlice, Window } = await import("data:text/javascript," + encodeURIComponent(linked));
+  const first = RuntimeSlice.nil();
+  assert.equal(Object.isFrozen(first), true);
+  assert.equal(first, RuntimeSlice.nil());
+  assert.equal(first, Window.nil());
+  assert.equal(first.backing, null);
+  assert.notEqual(RuntimeSlice.make(), RuntimeSlice.make());
+  assert.throws(() => { first.length = 1; }, TypeError);
+});
+
+test("slice linking refuses changed storage, initialization and nil semantics", () => {
+  for (const [before, after] of [
+    ["export class RuntimeSlice", "class RuntimeSlice"],
+    ["this.offset = offset;", "this.offset = length;"],
+    ["this.capacity = capacity;", "this.capacity = capacity; register(this);"],
+    ["backing;", "backing = read();"],
+    ["null, 0", "[], 0"],
+    ["null, 0, 0, 0", "null, 0, 0, 1"],
+    ["static nil()", "static nil(type)"],
+    ["static nil()", "static nil() { return null; } static nil()"],
+  ]) {
+    assert.throws(() => linkSliceRuntime(sliceModule.replace(before, after)), /slice descriptor/u, after);
+  }
+});
 
 test("single-esm assembly is deterministic and preserves module initialization", async () => {
   const first = await createFixture("deterministic-a-");

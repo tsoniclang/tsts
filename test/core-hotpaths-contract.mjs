@@ -56,6 +56,27 @@ const { LinkStore, PagedLinkStore } = await import(
   pathToFileURL(join(outputRoot, "modules/github.com/microsoft/!type!script/tsc/internal/core/linkstore.js")).href
 );
 const { GoMap } = await import(pathToFileURL(join(runtimeRoot, "map.js")).href);
+const firstSlice = location(RuntimeSlice.nil());
+const secondSlice = location(RuntimeSlice.nil());
+assert.equal(firstSlice.value === secondSlice.value, true);
+assert.equal(Object.isFrozen(firstSlice.value), true);
+assert.equal(sameLocation(firstSlice, secondSlice), false);
+assert.equal(firstSlice.value.$data(() => assert.fail("nil data must not allocate")), undefined);
+assert.equal(firstSlice.value.slice(0, 0, null).isNil(), true);
+assert.throws(() => firstSlice.value.address(0), GoPanic);
+assert.throws(() => firstSlice.value.set(0, 1), GoPanic);
+assert.throws(() => firstSlice.value.get(0), GoPanic);
+const empty = RuntimeSlice.make(0, 0, 0);
+assert.equal(empty.isNil(), false);
+assert.notEqual(empty.$data(() => 0), undefined);
+firstSlice.value = firstSlice.value.appendOne(0, 3);
+assert.equal(secondSlice.value.isNil(), true);
+secondSlice.value = secondSlice.value.append(0, [4]);
+firstSlice.value.address(0).value = 5;
+assert.equal(firstSlice.value.get(0), 5);
+assert.equal(secondSlice.value.get(0), 4);
+assert.equal(RuntimeSlice.nil().length, 0);
+
 const arena = new Arena(RuntimeSlice.make(0, 2, 0));
 const arenaPointer = location(arena);
 const initialData = arena.data;

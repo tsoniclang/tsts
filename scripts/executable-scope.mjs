@@ -3,6 +3,49 @@ import { EXPRESSIONS_PRECEDENCE, generate, NEEDS_PARENTHESES } from "astring";
 
 const grammar = { ecmaVersion: 2022, sourceType: "module" };
 
+export function linkSliceRuntime(source) {
+  const module = parse(source, grammar);
+  const declaration = module.body.find(statement =>
+    statement.type === "ExportNamedDeclaration" &&
+    statement.declaration?.type === "ClassDeclaration" &&
+    statement.declaration.id.name === "RuntimeSlice"
+  )?.declaration;
+  const members = declaration?.body.body;
+  const expected = parse(`
+    class RuntimeSlice {
+      backing;
+      offset;
+      length;
+      capacity;
+      constructor(backing, offset, length, capacity) {
+        this.backing = backing;
+        this.offset = offset;
+        this.length = length;
+        this.capacity = capacity;
+      }
+      static nil() { return new RuntimeSlice(null, 0, 0, 0); }
+    }
+  `, grammar).body[0].body.body;
+  const shape = members?.filter(member =>
+    member.type !== "MethodDefinition" || member.kind === "constructor" ||
+    member.computed || member.key.type !== "Identifier" || member.key.name === "nil"
+  );
+  if (!declaration || declaration.superClass || !sameSyntax(expected, shape)) {
+    throw new Error("Unexpected executable slice descriptor contract");
+  }
+  const [shared, freeze] = parse(`
+    class RuntimeSlice {
+      static #empty = new RuntimeSlice(null, 0, 0, 0);
+      static nil() { return RuntimeSlice.#empty; }
+    }
+    globalThis.Object.freeze(RuntimeSlice.nil());
+  `, grammar).body;
+  members.splice(members.indexOf(shape.at(-1)), 1, ...shared.body.body);
+  const position = module.body.findIndex(statement => statement.declaration === declaration);
+  module.body.splice(position + 1, 0, freeze);
+  return printModule(module);
+}
+
 export function scopeExecutable(source) {
   const graph = parse(source, grammar);
   const module = parse("await (async () => {})();", grammar);
@@ -43,6 +86,10 @@ export function scopeExecutable(source) {
   module.body = [...outer, ...module.body, ...exports];
   selectConstructorWrites(module, statements);
   selectObjectMethods(module);
+  return printModule(module);
+}
+
+function printModule(module) {
   const linked = generate(module, {
     indent: "",
     expressionsPrecedence: { ...EXPRESSIONS_PRECEDENCE, ChainExpression: NEEDS_PARENTHESES },

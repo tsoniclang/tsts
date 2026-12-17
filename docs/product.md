@@ -184,6 +184,21 @@ property: exclude conflicting accessors on the class and on **any** derived
 class in the graph, even when a base is reached indirectly. Preserve
 property order, descriptors and the identity of each new object.
 
+The compiler executable shares one frozen nil slice descriptor. The sealed
+linker owns this decision when assembling the emitted `@gotots/runtime/slice.js`
+module, after strict checking. It authenticates the exported class, constructor
+and zero-argument factory against the null backing and three zero words.
+A different producer stops assembly. No other module, field value, view or
+slice constructor participates. Canonical types, including invariant pointers
+to slice elements, retain their exact element types.
+
+This is sharing a value, never a variable location. For `var a, b []int`,
+`&a` and `&b` remain distinct. Neither has an element address, reads still
+panic and appending to either one obtains its own storage. A zero-length
+allocation is not nil. The compiler cannot observe JavaScript identity of
+descriptor objects or attach state to them; this is not a general GoToTS
+or JavaScript library assumption.
+
 The linker operates on an ES2022 syntax tree, keeps optional-chain boundaries,
 and rejects a printed tree that does not parse back to the same structure.
 The scope does not introduce scheduling within the compiler. Module completion
