@@ -166,6 +166,24 @@ keys, the prototype setter and any subtree mentioning `this`, `super`,
 functions. Other arrows stay arrows. The executable does not expose source
 spelling of its internal functions as a reflection contract.
 
+The closed compiler also initializes ordinary record fields once. For
+example, in a class with `key; constructor(key) { this.key = key; }` the
+assignment itself creates the own data property. Only omit the redundant
+declarations when the constructor starts with one assignment per field in
+declaration order, from plain parameters, literals, `void` of a literal, or
+`this`. No user code may observe an intermediate state. Initializers,
+computed members, duplicate keys, a base constructor, and observable
+prefixes are not eligible. Keep static initialization in place.
+
+This is an executable-only assumption about the pinned compiler and its
+ordinary Node intrinsics, not a JavaScript library transform. Internal
+constructors are not published and prototypes are not modified. Check
+direct construction and static references, and exclude indirect prototype
+operations. An assignment can invoke a setter instead of defining an own
+property: exclude conflicting accessors on the class and on **any** derived
+class in the graph, even when a base is reached indirectly. Preserve
+property order, descriptors and the identity of each new object.
+
 The linker operates on an ES2022 syntax tree, keeps optional-chain boundaries,
 and rejects a printed tree that does not parse back to the same structure.
 The scope does not introduce scheduling within the compiler. Module completion

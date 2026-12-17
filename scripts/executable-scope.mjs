@@ -41,6 +41,7 @@ export function scopeExecutable(source) {
     throw new Error("Executable exports require top-level output variables");
   }
   module.body = [...outer, ...module.body, ...exports];
+  selectConstructorWrites(module, statements);
   selectObjectMethods(module);
   const linked = generate(module, {
     indent: "",
@@ -50,6 +51,116 @@ export function scopeExecutable(source) {
     throw new Error("Executable scope printer changed the linked syntax tree");
   }
   return linked;
+}
+
+const prototypeAccess = new Set([
+  "prototype", "__proto__", "constructor", "__defineGetter__", "__defineSetter__",
+  "getPrototypeOf", "setPrototypeOf", "defineProperty", "defineProperties",
+]);
+const dynamicConstruction = new Set(["Reflect", "Proxy", "Function", "eval"]);
+
+function selectConstructorWrites(graph, statements) {
+  const bindings = new Map();
+  const candidates = [];
+  for (const statement of statements) {
+    if (statement.type !== "VariableDeclaration") continue;
+    for (const { id, init } of statement.declarations) {
+      if (id.type !== "Identifier") continue;
+      const fields = initializedFields(init);
+      if (!fields) continue;
+      const item = { id, init, fields, closed: true };
+      candidates.push(item);
+      for (const binding of [id, init.id]) {
+        if (binding === null) continue;
+        const previous = bindings.get(binding.name);
+        if (previous && previous !== item) {
+          previous.closed = false;
+          item.closed = false;
+        }
+        bindings.set(binding.name, item);
+      }
+    }
+  }
+  if (!candidates.length) return;
+  const inherited = new Set();
+  let indirect = false;
+  function inspect(node, parent) {
+    if (!node || typeof node !== "object" || indirect) return;
+    if (node.type === "MemberExpression") {
+      const name = node.computed ? node.property.value : node.property.name;
+      if (prototypeAccess.has(name)) indirect = true;
+    }
+    if (node.superClass) {
+      for (const member of node.body.body) {
+        if (member.static || (member.kind !== "get" && member.kind !== "set")) continue;
+        if (member.computed) indirect = true;
+        inherited.add(member.key.name ?? member.key.value);
+      }
+    }
+    if (node.type === "Identifier") {
+      if (dynamicConstruction.has(node.name)) indirect = true;
+      const item = bindings.get(node.name);
+      if (!item || node === item.id || node === item.init.id) return;
+      if (parent.type === "MemberExpression" && !parent.computed) return;
+      if (parent.key === node && !parent.computed && !parent.shorthand) return;
+      if (parent.type === "NewExpression" && parent.callee === node) return;
+      if (parent.superClass !== node) item.closed = false;
+      return;
+    }
+    for (const child of Object.values(node)) inspect(child, node);
+  }
+  inspect(graph);
+  if (indirect) return;
+  for (const { closed, fields, init } of candidates) {
+    if (!closed || fields.some(name => inherited.has(name))) continue;
+    init.body.body = init.body.body.filter(member => member.static || member.type !== "PropertyDefinition");
+  }
+}
+
+function initializedFields(node) {
+  if (node?.type !== "ClassExpression" || node.superClass !== null) return;
+  const members = node.body.body;
+  const constructor = members.find(member => member.kind === "constructor")?.value;
+  if (!constructor || constructor.params.some(param => param.type !== "Identifier")) return;
+  const fields = [];
+  const accessors = new Set();
+  for (const member of members) {
+    if (member.computed || member.type === "StaticBlock") return;
+    if (member.type === "PropertyDefinition") {
+      if (member.static) {
+        if (!isStaticInstance(member.value, node.id)) return;
+      } else {
+        if (member.value !== null || member.key.type !== "Identifier" || member.key.name === "__proto__") return;
+        fields.push(member.key.name);
+      }
+    } else if (!member.static && (member.kind === "get" || member.kind === "set")) {
+      accessors.add(member.key.name ?? member.key.value);
+    }
+  }
+  if (!fields.length || new Set(fields).size !== fields.length) return;
+  const params = new Set(constructor.params.map(param => param.name));
+  for (const [index, name] of fields.entries()) {
+    const statement = constructor.body.body[index];
+    if (statement?.type !== "ExpressionStatement") return;
+    const assignment = statement.expression;
+    if (accessors.has(name) || assignment.type !== "AssignmentExpression" || assignment.operator !== "=") return;
+    const { left, right } = assignment;
+    if (left.type !== "MemberExpression" || left.computed || left.object.type !== "ThisExpression" ||
+        left.property.type !== "Identifier" || left.property.name !== name) return;
+    if (!literal(right) && right.type !== "ThisExpression" &&
+        !(right.type === "Identifier" && params.has(right.name))) return;
+  }
+  return fields;
+}
+
+function literal(value) {
+  return value.type === "Literal" ||
+    (value.type === "UnaryExpression" && value.operator === "void" && value.argument.type === "Literal");
+}
+
+function isStaticInstance(value, id) {
+  return value?.type === "NewExpression" && id !== null &&
+    value.callee.type === "Identifier" && value.callee.name === id.name && value.arguments.every(literal);
 }
 
 function selectObjectMethods(node) {
