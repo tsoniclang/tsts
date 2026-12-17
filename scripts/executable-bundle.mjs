@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process";
 import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { pathToFileURL } from "node:url";
 import { isDeepStrictEqual } from "node:util";
 
 import { compareCodeUnits } from "./canonical-order.mjs";
@@ -25,7 +26,8 @@ export async function bundleExecutable({
   if (targetProfile.assembly.minification !== "full") {
     throw new Error("Executable bundling requires the selected full-minification profile");
   }
-  const bundler = selectedBundler(toolchain);
+  const bundler = selectedTool(toolchain, "esbuild");
+  const linker = selectedTool(toolchain, "executableScope");
   const outputRoot = join(targetRoot, "out");
   const entry = join(outputRoot, "runner.js");
   await requireUniqueFile(entry, "Executable entry");
@@ -35,6 +37,8 @@ export async function bundleExecutable({
   const stagedRoot = join(runRoot, "product");
   const preservedRoot = join(runRoot, "unbundled");
   const output = join(stagedRoot, "tsts.mjs");
+  const graph = join(runRoot, "graph.mjs");
+  const scoped = join(runRoot, "scoped.mjs");
   const metafile = join(runRoot, "esbuild-metafile.json");
   await mkdir(stagedRoot, { recursive: true });
 
@@ -42,25 +46,38 @@ export async function bundleExecutable({
   if (version !== "0.28.2") {
     throw new Error(`Selected esbuild version '${version}' is not 0.28.2`);
   }
-  executeBundler(bundler.path, [
-    "runner.js",
-    "--bundle",
+  const format = [
     "--platform=node",
     "--format=esm",
     "--target=es2022",
     "--charset=utf8",
     "--legal-comments=none",
     "--log-level=warning",
-    "--minify",
     "--tree-shaking=true",
+  ];
+  executeBundler(bundler.path, [
+    "runner.js",
+    "--bundle",
+    ...format,
     "--external:node:*",
-    `--outfile=${output}`,
+    `--outfile=${graph}`,
     `--metafile=${metafile}`,
+  ], outputRoot);
+
+  const { scopeExecutable } = await import(pathToFileURL(linker.path).href);
+  await writeFile(scoped, scopeExecutable(await readFile(graph, "utf8")), "utf8");
+  executeBundler(bundler.path, [
+    scoped,
+    ...format,
+    "--minify",
+    `--outfile=${output}`,
   ], outputRoot);
 
   const manifest = await describeBundle({
     outputRoot,
     output,
+    graph,
+    linker,
     metafile,
     targetRoot,
     targetProfile,
@@ -117,6 +134,8 @@ export async function verifyExecutableBundle(rootArgument, expected) {
 async function describeBundle({
   outputRoot,
   output,
+  graph,
+  linker,
   metafile,
   targetRoot,
   targetProfile,
@@ -138,7 +157,7 @@ async function describeBundle({
     throw new Error("Executable bundle input graph does not contain its entry");
   }
   const outputEntry = Object.entries(metadata.outputs).find(([path]) =>
-    resolve(outputRoot, path) === output
+    resolve(outputRoot, path) === graph
   );
   if (outputEntry === undefined || Object.keys(metadata.outputs).length !== 1) {
     throw new Error("esbuild emitted an unexpected output set");
@@ -158,7 +177,7 @@ async function describeBundle({
   }
   const targetManifestPath = join(targetRoot, "tsts-target-manifest.json");
   return Object.freeze({
-    schemaVersion: 1,
+    schemaVersion: 2,
     targetSourceManifestDigest: digest(await readFile(targetManifestPath)),
     targetProfileDigest: targetProfile.digest,
     toolchainDigest: toolchain.digest,
@@ -166,6 +185,7 @@ async function describeBundle({
       key: "esbuild",
       version,
       digest: bundler.digest,
+      scopeDigest: linker.digest,
     }),
     entry: "runner.js",
     inputs: Object.freeze(inputs),
@@ -174,14 +194,14 @@ async function describeBundle({
   });
 }
 
-function selectedBundler(toolchain) {
-  const path = toolchain?.binaries?.esbuild;
-  const record = toolchain?.manifest?.binaries?.find((entry) => entry.key === "esbuild");
+function selectedTool(toolchain, key) {
+  const path = toolchain?.binaries?.[key];
+  const record = toolchain?.manifest?.binaries?.find((entry) => entry.key === key);
   if (
     typeof path !== "string" || path.length === 0 ||
     !isRecord(record) || !isDigest(record.digest)
   ) {
-    throw new Error("Exact toolchain has no certified esbuild binary");
+    throw new Error(`Exact toolchain has no certified ${key} binary`);
   }
   return Object.freeze({ path, digest: record.digest });
 }
@@ -223,7 +243,7 @@ function validateManifest(manifest) {
   if (
     !isRecord(manifest) ||
     !isDeepStrictEqual(Object.keys(manifest).sort(compareCodeUnits), fields) ||
-    manifest.schemaVersion !== 1 || manifest.entry !== "runner.js" ||
+    manifest.schemaVersion !== 2 || manifest.entry !== "runner.js" ||
     !isDigest(manifest.targetProfileDigest) ||
     !isDigest(manifest.targetSourceManifestDigest) ||
     !isDigest(manifest.toolchainDigest)
@@ -234,10 +254,10 @@ function validateManifest(manifest) {
     !isRecord(manifest.bundler) ||
     !isDeepStrictEqual(
       Object.keys(manifest.bundler).sort(compareCodeUnits),
-      ["digest", "key", "version"],
+      ["digest", "key", "scopeDigest", "version"],
     ) ||
     manifest.bundler.key !== "esbuild" || manifest.bundler.version !== "0.28.2" ||
-    !isDigest(manifest.bundler.digest)
+    !isDigest(manifest.bundler.digest) || !isDigest(manifest.bundler.scopeDigest)
   ) {
     throw new Error("Executable bundle bundler identity is invalid");
   }

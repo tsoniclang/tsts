@@ -147,11 +147,23 @@ claim of Go concurrency parity, and no alternate execution profile exists.
 `typescript-target.json` also selects one executable packaging route:
 `single-esm`. After strict TypeScript checking and JavaScript emission, TSTS
 verifies implementation contracts against the unbundled graph, then invokes
-the exact esbuild binary sealed in the immutable toolchain. The bundler fully
-minifies the reachable ESM graph and leaves only `node:` built-ins external.
+the exact esbuild binary sealed in the immutable toolchain. The bundler
+links the reachable graph with only `node:` built-ins external. Before full
+minification, the sealed ECMAScript linker puts execution in one awaited
+function scope so hot compiler references use local bindings instead of
+module cells. The static imports remain live at module scope. The executable
+ABI permits named output variables, not arbitrary library exports. The linker
+keeps their module bindings and evaluates their initializers at the original
+positions alongside the other statements. This includes the scalar runner.
+
+The linker operates on an ES2022 syntax tree, keeps optional-chain boundaries,
+and rejects a printed tree that does not parse back to the same structure.
+The scope does not introduce scheduling within the compiler. Module completion
+waits for actual top-level awaits, including Node worker startup. Toolchain
+construction seals the linker with its parser and printer; none ship in the CLI.
 The transient TypeScript remains the readable inspection artifact; the
-transient executable is `out/tsts.mjs` plus one canonical manifest containing
-the exact input graph, external set, bundler identity, and output digest. The
+transient executable is `out/tsts.mjs` plus one canonical v2 manifest containing
+the exact input graph, external set, bundler and linker identities, and output digest. The
 superseded multi-file JavaScript graph is removed only by the successful atomic
 packaging transaction. No text rewrite or second executable route survives.
 

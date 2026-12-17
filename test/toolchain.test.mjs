@@ -222,6 +222,7 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
     join(reopened.packages.host.root, "dist", "index.js"),
     reopened.binaries.gotots,
     reopened.binaries.esbuild,
+    reopened.binaries.executableScope,
     reopened.binaries.tsgoAstPrinter,
     reopened.binaries.tsgo,
     reopened.binaries.go,

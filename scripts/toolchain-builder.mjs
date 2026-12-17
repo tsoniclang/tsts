@@ -140,7 +140,7 @@ export async function createToolchainCandidate(
     runRoot,
     run,
   );
-  await stageEsbuild(repositoryRoot, stagedRoot, buildEnvironment);
+  await stageBundler(repositoryRoot, stagedRoot, buildEnvironment);
   const afterBuild = await verifyRepositoryAuthority(repositoryRoot, authorityEnvironment);
   if (!isDeepStrictEqual(afterBuild, selection)) {
     throw new Error("Committed authority changed while the toolchain was built");
@@ -365,7 +365,7 @@ function inspectTsgoBuildInfo(goExecutable, binary, environment) {
   };
 }
 
-async function stageEsbuild(repositoryRoot, stagedRoot, environment) {
+async function stageBundler(repositoryRoot, stagedRoot, environment) {
   const source = join(repositoryRoot, "node_modules", "esbuild", "bin", "esbuild");
   const selected = await lstat(source);
   if (!selected.isFile() || (selected.mode & 0o111) === 0) {
@@ -384,6 +384,16 @@ async function stageEsbuild(repositoryRoot, stagedRoot, environment) {
   const target = join(stagedRoot, componentByKey.get("esbuild").target);
   await mkdir(dirname(target), { recursive: true });
   await copyFile(source, target);
+  const linker = join(stagedRoot, componentByKey.get("executableScope").target);
+  run(target, [
+    "scripts/executable-scope.mjs",
+    "--bundle",
+    "--platform=node",
+    "--format=esm",
+    "--target=es2022",
+    "--log-level=warning",
+    `--outfile=${linker}`,
+  ], repositoryRoot, environment, "build executable scope linker");
 }
 
 async function assemblePackages(repositoryRoot, stagedRoot, node, environment) {

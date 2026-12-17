@@ -22,6 +22,7 @@ import { sealTargetManifest } from "../scripts/target-manifest.mjs";
 const repositoryRoot = resolve(".");
 const scratchRoot = resolve(".temp", "executable-bundle-tests");
 const esbuild = resolve("node_modules", "esbuild", "bin", "esbuild");
+const executableScope = resolve("scripts", "executable-scope.mjs");
 
 test("single-esm assembly is deterministic and preserves module initialization", async () => {
   const first = await createFixture("deterministic-a-");
@@ -40,6 +41,8 @@ test("single-esm assembly is deterministic and preserves module initialization",
     assert.deepEqual(secondManifest, firstManifest);
     assert.equal(firstManifest.inputs.some((input) => input.path === "unused.js"), false);
     assert.deepEqual(firstManifest.externalImports, ["node:path"]);
+    assert.equal(firstManifest.schemaVersion, 2);
+    assert.equal(firstManifest.bundler.scopeDigest, await fileDigest(executableScope));
     const executed = await import(
       `${pathToFileURL(join(first.targetRoot, "out", "tsts.mjs")).href}?first`
     );
@@ -47,6 +50,57 @@ test("single-esm assembly is deterministic and preserves module initialization",
   } finally {
     await removeSuccessfulScratchTree(repositoryRoot, first.root);
     await removeSuccessfulScratchTree(repositoryRoot, second.root);
+  }
+});
+
+test("executable entry preserves awaited effects, grouped chains and live output variables", async () => {
+  const fixture = await createFixture("execution-");
+  const output = join(fixture.targetRoot, "out");
+  try {
+    await writeFile(join(output, "runner.js"), `
+      import { basename } from "node:path";
+      import { order } from "./state.js";
+      order.push("before");
+      const first = await Promise.resolve("ready");
+      export let result = [first, basename(import.meta.url), ...order];
+      export const update = value => { result = value; }, read = value => (value?.text).length;
+      export const direct = value => value?.text.length;
+    `);
+    await bundle(fixture);
+    const entry = await import(pathToFileURL(join(output, "tsts.mjs")).href);
+    assert.deepEqual(entry.result, ["ready", "tsts.mjs", "before"]);
+    entry.update("changed");
+    assert.equal(entry.result, "changed");
+    assert.equal(entry.read({ text: "exact" }), 5);
+    assert.throws(() => entry.read(null), TypeError);
+    assert.equal(entry.direct(null), undefined);
+  } finally {
+    await removeSuccessfulScratchTree(repositoryRoot, fixture.root);
+  }
+});
+
+test("a worker reenters the scoped module and observes the completion of its top-level await", async () => {
+  const fixture = await createFixture("worker-");
+  const output = join(fixture.targetRoot, "out");
+  try {
+    await writeFile(join(output, "runner.js"), `
+      import { isMainThread, parentPort, Worker } from "node:worker_threads";
+      export let result;
+      if (isMainThread) {
+        const worker = new Worker(new URL(import.meta.url));
+        result = await new Promise((resolve, reject) => {
+          worker.once("message", resolve);
+          worker.once("error", reject);
+        });
+      } else {
+        parentPort.postMessage(await Promise.resolve("worker ready"));
+      }
+    `);
+    await bundle(fixture);
+    const entry = await import(pathToFileURL(join(output, "tsts.mjs")).href);
+    assert.equal(entry.result, "worker ready");
+  } finally {
+    await removeSuccessfulScratchTree(repositoryRoot, fixture.root);
   }
 });
 
@@ -130,19 +184,22 @@ async function createFixture(prefix, options = {}) {
   return Object.freeze({ root, targetRoot });
 }
 
+async function fileDigest(path) {
+  return createHash("sha256").update(await readFile(path)).digest("hex");
+}
+
 async function bundle(fixture) {
-  const bundlerBytes = await readFile(esbuild);
   return bundleExecutable({
     repositoryRoot,
     targetRoot: fixture.targetRoot,
     toolchain: Object.freeze({
       digest: "3".repeat(64),
-      binaries: Object.freeze({ esbuild }),
+      binaries: Object.freeze({ esbuild, executableScope }),
       manifest: Object.freeze({
-        binaries: Object.freeze([Object.freeze({
-          key: "esbuild",
-          digest: createHash("sha256").update(bundlerBytes).digest("hex"),
-        })]),
+        binaries: Object.freeze([
+          Object.freeze({ key: "esbuild", digest: await fileDigest(esbuild) }),
+          Object.freeze({ key: "executableScope", digest: await fileDigest(executableScope) }),
+        ]),
       }),
     }),
     targetProfile: Object.freeze({

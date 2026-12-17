@@ -71,8 +71,9 @@ npm ci
 npm run build
 ```
 
-Run `npm ci` after a lockfile change as well. The assembly tests use the
-local esbuild binary before the product constructs its sealed toolchain.
+Run `npm ci` after a lockfile change as well. The assembly tests use
+esbuild and the ECMAScript scope linker before the product seals both tools.
+The linker's parser and printer are build dependencies, not CLI dependencies.
 
 Canonical Tsonic-flavored TypeScript is sealed in `.temp/generated`.
 TypeScript-target output is written to `.temp/target`.
