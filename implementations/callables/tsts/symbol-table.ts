@@ -51,7 +51,7 @@ export function setOrAdd(table: Table, key: gostring, symbol: SymbolRef, replace
   const entry = makeEntry(key, symbol);
   const position = owner.entries.length;
   if (owner.entries.capacity === 0) owner.entries = RuntimeSlice.make<SymbolRef>(0, 2, undefined);
-  owner.entries = owner.entries.append(undefined, [entry]);
+  owner.entries = owner.entries.appendOne(undefined, entry);
   if (positions === undefined) {
     positions = new Map<string, int>();
     owner.positions = positions;

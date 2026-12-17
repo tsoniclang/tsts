@@ -614,7 +614,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "966afa85bfadd1c7c56356764f14e3dd3b25fbc0c320a71d1fb39269e838af78",
+      "sourceDigest": "a92d0d7aa4c34f078fcad4d1d2cb9bdf860a3e89a3b755a793e12e20b5664091",
       "source": "tsts/symbol-table.ts",
       "output": "implementations/tsts/symbol-table.ts",
       "equivalenceEnvelope": {

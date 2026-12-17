@@ -155,7 +155,7 @@ assert.equal(first.get(0) === node, true);
 assert.equal(second.get(0) === undefined, true);
 const alias = first.slice(0, null, null);
 alias.set(0, undefined);
-const appended = second.append(undefined, [node]);
+const appended = second.appendOne(undefined, node);
 appended.set(0, node);
 assert.equal(first.get(0) === undefined, true);
 assert.equal(second.get(0) === undefined, true);

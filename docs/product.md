@@ -513,7 +513,8 @@ have no hits. No indexed entry changes name in the selected compiler:
 the binder and checker initialize names before publication. Go's private
 index slice has no observer in this profile and remains nil.
 
-Insert and replace use the pinned makeEntry for name proxies. Replacement
+Insert and replace use the pinned makeEntry for name proxies. Insert appends
+one entry directly to the ordered slice, without a staging array. Replacement
 retains the ordinal. Delete closes the gap in index insertion order. Updating
 an existing key keeps its place, so each shifted slot reads its original
 successor before that successor can be overwritten.
