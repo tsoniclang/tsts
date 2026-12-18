@@ -23,15 +23,28 @@ import { fileNode, syntaxReader } from "./syntax.js";
 import { registerCheckedTree } from "./target.js";
 
 export { createTargetAst } from "./target.js";
+export {
+  argumentPassingFactKey,
+  sourceSemanticsExtensionId,
+  functionPointerFactKey,
+  pointerFactKey,
+  rawPointerFactKey,
+  pointerOperationFactKey,
+  rawPointerOperationFactKey,
+  structFactKey,
+  fieldFactKey,
+  attributeFactKey,
+  defaultValueFactKey,
+  flowStateFactKey,
+} from "./operation-keys.js";
 export { defaultTargetAstEncodingLimits, TargetAstEncodingError } from "./print-budget.js";
 import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
 import { prepareExtensions } from "./extensions.js";
 export { TstsSourceProviderContractVersion } from "./provider-api.js";
-export { providerVirtualDeclarationFactKey } from "./provider-facts.js";
+export { providerTypeFamilyFactKey, providerVirtualDeclarationFactKey } from "./provider-facts.js";
 export { defineExtensionFactKey } from "./facts.js";
 export {
-  createSourceSemanticsExtension, sourceSemanticsExtensionId, sourcePrimitiveFactKey,
-  sourceCallMarkerFactKey, sourceTypeMarkerFactKey,
+  createSourceSemanticsExtension, sourcePrimitive, sourcePrimitiveFactKey, sourceMarkerFactKey,
 } from "./semantics.js";
 import { sameLocation, type Location } from "@tsonic/typescript-runtime";
 
@@ -78,18 +91,21 @@ export const checkProject: typeof Check = input => {
   const sources = collect(Program.GetSourceFiles(program));
   for (const issue of project.missingReferences(config, sources)) all = all.appendOne(undefined, issue);
   const diagnostics = collect(SortAndDeduplicateDiagnostics(all)).map(diagnostic);
-  const sourceFiles = sources.map(root);
+  const sourceFiles = Object.freeze(sources.map(root));
   const queries = new WeakMap<PublicNode, SourceFileQueries>();
   const [checker] = Program.GetTypeChecker(program, context);
   if (!checker) throw new Error("Missing checker for the selected program");
-  const { queries: sourceChecker, owns } = checkerQueries(checker, nodes);
+  const effective = Program.Options(program)?.value;
+  const checkingEnabled = effective?.NoCheck !== TSTrue && effective?.ListFilesOnly !== TSTrue;
+  const checkedTypes = checkingEnabled && !diagnostics.some(issue => issue.category === 1);
+  const { queries: sourceChecker, typeShape, owns } = checkerQueries(checker, nodes, checkedTypes);
 
   function moduleSpecifier(input: PublicNode) {
     const specifier = nodes.require(input);
     if (!IsStringLiteralLike(specifier)) return undefined;
     const parent = specifier.value.Parent;
     const file = GetSourceFileOfNode(specifier);
-    if (!parent || !file || !files.owns(fileNode(file).value)) return undefined;
+    if (!parent || !file || !files.owns(file.value)) return undefined;
     const owner = parent.value.Parent;
     const isStatic = (IsImportDeclaration(parent) || IsExportDeclaration(parent))
       ? sameLocation(Node.ModuleSpecifier(parent), specifier)
@@ -105,8 +121,8 @@ export const checkProject: typeof Check = input => {
     return resolved && ResolvedModule.IsResolved(resolved) ? resolved : undefined;
   }
 
-  const source: SourceProgramQueries = {
-    ast, sourceFiles: Object.freeze(sourceFiles),
+  const source: Omit<SourceProgramQueries, "getSourceFiles"> = {
+    ast,
     getSourceFile(name) {
       const file = Program.GetSourceFile(program, project.resolve(name));
       return file && root(file);
@@ -117,10 +133,10 @@ export const checkProject: typeof Check = input => {
       return sourceFile && scope?.providers.document(SourceFile.FileName(sourceFile));
     },
     getSourceFileQueries(sourceFile) {
-      files.require(sourceFile);
+      if (!files.owns(sourceFile)) throw new TypeError("Expected an exact source file from this program");
       const prior = queries.get(sourceFile);
       if (prior) return prior;
-      const result = Object.freeze({ sourceFile, ast, checker: sourceChecker });
+      const result = Object.freeze({ sourceFile, ast, checker: sourceChecker, typeShape });
       queries.set(sourceFile, result);
       return result;
     },
@@ -139,12 +155,10 @@ export const checkProject: typeof Check = input => {
       return file && root(file);
     },
   };
-  const effective = Program.Options(program)?.value;
-  const checkingEnabled = effective?.NoCheck !== TSTrue && effective?.ListFilesOnly !== TSTrue;
-  const extensions = scope?.complete(Object.freeze(source), owns,
-    checkingEnabled && !diagnostics.some(issue => issue.category === 1)) ?? { extensionDiagnostics: [] };
-  const checked = { ...source, diagnostics, checkingEnabled, ...extensions };
-  if (checkingEnabled && !diagnostics.some(issue => issue.category === 1)
+  const extensions = scope?.complete(Object.freeze({ ...source, getSourceFiles: () => sourceFiles }), owns, checkedTypes)
+    ?? { extensionDiagnostics: [] };
+  const checked = { ...source, sourceFiles, diagnostics, checkingEnabled, ...extensions };
+  if (checkedTypes
       && !extensions.extensionDiagnostics.some(issue => issue.category === "error")) {
     registerCheckedTree(checked, tree);
   }

@@ -103,7 +103,7 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
     const identity = JSON.stringify([provider.identity.id, resolution.providerModuleId]);
     const current = files.get(identity);
     if (current) {
-      const prior = documents.get(project.pathKey(current))?.resolution;
+      const prior = documents.get(project.pathKey(current));
       if (!prior || prior.moduleSpecifier !== resolution.moduleSpecifier || prior.virtualFileName !== resolution.virtualFileName
           || prior.packageName !== resolution.packageName || prior.packageVersion !== resolution.packageVersion) {
         throw new Error("Conflicting provider module identity for " + specifier);
@@ -142,7 +142,7 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
     if (toHostString(path.AsString()) !== resolution.virtualFileName) throw new Error("Noncanonical provider path");
     project.install(resolution.virtualFileName, sourceText);
     const document = Object.freeze({
-      provider: provider.identity, registrarExtensionId, resolution, declarationModel: graph.model, sourceText,
+      provider: provider.identity, registrarExtensionId, ...resolution, declarationModel: graph.model, sourceText,
     });
     documents.set(project.pathKey(path), document);
     metadata.set(document, compilerMetadata);
@@ -173,11 +173,11 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
             resolved.Extension = fromHostString(".d.ts");
             resolved.IsExternalLibraryImport = true;
             resolved.IsCustomResolution = true;
-            if (record.resolution.packageName) {
+            if (record.packageName) {
               const pkg = PackageId.$zero();
-              pkg.Name = fromHostString(record.resolution.packageName);
-              pkg.Version = fromHostString(record.resolution.packageVersion ?? "");
-              pkg.SubModuleName = fromHostString(record.resolution.providerModuleId);
+              pkg.Name = fromHostString(record.packageName);
+              pkg.Version = fromHostString(record.packageVersion ?? "");
+              pkg.SubModuleName = fromHostString(record.providerModuleId);
               resolved.PackageId = pkg;
             }
             return [propertyLocation({ resolved }, "resolved"), RuntimeSlice.nil(), undefined];

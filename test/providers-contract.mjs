@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   checkProject, TstsSourceProviderContractVersion, createSourceSemanticsExtension,
-  sourceCallMarkerFactKey, providerVirtualDeclarationFactKey,
+  sourceMarkerFactKey, providerTypeFamilyFactKey, providerVirtualDeclarationFactKey,
 } from "@tsoniclang/tsts";
 
 const entry = "/project/index.ts";
@@ -88,6 +88,8 @@ assert.equal(program.getProviderDocument(main), undefined);
 const library = program.resolveModuleSourceFile(ast.imports(main)[0]);
 assert.ok(library && library === program.getSourceFile(uri(layout)));
 const document = program.getProviderDocument(library);
+assert.ok(program.sourceFacts.getVirtualDeclarationDocument(uri(layout)) === document);
+assert.equal(program.sourceFacts.getVirtualDeclarationDocument(entry), undefined);
 assert.equal(document.provider.id, "fixture");
 assert.equal(document.registrarExtensionId, "fixture");
 assert.equal(document.sourceText, ast.getSourceText(library));
@@ -97,7 +99,7 @@ const { checker } = program.getSourceFileQueries(main);
 const nodes = [main];
 for (const node of nodes) ast.forEachChild(node, child => nodes.push(child));
 const invocation = nodes.find(ast.is.IsCallExpression);
-assert.equal(program.sourceFacts.getFact(invocation, sourceCallMarkerFactKey)?.marker, "struct");
+assert.equal(program.sourceFacts.getFact(invocation, sourceMarkerFactKey)?.marker, "struct");
 const selected = checker.getAliasedSymbol(checker.getSymbolAtLocation(ast.callee(invocation)));
 const fact = program.sourceFacts.getFact(selected, providerVirtualDeclarationFactKey);
 assert.equal(fact?.exportId, "selectFn");
@@ -179,4 +181,30 @@ let shared = { kind: "number" };
 for (let depth = 0; depth < 19; depth++) shared = { kind: "tuple", elementTypes: [shared, shared] };
 refused({ getDeclarationModel: (...args) => ({ ...provider.getDeclarationModel(...args),
   exports: [{ kind: "type", name: "large", id: "large", type: shared }] }) }, /complexity/);
+const generic = run([extension({
+  ...provider,
+  getDeclarationModel(resolution, request) {
+    const model = provider.getDeclarationModel(resolution, request);
+    if (resolution.moduleSpecifier !== types) return model;
+    return { ...model, exports: [...model.exports,
+      { id: "Task_1", name: "Task_1", kind: "class", typeParameters: [{ name: "T" }],
+        sourceTypeFamily: { exportName: "Task", typeArgumentCount: 1 } },
+      { id: "Task", name: "Task", kind: "class",
+        sourceTypeFamily: { exportName: "Task", typeArgumentCount: 0 } },
+    ] };
+  },
+})]);
+assert.deepEqual(generic.extensionDiagnostics.map(item => item.message), []);
+assert.deepEqual(generic.diagnostics.map(item => item.message), []);
+const familyFile = generic.getSourceFile(uri(types));
+const familyChecker = generic.getSourceFileQueries(familyFile).checker;
+const group = familyChecker.getExportsOfModule(familyChecker.getSymbolAtLocation(familyFile))
+  .find(item => familyChecker.getSymbolName(item) === "Task");
+assert.ok(group);
+const family = generic.sourceFacts.getFact(group, providerTypeFamilyFactKey);
+assert.equal(family.exportName, "Task");
+assert.deepEqual(family.variants.map(item => [item.sourceTypeArgumentCount, item.declaration.exportId]),
+  [[0, "Task"], [1, "Task_1"]]);
+assert.ok(Object.isFrozen(family.variants) && family.variants.every(item => Object.isFrozen(item.declaration)));
+assert.equal(program.sourceFacts.getFact(group, providerTypeFamilyFactKey), undefined);
 console.log("source_providers=pass (shared physical and virtual checking, ABI layouts, type refs, exports, identity and refusal)");

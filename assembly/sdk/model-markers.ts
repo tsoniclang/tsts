@@ -9,6 +9,7 @@ export interface ProviderRenderedFunctionSignature {
   readonly marker: number;
   readonly exportId: string;
   readonly memberId?: string;
+  readonly memberStatic?: boolean;
   readonly signatureId: string;
   readonly parameters: readonly ProviderParameterDeclaration[];
 }
@@ -25,7 +26,7 @@ export function createProviderRenderedFunctionSignature(
   return Object.freeze({
     marker,
     exportId: declaration.id,
-    ...(member === undefined ? {} : { memberId: member.id }),
+    ...(member === undefined ? {} : { memberId: member.id, memberStatic: member.static === true }),
     signatureId: signature.id,
     parameters: signature.parameters,
   });

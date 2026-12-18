@@ -42,7 +42,7 @@ const first = {
     const nodes = [file];
     for (const current of nodes) ast.forEachChild(current, child => nodes.push(child));
     node = nodes.find(ast.is.IsCallExpression);
-    const selection = checker.acquireResolvedCall(node, () => null);
+    const selection = checker.getResolvedCallInfo(node, () => null);
     assert.ok(selection.kind === "complete" && selection.value.call === node);
     const value = { type: checker.typeToString(checker.getTypeAtLocation(node)) };
     const evidence = [{ message: "selected", details: { arity: 1 } }];
@@ -73,6 +73,9 @@ assert.deepEqual(checked.extensionDiagnostics, []);
 assert.deepEqual(order, ["first", "second"]);
 assert.equal(computes, 1);
 assert.ok(checked.getSourceFileQueries(file) === queries);
+assert.ok(Object.isFrozen(checked.sourceFacts.getFacts(node)));
+assert.deepEqual(checked.sourceFacts.getFacts(node).map(item => item.key.id), [selected.id, lazy.id, mirror.id]);
+assert.equal(checked.sourceFacts.getFacts(undefined).length, 0);
 assert.equal(checked.sourceFacts.getFact(node, mirror).type, "4");
 assert.equal(checked.sourceFacts.getFactEntry(node, selected).evidence[0].details.arity, 1);
 assert.equal(checked.sourceFacts.getFact(file, selected), undefined);

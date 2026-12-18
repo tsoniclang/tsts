@@ -1,26 +1,34 @@
-import { sameLocation, type Location } from "@tsonic/typescript-runtime";
-import { toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
-import { IsWriteAccess, IsWriteOnlyAccess, Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
+import type { Location } from "@tsonic/typescript-runtime";
+import { memberReader } from "./members.js";
+import { callReader } from "./calls.js";
+import { fromHostString, toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
+import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import {
-  IsCallExpression, IsElementAccessExpression, IsGetAccessorDeclaration, IsPropertyAccessExpression,
-  IsSetAccessorDeclaration, IsSyntheticExpression,
+  IsElementAccessExpression, IsPropertyAccessExpression,
+  IsIdentifier,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
-import { IsOptionalChain, IsStringOrNumericLiteralLike } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
+import {
+  IsOptionalChain, IsFunctionLike, IsStringOrNumericLiteralLike, OEKAll, OEKExpressionsWithTypeArguments,
+  OEKPartiallyEmittedExpressions, SkipOuterExpressions,
+} from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { Symbol as CompilerSymbol } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js";
-import { SymbolFlagsAlias } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbolflags.js";
+import { SymbolFlagsAlias, SymbolFlagsNamespace, SymbolFlagsType, SymbolFlagsValue } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbolflags.js";
 import { Checker } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.js";
-import { Signature, type Type } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
+import { ContextFlagsNone, Signature, Type, TypeAlias } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
+import { primaryDeclaration, shapeQueries } from "./type-shape.js";
+import { AssignmentKindDefinite } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/utilities.js";
 import { collect, scope } from "./references.js";
-import type { NodeRef, syntaxReader } from "./syntax.js";
+import type { syntaxReader } from "./syntax.js";
 import type {
-  Acquisition, CallSelection, Checker as Queries, MemberSelection, Node as PublicNode,
-  Signature as PublicSignature, SymbolReference, Type as PublicType,
+  TypeCheckerQueries as Queries, Node as PublicNode,
+  Signature as PublicSignature, StorageSelection, Symbol, Type as PublicType,
 } from "./api.js";
 
-export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<typeof syntaxReader>["nodes"]) {
-  const symbols = scope<Location<CompilerSymbol>, SymbolReference>("symbol");
+export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<typeof syntaxReader>["nodes"], checked: boolean) {
+  const symbols = scope<Location<CompilerSymbol>, Symbol>("symbol");
   const signatures = scope<Location<Signature>, PublicSignature>("signature");
   const types = scope<Location<Type>, PublicType>("type");
+  const owners = { nodes, types, symbols, signatures };
 
   function resolveAlias(symbol: Location<CompilerSymbol>) {
     return (CompilerSymbol.Flags(symbol) & SymbolFlagsAlias) !== 0
@@ -28,118 +36,129 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       : symbol;
   }
 
-  function calleeDeclaration(expression: NodeRef, signature: Location<Signature>) {
-    const symbol = Checker.GetSymbolAtLocation(checker, expression);
-    const target = symbol && resolveAlias(symbol);
-    if (!target) return undefined;
-    const declaration = Signature.Declaration(signature);
-    if (declaration && collect(CompilerSymbol.Declarations(target)).some(node => sameLocation(node, declaration))) {
-      return nodes.publish(declaration);
+  const members = memberReader(checker, owners, checked, resolveAlias);
+  function getResolvedStorageInfo(input: PublicNode | undefined): StorageSelection | undefined {
+    if (!input || !checked) return undefined;
+    const node = SkipOuterExpressions(nodes.require(input),
+      OEKAll & ~(OEKExpressionsWithTypeArguments | OEKPartiallyEmittedExpressions));
+    if (!node || IsOptionalChain(node)) return undefined;
+    const storageExpression = nodes.publish(node);
+    const type = Checker.GetTypeAtLocation(checker, node);
+    if (!type) return undefined;
+    const identity = { expression: input, storageExpression, type: types.publish(type) };
+    if (IsIdentifier(node)) {
+      const symbol = Checker.GetSymbolAtLocation(checker, node);
+      if (!symbol) return undefined;
+      const declaration = primaryDeclaration(symbol);
+      return Object.freeze({
+        ...identity, symbol: symbols.publish(symbol),
+        ...(declaration && { declaration: nodes.publish(declaration) }),
+        writable: !Checker.isAssignmentToReadonlyEntity(checker, node, symbol, AssignmentKindDefinite),
+      });
     }
-    const value = CompilerSymbol.ValueDeclaration(target);
-    return value && nodes.publish(value);
-  }
-
-  function acquireResolvedCall<Stop>(input: PublicNode | undefined, admit: () => Stop | null): Acquisition<CallSelection, Stop> {
-    const stop = admit();
-    if (stop !== null) return { kind: "refused", stop };
-    if (!input) return { kind: "unavailable" };
-    const call = nodes.require(input);
-    if (!IsCallExpression(call)) return { kind: "unavailable" };
-    const expression = Node.Expression(call);
-    const signature = Checker.GetResolvedSignature(checker, call);
-    if (!expression || !signature) return { kind: "unavailable" };
-    const parameters = collect(Signature.Parameters(signature));
-    const sourceArguments = collect(Node.Arguments(call));
-    const effective = Checker.getEffectiveCallArguments(checker, call);
-    const bindings = [];
-    const rest = Signature.HasRestParameter(signature);
-    let sourceArgumentIndex = 0;
-    for (let index = 0; index < effective.length; index++) {
-      const denied = admit();
-      if (denied !== null) return { kind: "refused", stop: denied };
-      const argument = effective.get(index);
-      if (!argument) return { kind: "unavailable" };
-      const origin = IsSyntheticExpression(argument) ? argument.value.Parent : argument;
-      while (sourceArgumentIndex < sourceArguments.length && !sameLocation(sourceArguments[sourceArgumentIndex], origin)) {
-        sourceArgumentIndex++;
-      }
-      if (sourceArgumentIndex === sourceArguments.length) return { kind: "unavailable" };
-      const parameterIndex = rest ? Math.min(index, parameters.length - 1) : index;
-      if (!parameters[parameterIndex]) return { kind: "unavailable" };
-      bindings.push({ sourceArgumentIndex, parameterIndex, effectiveArgumentIndex: index });
-    }
-    return {
-      kind: "complete",
-      value: {
-        call: input, optionalChain: IsOptionalChain(call),
-        signature: signatures.publish(signature),
-        callee: { expression: nodes.publish(expression), selectedDeclaration: calleeDeclaration(expression, signature) },
-        parameters: parameters.map(symbols.publish),
-        sourceArguments: sourceArguments.map(nodes.publish),
-        arguments: bindings,
-      },
-    };
-  }
-
-  function acquireMember<Stop>(input: PublicNode, admit: () => Stop | null): Acquisition<MemberSelection, Stop> {
-    const stop = admit();
-    if (stop !== null) return { kind: "refused", stop };
-    const access = nodes.require(input);
-    const target = IsElementAccessExpression(access)
-      ? Node.AsElementAccessExpression(access)?.value.ArgumentExpression
-      : IsPropertyAccessExpression(access) ? access : undefined;
-    if (!target || (target !== access && !IsStringOrNumericLiteralLike(target))) return { kind: "unavailable" };
-    const symbol = Checker.GetSymbolAtLocation(checker, target);
-    if (!symbol) return { kind: "unavailable" };
-    const accessMode = IsWriteOnlyAccess(access) ? "write" : IsWriteAccess(access) ? "read-write" : "read";
-    const declarations = CompilerSymbol.Declarations(symbol);
-    let getter: NodeRef | undefined;
-    let setter: NodeRef | undefined;
-    for (let index = 0; index < declarations.length; index++) {
-      const denied = admit();
-      if (denied !== null) return { kind: "refused", stop: denied };
-      const declaration = declarations.get(index);
-      if (!declaration) return { kind: "unavailable" };
-      if (IsGetAccessorDeclaration(declaration)) {
-        if (getter) return { kind: "unavailable" };
-        getter = declaration;
-      }
-      if (IsSetAccessorDeclaration(declaration)) {
-        if (setter) return { kind: "unavailable" };
-        setter = declaration;
-      }
-    }
-    const data = !getter && !setter ? CompilerSymbol.ValueDeclaration(symbol) : undefined;
-    const read = accessMode === "write" ? undefined : getter ?? data;
-    const write = accessMode === "read" ? undefined : setter ?? data;
-    if ((!read && accessMode !== "write") || (!write && accessMode !== "read")) return { kind: "unavailable" };
-    return {
-      kind: "complete",
-      value: {
-        accessMode,
-        selectedReadDeclaration: read && nodes.publish(read),
-        selectedWriteDeclaration: write && nodes.publish(write),
-      },
-    };
+    const member = IsElementAccessExpression(node) ? members.getResolvedElementAccessInfo(storageExpression)
+      : IsPropertyAccessExpression(node) ? members.getResolvedPropertyAccessInfo(storageExpression) : undefined;
+    if (!member) return undefined;
+    return Object.freeze({
+      ...identity, writable: member.writable,
+      ...(member.selectedSymbol && { symbol: member.selectedSymbol }),
+      ...(member.selectedDeclaration && { declaration: member.selectedDeclaration }),
+    });
   }
 
   const queries: Queries = {
+    getResolvedStorageInfo,
     getSymbolAtLocation(input) {
       const symbol = input && Checker.GetSymbolAtLocation(checker, nodes.require(input));
       return symbol && symbols.publish(symbol);
     },
     getAliasedSymbol(input) {
-      const symbol = resolveAlias(symbols.require(input));
+      const symbol = input && resolveAlias(symbols.require(input));
+      return symbol && symbols.publish(symbol);
+    },
+    getResolvedSymbol(input) {
+      const node = input && nodes.require(input);
+      if (!node || !IsIdentifier(node)) return undefined;
+      const symbol = Checker.GetResolvedSymbol(checker, node);
+      return symbol && symbols.publish(symbol);
+    },
+    getContextualType(input) {
+      const type = input && Checker.GetContextualType(checker, nodes.require(input), ContextFlagsNone);
+      return type && types.publish(type);
+    },
+    getSignatureParameters(input) {
+      return input ? collect(Signature.Parameters(signatures.require(input))).map(symbols.publish) : [];
+    },
+    getSignatureThisParameter(input) {
+      const symbol = input && Signature.ThisParameter(signatures.require(input));
+      return symbol && symbols.publish(symbol);
+    },
+    getReturnTypeOfSignature(input) {
+      const type = input && Checker.GetReturnTypeOfSignature(checker, signatures.require(input));
+      return type && types.publish(type);
+    },
+    getModuleSymbolFromSpecifier(input) {
+      const specifier = input && nodes.require(input);
+      if (!specifier || !IsStringOrNumericLiteralLike(specifier)) return undefined;
+      const symbol = Checker.GetSymbolAtLocation(checker, specifier);
+      return symbol && symbols.publish(symbol);
+    },
+    getResolvedExternalModuleSymbol(input, dontResolveAlias = false) {
+      const symbol = input && Checker.resolveExternalModuleSymbol(checker, symbols.require(input), dontResolveAlias);
       return symbol && symbols.publish(symbol);
     },
     getExportsOfModule(input) {
-      return collect(Checker.GetExportsOfModule(checker, symbols.require(input))).map(symbol => ({
-        name: toHostString(CompilerSymbol.Name(symbol)), symbol: symbols.publish(symbol),
-      }));
+      return input ? collect(Checker.GetExportsOfModule(checker, symbols.require(input))).map(symbols.publish) : [];
+    },
+    getLexicallyResolvedSymbol(input) {
+      const node = input && nodes.require(input);
+      if (!node || !IsIdentifier(node)) return undefined;
+      const symbol = Checker.ResolveName(checker, Node.Text(node), node,
+        SymbolFlagsValue | SymbolFlagsType | SymbolFlagsNamespace | SymbolFlagsAlias, false);
+      return symbol && symbols.publish(symbol);
+    },
+    getWriteTypeOfSymbol(input) {
+      const type = input && Checker.getWriteTypeOfSymbol(checker, symbols.require(input));
+      return type && types.publish(type);
+    },
+    getSignatureFromDeclaration(input) {
+      const node = input && nodes.require(input);
+      if (!node || !IsFunctionLike(node)) return undefined;
+      const signature = Checker.GetSignatureFromDeclaration(checker, node);
+      return signature && signatures.publish(signature);
     },
     getSymbolDeclarations(input) {
-      return collect(CompilerSymbol.Declarations(symbols.require(input))).map(nodes.publish);
+      return input ? collect(CompilerSymbol.Declarations(symbols.require(input))).map(nodes.publish) : [];
+    },
+    getSymbolName(input) {
+      return input ? toHostString(CompilerSymbol.Name(symbols.require(input))) : "";
+    },
+    getSymbolValueDeclaration(input) {
+      const declaration = input && CompilerSymbol.ValueDeclaration(symbols.require(input));
+      return declaration && nodes.publish(declaration);
+    },
+    getPrimarySymbolDeclaration(input) {
+      const declaration = input && primaryDeclaration(symbols.require(input));
+      return declaration && nodes.publish(declaration);
+    },
+    getRootSymbols(input) {
+      return input ? collect(Checker.GetRootSymbols(checker, symbols.require(input))).map(symbols.publish) : [];
+    },
+    getTypeOfSymbol(input) {
+      const type = input && Checker.GetTypeOfSymbol(checker, symbols.require(input));
+      return type && types.publish(type);
+    },
+    getDeclaredTypeOfSymbol(input) {
+      const type = input && Checker.GetDeclaredTypeOfSymbol(checker, symbols.require(input));
+      return type && types.publish(type);
+    },
+    getPropertyOfType(input, name) {
+      const symbol = input && Checker.GetPropertyOfType(checker, types.require(input), fromHostString(name));
+      return symbol && symbols.publish(symbol);
+    },
+    getTypeOfPropertyOfType(input, name) {
+      const type = input && Checker.GetTypeOfPropertyOfType(checker, types.require(input), fromHostString(name));
+      return type && types.publish(type);
     },
     getSignatureDeclaration(input) {
       const declaration = Signature.Declaration(signatures.require(input));
@@ -149,14 +168,36 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       const type = Checker.GetTypeAtLocation(checker, nodes.require(input));
       return type && types.publish(type);
     },
+    getTypeFromTypeNode(input) {
+      const type = input && Checker.GetTypeFromTypeNode(checker, nodes.require(input));
+      return type && types.publish(type);
+    },
+    getTypeSymbol(input) {
+      const symbol = input && Type.Symbol(types.require(input));
+      return symbol && symbols.publish(symbol);
+    },
+    getTypeAliasSymbol(input) {
+      const alias = input && Type.Alias(types.require(input));
+      const symbol = alias && TypeAlias.Symbol(alias);
+      return symbol && symbols.publish(symbol);
+    },
+    getTypeAliasArguments(input) {
+      const alias = input && Type.Alias(types.require(input));
+      return alias ? collect(TypeAlias.TypeArguments(alias)).map(types.publish) : [];
+    },
+    getTypeOfSymbolAtLocation(symbol, input) {
+      const type = Checker.GetTypeOfSymbolAtLocation(checker, symbols.require(symbol), nodes.require(input));
+      return type && types.publish(type);
+    },
     typeToString(input) {
       return toHostString(Checker.TypeToString(checker, types.require(input)));
     },
-    acquireResolvedCall,
-    acquireMember,
+    getResolvedCallInfo: callReader(checker, owners, resolveAlias, checked),
+    ...members,
   };
   return {
     queries: Object.freeze(queries),
+    typeShape: shapeQueries(checker, owners),
     owns: (reference: object) => nodes.owns(reference) || symbols.owns(reference)
       || signatures.owns(reference) || types.owns(reference),
   };

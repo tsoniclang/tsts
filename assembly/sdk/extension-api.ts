@@ -1,9 +1,9 @@
-import type { ExtensionDiagnostic, Node, Signature, SourceProgramQueries, SymbolReference, Type } from "./api.js";
+import type { ExtensionDiagnostic, Node, Signature, SourceProgramQueries, Symbol, Type } from "./api.js";
 import type { ExtensionEvidence } from "./declarations.js";
-import type { ProviderExportMaterializationContext, SourceDeclarationProvider } from "./provider-api.js";
+import type { ProviderDocument, ProviderExportMaterializationContext, SourceDeclarationProvider } from "./provider-api.js";
 export type { ExtensionEvidence } from "./declarations.js";
 
-export type ExtensionFactSubject = Node | SymbolReference | Signature | Type;
+export type ExtensionFactSubject = Node | Symbol | Signature | Type;
 
 export interface ExtensionFactKeyOptions<Value> {
   readonly extensionId: string;
@@ -34,12 +34,22 @@ export interface ExtensionFactReader {
 }
 
 export interface SourceAnalysisFactAccess extends ExtensionFactReader {
-  set<Value>(subject: ExtensionFactSubject, key: ExtensionFactKey<Value>, value: Value,
+  set<Value>(subject: ExtensionFactSubject, key: ExtensionFactKey<Value>, value: NoInfer<Value>,
     evidence?: readonly ExtensionEvidence[]): ExtensionFactWriteResult;
 }
 
-export interface SourceFactQueries {
+export interface PublishedFact {
+  readonly key: { readonly id: string; readonly name: string; readonly extensionId: string };
+  readonly evidence: readonly ExtensionEvidence[];
+}
+
+export interface ReadonlySourceFactResolver {
   getFact<Value>(subject: ExtensionFactSubject | undefined, key: ExtensionFactKey<Value>): Value | undefined;
+  getFacts(subject: ExtensionFactSubject | undefined): readonly PublishedFact[];
+  getVirtualDeclarationDocument(uriOrFileName: string): ProviderDocument | undefined;
+}
+
+export interface SourceFactQueries extends ReadonlySourceFactResolver {
   getFactEntry<Value>(subject: ExtensionFactSubject | undefined, key: ExtensionFactKey<Value>): ExtensionFactEntry<Value> | undefined;
 }
 
@@ -71,6 +81,7 @@ export interface SourceAnalysisContext {
   readonly source: SourceProgramQueries;
   readonly facts: SourceAnalysisFactAccess;
   readonly factResolver: {
+    getVirtualDeclarationDocument(uriOrFileName: string): ProviderDocument | undefined;
     resolve<Value>(subject: ExtensionFactSubject, key: ExtensionFactKey<Value>): Value | undefined;
   };
   readonly diagnostics: ExtensionDiagnosticWriter;

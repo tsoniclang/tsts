@@ -1,5 +1,9 @@
 import type { CompilerExtension, ExtensionFactKey, SourceFactQueries } from "./extension-api.js";
 import type { SyntaxQueries } from "./syntax-api.js";
+import type { TypeShapeQueries } from "./type-api.js";
+import type { ResolvedSourceCallInfo } from "./call-api.js";
+export type * from "./call-api.js";
+export type * from "./type-api.js";
 export type * from "./syntax-api.js";
 import type {
   ExtensionEvidence, SourceCallMarkerDeclaration, SourceTypeMarkerDeclaration, SourcePrimitiveFact, SourceSemanticsModule,
@@ -12,7 +16,7 @@ export type { SourceCallMarkerKind, SourceTypeMarkerKind, SourcePrimitiveKind, S
   SourceCallMarkerDeclaration, SourceTypeMarkerDeclaration, SourceSemanticsModule, SourceSemanticsExportDeclaration,
   ProviderDeclarationModel, ProviderExportDeclaration, ProviderSignatureDeclaration, ProviderTypeExpression,
   ProviderMemberDeclaration, ProviderParameterDeclaration, ProviderTypeParameterDeclaration,
-  ProviderImportDeclaration, ProviderRequestedExport } from "./declarations.js";
+  ProviderImportDeclaration, ProviderRequestedExport, SourcePrimitiveFact } from "./declarations.js";
 
 type Option = string | number | boolean | null | readonly Option[] | { readonly [name: string]: Option };
 
@@ -52,7 +56,9 @@ export interface ExtensionDiagnostic {
 declare const category: unique symbol;
 type Reference<Kind extends string> = { readonly [category]: Kind };
 export type Node = Reference<"node">;
-export type SymbolReference = Reference<"symbol">;
+declare const sourceFile: unique symbol;
+export type SourceFile = Node & { readonly [sourceFile]: true; readonly IsDeclarationFile: boolean };
+export type Symbol = Reference<"symbol">;
 export type Signature = Reference<"signature">;
 export type Type = Reference<"type">;
 
@@ -60,10 +66,10 @@ export interface AstReader extends SyntaxQueries {
   forEachChild(node: Node, visit: (child: Node) => void): void;
   parent(node: Node): Node | undefined;
   statements(node: Node): readonly Node[];
-  imports(file: Node): readonly Node[];
-  getSourceText(file: Node): string;
-  getFileName(file: Node): string;
-  isDeclarationFile(file: Node): boolean;
+  imports(file: SourceFile): readonly Node[];
+  getSourceText(file: SourceFile): string;
+  getFileName(file: SourceFile): string;
+  isDeclarationFile(file: SourceFile): boolean;
   typeReferenceName(node: Node): Node | undefined;
   typeArguments(node: Node): readonly Node[];
   callee(node: Node): Node | undefined;
@@ -71,24 +77,45 @@ export interface AstReader extends SyntaxQueries {
     | { readonly kind: "unavailable" };
 }
 
-export interface CallSelection {
-  readonly call: Node;
-  readonly optionalChain: boolean;
-  readonly signature: Signature;
-  readonly callee: { readonly expression: Node; readonly selectedDeclaration: Node | undefined };
-  readonly parameters: readonly SymbolReference[];
-  readonly sourceArguments: readonly Node[];
-  readonly arguments: readonly {
-    readonly parameterIndex: number;
-    readonly sourceArgumentIndex: number;
-    readonly effectiveArgumentIndex: number;
-  }[];
+
+
+export interface SelectedReceiver {
+  readonly expression: Node;
+  readonly type: Type;
+  readonly symbol?: Symbol;
+  readonly declaration?: Node;
+  readonly valueSymbol?: Symbol;
+  readonly valueDeclaration?: Node;
 }
 
-export interface MemberSelection {
-  readonly accessMode: "read" | "write" | "read-write";
-  readonly selectedReadDeclaration: Node | undefined;
-  readonly selectedWriteDeclaration: Node | undefined;
+interface MemberSelection {
+  readonly expression: Node;
+  readonly receiver: SelectedReceiver;
+  readonly sourceSymbol?: Symbol;
+  readonly sourceDeclaration?: Node;
+  readonly selectedSymbol?: Symbol;
+  readonly selectedDeclaration?: Node;
+  readonly selectedReadDeclaration?: Node;
+  readonly selectedWriteDeclaration?: Node;
+  readonly writable: boolean;
+  readonly optionalChain: boolean;
+  readonly callCallee: boolean;
+}
+
+type AccessTypes =
+  | { readonly accessMode: "read" | "delete"; readonly sourceReadType: Type; readonly sourceWriteType?: never }
+  | { readonly accessMode: "write"; readonly sourceReadType?: never; readonly sourceWriteType: Type }
+  | { readonly accessMode: "read-write"; readonly sourceReadType: Type; readonly sourceWriteType: Type };
+
+export type ResolvedSourcePropertyAccessInfo = MemberSelection & AccessTypes;
+export type ResolvedSourceElementAccessInfo = MemberSelection & AccessTypes & {
+  readonly argument: { readonly expression: Node; readonly type: Type };
+  readonly selectedElementIndex?: number;
+};
+
+export interface SelectionQuery<Value> {
+  <Stop>(node: Node | undefined, admit: () => Stop | null): Acquisition<Value, Stop>;
+  (node: Node | undefined): Value | undefined;
 }
 
 export type Acquisition<Value, Stop> =
@@ -96,37 +123,76 @@ export type Acquisition<Value, Stop> =
   | { readonly kind: "refused"; readonly stop: Stop }
   | { readonly kind: "unavailable" };
 
-export interface Checker {
-  getSymbolAtLocation(node: Node | undefined): SymbolReference | undefined;
-  getSymbolDeclarations(symbol: SymbolReference): readonly Node[];
-  getAliasedSymbol(symbol: SymbolReference): SymbolReference | undefined;
-  getExportsOfModule(symbol: SymbolReference): readonly { readonly name: string; readonly symbol: SymbolReference }[];
+export interface TypeCheckerQueries {
+  getSymbolAtLocation(node: Node | undefined): Symbol | undefined;
+  getSymbolDeclarations(symbol: Symbol | undefined): readonly Node[];
+  getSymbolName(symbol: Symbol | undefined): string;
+  getSymbolValueDeclaration(symbol: Symbol | undefined): Node | undefined;
+  getPrimarySymbolDeclaration(symbol: Symbol | undefined): Node | undefined;
+  getRootSymbols(symbol: Symbol | undefined): readonly Symbol[];
+  getTypeOfSymbol(symbol: Symbol | undefined): Type | undefined;
+  getDeclaredTypeOfSymbol(symbol: Symbol | undefined): Type | undefined;
+  getPropertyOfType(type: Type | undefined, name: string): Symbol | undefined;
+  getTypeOfPropertyOfType(type: Type | undefined, name: string): Type | undefined;
+  getAliasedSymbol(symbol: Symbol | undefined): Symbol | undefined;
+  getResolvedSymbol(node: Node | undefined): Symbol | undefined;
+  getContextualType(node: Node | undefined): Type | undefined;
+  getSignatureParameters(signature: Signature | undefined): readonly Symbol[];
+  getSignatureThisParameter(signature: Signature | undefined): Symbol | undefined;
+  getReturnTypeOfSignature(signature: Signature | undefined): Type | undefined;
+  getModuleSymbolFromSpecifier(node: Node | undefined): Symbol | undefined;
+  getResolvedExternalModuleSymbol(symbol: Symbol | undefined, dontResolveAlias?: boolean): Symbol | undefined;
+  getExportsOfModule(symbol: Symbol | undefined): readonly Symbol[];
+  getLexicallyResolvedSymbol(identifier: Node | undefined): Symbol | undefined;
+  getWriteTypeOfSymbol(symbol: Symbol | undefined): Type | undefined;
+  getSignatureFromDeclaration(declaration: Node | undefined): Signature | undefined;
   getSignatureDeclaration(signature: Signature): Node | undefined;
+  getTypeFromTypeNode(node: Node | undefined): Type | undefined;
+  getTypeSymbol(type: Type | undefined): Symbol | undefined;
+  getTypeAliasSymbol(type: Type | undefined): Symbol | undefined;
+  getTypeAliasArguments(type: Type | undefined): readonly Type[];
+  getTypeOfSymbolAtLocation(symbol: Symbol, node: Node): Type | undefined;
+  getResolvedStorageInfo(node: Node | undefined): StorageSelection | undefined;
   getTypeAtLocation(node: Node): Type | undefined;
   typeToString(type: Type): string;
-  acquireResolvedCall<Stop>(node: Node | undefined, admit: () => Stop | null): Acquisition<CallSelection, Stop>;
-  acquireMember<Stop>(node: Node, admit: () => Stop | null): Acquisition<MemberSelection, Stop>;
+  readonly getResolvedCallInfo: SelectionQuery<ResolvedSourceCallInfo>;
+  readonly getResolvedPropertyAccessInfo: SelectionQuery<ResolvedSourcePropertyAccessInfo>;
+  readonly getResolvedElementAccessInfo: SelectionQuery<ResolvedSourceElementAccessInfo>;
 }
 
 export interface SourceFileQueries {
-  readonly sourceFile: Node;
+  readonly sourceFile: SourceFile;
   readonly ast: AstReader;
-  readonly checker: Checker;
+  readonly checker: TypeCheckerQueries;
+  readonly typeShape: TypeShapeQueries;
 }
 
-export interface SourceProgramQueries {
-  readonly sourceFiles: readonly Node[];
+export interface StorageSelection {
+  readonly expression: Node;
+  readonly storageExpression: Node;
+  readonly symbol?: Symbol;
+  readonly declaration?: Node;
+  readonly type: Type;
+  readonly writable: boolean;
+}
+
+interface SourceLookup {
   readonly ast: AstReader;
-  getSourceFile(name: string): Node | undefined;
-  containsSourceFile(file: Node): boolean;
-  getSourceFileQueries(file: Node): SourceFileQueries;
+  getSourceFile(name: string): SourceFile | undefined;
+  containsSourceFile(file: Node): file is SourceFile;
+  getSourceFileQueries(file: SourceFile): SourceFileQueries;
   getModuleSpecifierText(node: Node): string | undefined;
   getCheckedModulePackage(specifier: Node): { readonly name: string; readonly version: string; readonly subpath: string } | undefined;
-  resolveModuleSourceFile(specifier: Node): Node | undefined;
-  getProviderDocument(file: Node): ProviderDocument | undefined;
+  resolveModuleSourceFile(specifier: Node): SourceFile | undefined;
+  getProviderDocument(file: SourceFile): ProviderDocument | undefined;
 }
 
-export interface CheckedSourceProgram extends SourceProgramQueries {
+export interface SourceProgramQueries extends SourceLookup {
+  getSourceFiles(): readonly SourceFile[];
+}
+
+export interface CheckedSourceProgram extends SourceLookup {
+  readonly sourceFiles: readonly SourceFile[];
   readonly diagnostics: readonly Diagnostic[];
   readonly extensionDiagnostics: readonly ExtensionDiagnostic[];
   readonly checkingEnabled: boolean;
@@ -140,9 +206,15 @@ export type Compilation =
 export declare function checkProject(project: Project): Compilation;
 
 export * from "./target-api.js";
+export * from "./operation-api.js";
+export type { ArgumentPassingMode } from "./declarations.js";
 
 export declare const sourceSemanticsExtensionId: "tsts.source-semantics";
 export declare const sourcePrimitiveFactKey: ExtensionFactKey<SourcePrimitiveFact>;
-export declare const sourceCallMarkerFactKey: ExtensionFactKey<SourceCallMarkerDeclaration>;
-export declare const sourceTypeMarkerFactKey: ExtensionFactKey<SourceTypeMarkerDeclaration>;
+export type SourceMarkerFact = SourceCallMarkerDeclaration | SourceTypeMarkerDeclaration;
+export declare const sourceMarkerFactKey: ExtensionFactKey<SourceMarkerFact>;
+export declare function sourcePrimitive(
+  exportName: string, primitive: SourcePrimitiveFact["kind"], runtimeBase: SourcePrimitiveFact["runtimeBase"],
+  signed?: boolean, width?: number,
+): import("./declarations.js").SourcePrimitiveDeclaration;
 export declare function createSourceSemanticsExtension(input: { readonly modules: readonly SourceSemanticsModule[] }): CompilerExtension;

@@ -1,6 +1,6 @@
 import type {
   CompilerExtension, ExtensionEvidence, ExtensionFactEntry, ExtensionFactKey, ExtensionFactKeyOptions,
-  ExtensionFactReader, ExtensionFactResolverCallback, ExtensionFactSubject, SourceAnalysisFactAccess, SourceFactQueries,
+  ExtensionFactReader, ExtensionFactResolverCallback, ExtensionFactSubject, PublishedFact, SourceAnalysisFactAccess, SourceFactQueries,
 } from "./extension-api.js";
 import { snapshotProviderEvidenceArray } from "./evidence.js";
 
@@ -62,8 +62,12 @@ export function snapshotEvidence(evidence: readonly ExtensionEvidence[]) {
   return snapshot.value;
 }
 
-export function factStore(owns: (subject: ExtensionFactSubject) => boolean) {
+export function factStore(
+  owns: (subject: ExtensionFactSubject) => boolean,
+  getVirtualDeclarationDocument: SourceFactQueries["getVirtualDeclarationDocument"],
+) {
   const revision = {};
+  const inventory = new WeakMap<ExtensionFactSubject, PublishedFact[]>();
   function entry<Value>(subject: ExtensionFactSubject | undefined, key: ExtensionFactKey<Value>) {
     return subject && Key.table(key, revision).entries.get(subject);
   }
@@ -71,6 +75,8 @@ export function factStore(owns: (subject: ExtensionFactSubject) => boolean) {
   const queries: SourceFactQueries = Object.freeze({
     getFact: <Value>(subject: ExtensionFactSubject | undefined, key: ExtensionFactKey<Value>) => entry(subject, key)?.value,
     getFactEntry: entry,
+    getVirtualDeclarationDocument,
+    getFacts: (subject: ExtensionFactSubject | undefined) => Object.freeze(subject ? inventory.get(subject) ?? [] : []),
   });
 
   function reader(owner: CompilerExtension, active: () => boolean): ExtensionFactReader {
@@ -108,7 +114,11 @@ export function factStore(owns: (subject: ExtensionFactSubject) => boolean) {
         fail(9000001, "Conflicting fact " + key.id);
         return "conflict";
       }
-      table.entries.set(subject, Object.freeze({ key, value: snapshot, evidence: snapshotEvidence(evidence) }));
+      const record = Object.freeze({ key, value: snapshot, evidence: snapshotEvidence(evidence) });
+      table.entries.set(subject, record);
+      const rows = inventory.get(subject);
+      if (rows) rows.push(record);
+      else inventory.set(subject, [record]);
       return "inserted";
     };
     return set;

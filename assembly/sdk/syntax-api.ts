@@ -1,4 +1,4 @@
-import type { Node } from "./api.js";
+import type { Node, SourceFile } from "./api.js";
 import type { SyntaxViews } from "./syntax-views-api.js";
 
 export interface NodeList {
@@ -70,8 +70,8 @@ export interface SyntaxQueries {
   variableDeclarationKind(node: Node | undefined): DeclarationKind | undefined;
   isConstAssertion(node: Node | undefined): boolean;
   heritageElements(node: Node | undefined, relation: "extends" | "implements"): readonly Node[];
-  getSourceFile(node: Node | undefined): Node | undefined;
-  getPath(file: Node): string;
+  getSourceFile(node: Node | undefined): SourceFile | undefined;
+  getPath(file: SourceFile): string;
   pos(node: Node): number;
   end(node: Node): number;
   forEachChildUntil(node: Node | undefined, stop: (child: Node) => boolean): boolean;

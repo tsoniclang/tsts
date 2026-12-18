@@ -1,12 +1,14 @@
 import type { RuntimeSlice } from "@gotots/runtime/slice.js";
 
-export function scope<Internal extends { value: object }, Public extends object>(description: string) {
+export function scope<Internal extends { value: object }, Public extends object>(
+  description: string, identity: (location: Internal) => object = location => location.value,
+) {
   const issued = new WeakMap<object, Internal>();
   function owns(reference: object): reference is Public {
     return issued.has(reference);
   }
   function publish(location: Internal): Public {
-    const reference = location.value;
+    const reference = identity(location);
     issued.set(reference, location);
     if (!owns(reference)) throw new Error("Failed to register compiler reference");
     return reference;

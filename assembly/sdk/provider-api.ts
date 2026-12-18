@@ -1,4 +1,4 @@
-import type { ExtensionDiagnostic, Node, SymbolReference } from "./api.js";
+import type { ExtensionDiagnostic, Node, Symbol } from "./api.js";
 import type { ExtensionFactKey, SourceAnalysisFactAccess } from "./extension-api.js";
 import type { ExtensionEvidence, ProviderDeclarationModel, SourcePrimitiveKind } from "./declarations.js";
 
@@ -45,10 +45,9 @@ export interface SourceDeclarationProvider {
   getDeclarationModel(module: ProviderModuleResolution, request: ProviderDeclarationRequest): ProviderDeclarationModel | ExtensionDiagnostic;
 }
 
-export interface ProviderDocument {
+export interface ProviderDocument extends ProviderModuleResolution {
   readonly provider: ProviderIdentity;
   readonly registrarExtensionId: string;
-  readonly resolution: ProviderModuleResolution;
   readonly declarationModel: ProviderDeclarationModel;
   readonly sourceText: string;
 }
@@ -62,14 +61,25 @@ export interface ProviderVirtualDeclarationFact {
   readonly exportName: string;
   readonly exportId: string;
   readonly memberId?: string;
+  readonly memberStatic?: boolean;
   readonly signatureId?: string;
 }
 
 export interface ProviderExportMaterializationContext {
-  readonly symbol: SymbolReference;
+  readonly symbol: Symbol;
   readonly declaration: ProviderVirtualDeclarationFact;
   readonly sourcePrimitives: readonly { readonly node: Node; readonly primitive: SourcePrimitiveKind }[];
   readonly facts: Pick<SourceAnalysisFactAccess, "set">;
 }
 
 export declare const providerVirtualDeclarationFactKey: ExtensionFactKey<ProviderVirtualDeclarationFact>;
+
+export interface ProviderTypeFamilyFact {
+  readonly exportName: string;
+  readonly variants: readonly {
+    readonly sourceTypeArgumentCount: number;
+    readonly declaration: ProviderVirtualDeclarationFact;
+  }[];
+}
+
+export declare const providerTypeFamilyFactKey: ExtensionFactKey<ProviderTypeFamilyFact>;

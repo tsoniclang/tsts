@@ -62,7 +62,7 @@ assert.throws(() => independent.typeToString(type), /exact type/);
 assert.throws(() => independent.getSymbolAtLocation(call), /exact syntax node/);
 const stop = {};
 let steps = 0;
-const cut = checker.acquireResolvedCall(call, () => ++steps === 2 ? stop : null);
+const cut = checker.getResolvedCallInfo(call, () => ++steps === 2 ? stop : null);
 assert.ok(cut.kind === "refused" && cut.stop === stop);
 assert.equal(steps, 2);
 

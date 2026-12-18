@@ -3,7 +3,7 @@ import { NewNodeFactory, Node, NodeFactoryHooks } from "../modules/github.com/mi
 import { IsSourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { NewNodeVisitor, NodeVisitor, NodeVisitorHooks } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/visitor.js";
-import type { CheckedSourceProgram, Node as PublicNode } from "./api.js";
+import type { CheckedSourceProgram, Node as PublicNode, SourceFile } from "./api.js";
 import type { TargetAst } from "./target-api.js";
 import { syntaxReader, type NodeRef } from "./syntax.js";
 import { encodeFile } from "./print-encoding.js";
@@ -21,8 +21,8 @@ export const createTargetAst = (program: CheckedSourceProgram): TargetAst => {
   const source = registered;
   const target = syntaxReader();
   const origins = new WeakMap<PublicNode, NodeRef>();
-  const origin = (file: PublicNode) => origins.get(file) ?? source.files.require(file);
-  const current = (file: PublicNode) => target.files.owns(file) ? target.files.require(file) : source.files.require(file);
+  const origin = (file: SourceFile) => origins.get(file) ?? source.files.require(file);
+  const current = (file: SourceFile) => target.files.owns(file) ? target.files.require(file) : source.files.require(file);
   const api: TargetAst = {
     transform(file, rewrite) {
       const root = current(file);

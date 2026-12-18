@@ -52,18 +52,27 @@ and types; source ranges are UTF-16 offsets into the original JavaScript text.
 Pass source analyzers in `extensions`. Their typed fact keys, diagnostics and
 queries refer to the same checked program. `createSourceSemanticsExtension`
 associates primitive and marker declarations with resolved exports. A matching
-function signature alone is not a registration. See `test/semantics-contract.mjs`
-for an example with physical packages, aliases and re-exports.
+function signature alone is not a registration. On a name with both a type
+and a value role, read `sourceMarkerFactKey` at the selected occurrence.
+See `test/semantics-contract.mjs` for physical packages, aliases and re-exports.
+
+Use the file's `typeShape` and `checker` for type and operation queries.
+`getResolvedCallInfo` keeps authored arguments separate from effective spread
+bindings and instantiated formals. The call, property and element queries take
+an optional admission callback: with it the answer distinguishes completion,
+unavailability and the caller's exact refusal. Use the checked selection rather
+than resolving a call a second time. See `test/operations-contract.mjs` for
+pointer, field, attribute, value and argument facts.
 
 An extension can register a complete declaration provider during initialization.
 Resolve modules through the compiler, obtain the selected provider document
 with `getProviderDocument(file)` and read `providerVirtualDeclarationFactKey`
 on the checked export symbol. See `test/providers-contract.mjs`.
 
-Incremental declaration providers, the full operational semantics of markers
-and the checker and printer encoder needed to bootstrap the TypeScript target
-are not replaced by this entry point. The pinned build dependencies remain
-required.
+`createTargetAst` transforms and encodes syntax from that program for the
+pinned printer. Generated nodes belong to the transformation, not the source
+checker. See `test/printing-contract.mjs`. The build still requires its pinned
+bootstrap inputs.
 
 ## Build
 

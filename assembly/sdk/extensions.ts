@@ -90,7 +90,7 @@ export function prepareExtensions(
   const ordered = planExtensions(plugins, fail);
   const providers = providerRegistry(project, fail);
   let owns: (subject: object) => boolean = () => false;
-  const store = factStore(subject => owns(subject));
+  const store = factStore(subject => owns(subject), name => providers.document(project.resolve(name)));
 
   function invoke(owner: CompilerExtension, callback: (context: {
     active: () => boolean; diagnostics: ExtensionDiagnosticWriter;
@@ -201,7 +201,14 @@ export function prepareExtensions(
             });
             return facts.get(subject, key);
           };
-          if (analyzeSource(Object.freeze({ source, facts, diagnostics, factResolver: Object.freeze({ resolve }) })) !== undefined) {
+          const factResolver = Object.freeze({
+            resolve,
+            getVirtualDeclarationDocument(name: string) {
+              if (!active()) throw new Error("Source fact resolver is closed");
+              return store.queries.getVirtualDeclarationDocument(name);
+            },
+          });
+          if (analyzeSource(Object.freeze({ source, facts, diagnostics, factResolver })) !== undefined) {
             throw new TypeError("Compiler source analysis must be synchronous");
           }
         });

@@ -1,11 +1,11 @@
 import type {
-  CompilerExtension, Node as PublicNode, SourceAnalysisFactAccess, SourceProgramQueries,
-  SymbolReference, ProviderDocument, ProviderVirtualDeclarationFact, ProviderExportMaterializationContext,
+  CompilerExtension, Node as PublicNode, SourceFile, SourceAnalysisFactAccess, SourceProgramQueries,
+  Symbol, ProviderDocument, ProviderTypeFamilyFact, ProviderVirtualDeclarationFact, ProviderExportMaterializationContext,
 } from "./api.js";
 import type { ProviderVirtualCompilerMetadata } from "./model-markers.js";
 import type { SourcePrimitiveKind } from "./declarations.js";
 import { renderProviderFunctionSignatureMarker, renderProviderSourcePrimitiveMarker } from "./model-markers.js";
-import { getProviderSourceExportName } from "./model-names.js";
+import { collectProviderTypeFamilyRenderGroups, getProviderSourceExportName } from "./model-names.js";
 import { defineExtensionFactKey } from "./facts.js";
 import { visit } from "./semantics.js";
 import type { syntaxReader } from "./syntax.js";
@@ -21,14 +21,33 @@ export const providerVirtualDeclarationFactKey = defineExtensionFactKey<Provider
   equals: (left, right) => left.providerId === right.providerId && left.providerVersion === right.providerVersion
     && left.providerModuleId === right.providerModuleId && left.artifactFileName === right.artifactFileName
     && left.moduleSpecifier === right.moduleSpecifier && left.exportName === right.exportName
-    && left.exportId === right.exportId && left.memberId === right.memberId && left.signatureId === right.signatureId,
+    && left.exportId === right.exportId && left.memberId === right.memberId && left.memberStatic === right.memberStatic
+    && left.signatureId === right.signatureId,
+});
+
+export const providerTypeFamilyFactKey = defineExtensionFactKey<ProviderTypeFamilyFact>({
+  extensionId: providerOwner.identity.id,
+  name: "typeFamily",
+  snapshot: family => Object.freeze({
+    exportName: family.exportName,
+    variants: Object.freeze(family.variants.map(item => Object.freeze({
+      sourceTypeArgumentCount: item.sourceTypeArgumentCount,
+      declaration: providerVirtualDeclarationFactKey.snapshot(item.declaration),
+    }))),
+  }),
+  equals: (left, right) => left.exportName === right.exportName && left.variants.length === right.variants.length
+    && left.variants.every((item, index) => {
+      const other = right.variants[index];
+      return !!other && item.sourceTypeArgumentCount === other.sourceTypeArgumentCount
+        && providerVirtualDeclarationFactKey.equals(item.declaration, other.declaration);
+    }),
 });
 
 type LinkedExport = Omit<ProviderExportMaterializationContext, "facts">;
 type NodeDirectory = ReturnType<typeof syntaxReader>["nodes"];
 
 function linkDocument(
-  source: SourceProgramQueries, nodes: NodeDirectory, file: PublicNode, document: ProviderDocument,
+  source: SourceProgramQueries, nodes: NodeDirectory, file: SourceFile, document: ProviderDocument,
   metadata: ProviderVirtualCompilerMetadata, write: SourceAnalysisFactAccess["set"], notify: (item: LinkedExport) => void,
 ) {
   const { ast, checker } = source.getSourceFileQueries(file);
@@ -36,7 +55,7 @@ function linkDocument(
   if (sourceText !== ast.getSourceText(file)) throw new Error("Provider source is not the selected file");
   const byName = new Map(metadata.directDeclarations.map(entry => [entry.localName, entry.id]));
   const identities = new Map<string, ProviderVirtualDeclarationFact>();
-  const symbols = new Map<string, SymbolReference>();
+  const symbols = new Map<string, Symbol>();
   const primitives = new Map<string, { node: PublicNode; primitive: SourcePrimitiveKind }[]>();
   for (const row of declarationModel.exports) {
     identities.set(row.id, Object.freeze({
@@ -70,7 +89,7 @@ function linkDocument(
         if (!owner) throw new Error("Missing function type owner");
         write(node, providerVirtualDeclarationFactKey, {
           ...owner, signatureId: signature.signatureId,
-          ...(signature.memberId !== undefined ? { memberId: signature.memberId } : {}),
+          ...(signature.memberId !== undefined ? { memberId: signature.memberId, memberStatic: signature.memberStatic } : {}),
         });
         functions.delete(marker);
       } else {
@@ -101,6 +120,23 @@ function linkDocument(
     write(symbol, providerVirtualDeclarationFactKey, identity);
   });
   if (types.size || functions.size || symbols.size !== identities.size) throw new Error("Incomplete provider declaration binding");
+  const families = collectProviderTypeFamilyRenderGroups(declarationModel.exports);
+  if (families.size) {
+    const owner = checker.getSymbolAtLocation(file);
+    const exports = new Map(checker.getExportsOfModule(owner).map(symbol => [checker.getSymbolName(symbol), symbol]));
+    for (const { exportName, variants } of families.values()) {
+      const symbol = exports.get(exportName);
+      if (!symbol) throw new Error("Missing virtual type family export " + exportName);
+      write(symbol, providerTypeFamilyFactKey, {
+        exportName,
+        variants: variants.map(row => {
+          const declaration = identities.get(row.id);
+          if (!declaration || !row.sourceTypeFamily) throw new Error("Missing virtual type family variant " + row.id);
+          return { sourceTypeArgumentCount: row.sourceTypeFamily.typeArgumentCount, declaration };
+        }),
+      });
+    }
+  }
   for (const [id, declaration] of identities) {
     const symbol = symbols.get(id);
     if (!symbol) throw new Error("Unbound provider export");
@@ -113,7 +149,7 @@ export function materializeExports(
   metadata: (document: ProviderDocument) => ProviderVirtualCompilerMetadata | undefined,
   write: SourceAnalysisFactAccess["set"], notify: (owner: string, item: LinkedExport) => void,
 ) {
-  for (const file of source.sourceFiles) {
+  for (const file of source.getSourceFiles()) {
     const document = source.getProviderDocument(file);
     if (!document) continue;
     const model = metadata(document);

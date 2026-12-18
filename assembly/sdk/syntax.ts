@@ -6,7 +6,7 @@ import * as syntax from "../modules/github.com/microsoft/!type!script/tsc/intern
 import { GetSourceFileOfNode, SkipParentheses } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { PositionMap } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/positionmap.js";
 import { GetTokenPosOfNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/scanner/scanner.js";
-import type { AstReader, Node as PublicNode } from "./api.js";
+import type { AstReader, Node as PublicNode, SourceFile as PublicFile } from "./api.js";
 import { syntaxQueries } from "./syntax-access.js";
 import { syntaxLists } from "./syntax-lists.js";
 
@@ -20,18 +20,24 @@ export function fileNode(file: FileRef): NodeRef {
 }
 
 export function syntaxReader() {
-  const nodes = scope<NodeRef, PublicNode>("syntax node");
+  function identity(node: NodeRef) {
+    if (!syntax.IsSourceFile(node)) return node.value;
+    const source = Node.AsSourceFile(node);
+    if (!source) throw new Error("Missing source file owner");
+    return source.value;
+  }
+  const nodes = scope<NodeRef, PublicNode>("syntax node", identity);
   const lists = syntaxLists(nodes);
-  const files = scope<NodeRef, PublicNode>("source file");
+  const files = scope<NodeRef, PublicFile>("source file", identity);
   function position(file: FileRef, offset: number) {
     return PositionMap.UTF8ToUTF16(SourceFile.GetPositionMap(file), offset);
   }
-  function root(file: FileRef) {
+  function root(file: FileRef): PublicFile {
     const node = fileNode(file);
     nodes.publish(node);
     return files.publish(node);
   }
-  function sourceFile(file: PublicNode): FileRef {
+  function sourceFile(file: PublicFile): FileRef {
     const source = Node.AsSourceFile(files.require(file));
     if (!source) throw new Error("Missing compiler source");
     return source;

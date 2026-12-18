@@ -1,4 +1,4 @@
-import type { AstReader, CheckedSourceProgram, Node } from "./api.js";
+import type { AstReader, CheckedSourceProgram, SourceFile, Node } from "./api.js";
 import type { NodeList, ModifierList } from "./syntax-api.js";
 import type { SyntaxFactory } from "./syntax-factory-api.js";
 
@@ -26,8 +26,8 @@ export interface TargetFactory extends SyntaxFactory {
 export type TargetRewrite = (original: Node, updated: Node, factory: TargetFactory) => Node | undefined;
 
 export interface TargetAst {
-  transform(file: Node, rewrite: TargetRewrite): Node;
-  encode(file: Node, limits?: TargetAstEncodingLimits): Uint8Array;
+  transform(file: SourceFile, rewrite: TargetRewrite): SourceFile;
+  encode(file: SourceFile, limits?: TargetAstEncodingLimits): Uint8Array;
 }
 
 export declare function createTargetAst(program: CheckedSourceProgram): TargetAst;

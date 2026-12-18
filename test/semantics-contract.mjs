@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  checkProject, createSourceSemanticsExtension, sourceCallMarkerFactKey, sourcePrimitiveFactKey, sourceTypeMarkerFactKey,
+  checkProject, createSourceSemanticsExtension, sourceMarkerFactKey, sourcePrimitiveFactKey,
 } from "@tsoniclang/tsts";
 
 const module = {
@@ -13,6 +13,28 @@ const module = {
   ],
 };
 const plugin = createSourceSemanticsExtension({ modules: [module] });
+const combined = checkProject({
+  currentDirectory: "/src", useCaseSensitiveFileNames: true, includeBundledLibraries: true,
+  compilerOptions: { module: "esnext", moduleResolution: "bundler", strict: true, lib: ["es5"] },
+  files: new Map([
+    ["/src/use.ts", 'import { Text } from "./same"; export const result:Text = Text("ok");'],
+    ["/src/same.d.ts", 'export type Text = string; export declare function Text(value: string): Text;'],
+  ]),
+  rootFiles: ["/src/use.ts"],
+  extensions: [createSourceSemanticsExtension({ modules: [{ moduleSpecifier: "./same", exports: [
+    { kind: "call-marker", exportName: "Text", marker: "js-string" },
+    { kind: "type-marker", exportName: "Text", marker: "js-string" },
+  ] }] })],
+});
+assert.equal(combined.kind, "program");
+assert.deepEqual(combined.program.diagnostics.map(issue => issue.message), []);
+assert.deepEqual(combined.program.extensionDiagnostics.map(issue => issue.message), []);
+const same = combined.program;
+const occurrences = [same.getSourceFile("/src/use.ts")];
+for (const current of occurrences) same.ast.forEachChild(current, child => occurrences.push(child));
+const sameName = occurrences.filter(node => same.ast.is.IsIdentifier(node) && same.ast.text(node) === "Text");
+assert.deepEqual(sameName.map(node => same.sourceFacts.getFact(node, sourceMarkerFactKey)?.kind),
+  [undefined, "type-marker", "call-marker"]);
 assert.throws(() => createSourceSemanticsExtension({ modules: [{ ...module, exports: module.exports.concat(module.exports) }] }),
   /Duplicate source export/);
 const declarations = "export declare function struct<T>(value: T): T; export declare function field<T>(): T; export type word = number; export type P<T> = { value: T };";
@@ -50,17 +72,17 @@ function run(imports, shape, field, name, version, redirect) {
   const calls = nodes.filter(ast.is.IsCallExpression);
   assert.equal(calls.length, 3);
   const genuine = name === module.packageName && version === module.packageVersion && !redirect;
-  const markers = calls.map(node => sourceFacts.getFact(node, sourceCallMarkerFactKey)?.marker).filter(Boolean).sort();
+  const markers = calls.map(node => sourceFacts.getFact(node, sourceMarkerFactKey)?.marker).filter(Boolean).sort();
   assert.deepEqual(markers, genuine ? ["field", "struct"] : []);
   for (const call of calls) {
     const range = ast.authoredRange(call);
-    if (text.slice(range.start, range.end).startsWith("fake")) assert.equal(sourceFacts.getFact(call, sourceCallMarkerFactKey), undefined);
+    if (text.slice(range.start, range.end).startsWith("fake")) assert.equal(sourceFacts.getFact(call, sourceMarkerFactKey), undefined);
   }
   const types = nodes.filter(ast.is.IsImportTypeNode);
   assert.equal(types.length, 2);
   assert.deepEqual(types.map(node => sourceFacts.getFact(node, sourcePrimitiveFactKey)?.kind).filter(Boolean),
     genuine ? ["int32"] : []);
-  assert.deepEqual(types.map(node => sourceFacts.getFact(node, sourceTypeMarkerFactKey)?.marker).filter(Boolean),
+  assert.deepEqual(types.map(node => sourceFacts.getFact(node, sourceMarkerFactKey)?.marker).filter(Boolean),
     genuine ? ["pointer"] : []);
 }
 

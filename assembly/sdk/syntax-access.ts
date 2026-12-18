@@ -9,7 +9,7 @@ import {
   GetCombinedNodeFlags, GetHeritageElements, GetSourceFileOfNode, HasModifier,
   IsConstAssertion, IsVarAwaitUsing, IsVarConst, IsVarLet, IsVarUsing,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
-import type { Node as PublicNode } from "./api.js";
+import type { Node as PublicNode, SourceFile as PublicFile } from "./api.js";
 import type { DeclarationKind, Modifier, SyntaxQueries } from "./syntax-api.js";
 import { syntaxPredicates } from "./syntax-predicates.js";
 import { syntaxViews } from "./syntax-views.js";
@@ -34,8 +34,8 @@ export type NodeScope = {
 export function syntaxQueries(options: {
   nodes: NodeScope;
   lists: SyntaxLists;
-  root(file: FileRef): PublicNode;
-  sourceFile(file: PublicNode): FileRef;
+  root(file: FileRef): PublicFile;
+  sourceFile(file: PublicFile): FileRef;
 }): SyntaxQueries {
   const { nodes, root, sourceFile } = options;
   const is = syntaxPredicates(nodes.require);

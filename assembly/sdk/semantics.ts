@@ -1,10 +1,10 @@
-import type { CompilerExtension, Node, SourceProgramQueries, SymbolReference } from "./api.js";
+import type { CompilerExtension, Node, SourceMarkerFact, SourceProgramQueries, Symbol } from "./api.js";
 import type {
-  SourceCallMarkerDeclaration, SourcePrimitiveFact, SourceSemanticsModule, SourceTypeMarkerDeclaration,
+  SourceCallMarkerDeclaration, SourcePrimitiveDeclaration, SourcePrimitiveFact, SourceSemanticsModule, SourceTypeMarkerDeclaration,
 } from "./declarations.js";
 import { defineExtensionFactKey } from "./facts.js";
-
-export const sourceSemanticsExtensionId = "tsts.source-semantics";
+import { sourceSemanticsExtensionId } from "./operation-keys.js";
+import { recordCall, recordType } from "./source-operations.js";
 
 export const sourcePrimitiveFactKey = defineExtensionFactKey<SourcePrimitiveFact>({
   extensionId: sourceSemanticsExtensionId,
@@ -14,18 +14,19 @@ export const sourcePrimitiveFactKey = defineExtensionFactKey<SourcePrimitiveFact
     && left.signed === right.signed && left.width === right.width,
 });
 
-export const sourceCallMarkerFactKey = defineExtensionFactKey<SourceCallMarkerDeclaration>({
-  extensionId: sourceSemanticsExtensionId,
-  name: "sourceCallMarker",
-  snapshot: marker => Object.freeze({ ...marker }),
-  equals: (left, right) => left.marker === right.marker && left.exportName === right.exportName,
+export const sourcePrimitive = (
+  exportName: string, primitive: SourcePrimitiveFact["kind"], runtimeBase: SourcePrimitiveFact["runtimeBase"],
+  signed?: boolean, width?: number,
+): SourcePrimitiveDeclaration => Object.freeze({
+  kind: "source-primitive", exportName, primitive, runtimeBase, ...(signed !== undefined && { signed }),
+  ...(width !== undefined && { width }),
 });
 
-export const sourceTypeMarkerFactKey = defineExtensionFactKey<SourceTypeMarkerDeclaration>({
+export const sourceMarkerFactKey = defineExtensionFactKey<SourceMarkerFact>({
   extensionId: sourceSemanticsExtensionId,
-  name: "sourceTypeMarker",
+  name: "sourceMarker",
   snapshot: marker => Object.freeze({ ...marker }),
-  equals: (left, right) => left.marker === right.marker && left.exportName === right.exportName,
+  equals: (left, right) => left.kind === right.kind && left.marker === right.marker && left.exportName === right.exportName,
 });
 
 function selectedModule(source: SourceProgramQueries, literal: Node, modules: readonly SourceSemanticsModule[]) {
@@ -81,10 +82,11 @@ export const createSourceSemanticsExtension = (
 ): CompilerExtension => {
   const modules = input.modules.map(module => ({ ...module, exports: declarations(module) }));
   return {
-    identity: { id: sourceSemanticsExtensionId, version: "1.0.0" },
-    analyzeSource({ source, facts }) {
-      const registered = new WeakMap<SymbolReference, SourceSemanticsModule>();
-      for (const file of source.sourceFiles) {
+    identity: { id: sourceSemanticsExtensionId, version: "1.0.0", diagnosticRange: { start: 9901101, end: 9901103 } },
+    analyzeSource({ source, facts, diagnostics }) {
+      const registered = new WeakMap<Symbol, SourceSemanticsModule>();
+      const markers = new Map<Symbol, { call?: SourceCallMarkerDeclaration; type?: SourceTypeMarkerDeclaration }>();
+      for (const file of source.getSourceFiles()) {
         const { ast, checker } = source.getSourceFileQueries(file);
         for (const node of ast.imports(file)) {
           const selected = selectedModule(source, node, modules);
@@ -93,7 +95,7 @@ export const createSourceSemanticsExtension = (
           if (!symbol || registered.get(symbol) === selected) continue;
           if (registered.has(symbol)) throw new Error("Conflicting module registrations: " + selected.moduleSpecifier);
           registered.set(symbol, selected);
-          const table = new Map(checker.getExportsOfModule(symbol).map(entry => [entry.name, entry.symbol]));
+          const table = new Map(checker.getExportsOfModule(symbol).map(entry => [checker.getSymbolName(entry), entry]));
           for (const entry of selected.exports) {
             const exported = table.get(entry.exportName);
             const target = exported && checker.getAliasedSymbol(exported);
@@ -104,34 +106,56 @@ export const createSourceSemanticsExtension = (
                 kind: primitive, runtimeBase, ...(signed === undefined ? {} : { signed }),
                 ...(width === undefined ? {} : { width }),
               });
-            } else if (entry.kind === "type-marker") {
-              facts.set(target, sourceTypeMarkerFactKey, entry);
             } else {
-              facts.set(target, sourceCallMarkerFactKey, entry);
+              const roles = markers.get(target) ?? {};
+              const existing = entry.kind === "call-marker" ? roles.call : roles.type;
+              if (existing && !sourceMarkerFactKey.equals(existing, entry)) {
+                throw new Error("Conflicting source markers for " + entry.exportName);
+              }
+              if (entry.kind === "call-marker") roles.call = entry;
+              else roles.type = entry;
+              markers.set(target, roles);
             }
           }
         }
       }
-      for (const file of source.sourceFiles) {
+      for (const [symbol, { call, type }] of markers) {
+        if (type && facts.has(symbol, sourcePrimitiveFactKey)) throw new Error("Incompatible type roles on one resolved declaration");
+        if (call && !type) facts.set(symbol, sourceMarkerFactKey, call);
+        if (type && !call) facts.set(symbol, sourceMarkerFactKey, type);
+      }
+      for (const file of source.getSourceFiles()) {
         const { ast, checker } = source.getSourceFileQueries(file);
+        const structs: { node: Node; marker: SourceCallMarkerDeclaration }[] = [];
         visit(source, file, node => {
           const call = ast.is.IsCallExpression(node);
           if (!call && !ast.is.IsTypeReferenceNode(node) && !ast.is.IsImportTypeNode(node)) return;
           const name = call ? ast.callee(node) : ast.typeReferenceName(node);
           const reference = name && checker.getSymbolAtLocation(name);
           const symbol = reference && checker.getAliasedSymbol(reference);
-          if (!symbol) return;
+          if (!symbol || !name) return;
           if (call) {
-            const marker = facts.get(symbol, sourceCallMarkerFactKey);
-            if (marker) facts.set(node, sourceCallMarkerFactKey, marker);
+            const marker = markers.get(symbol)?.call;
+            if (!marker) return;
+            facts.set(node, sourceMarkerFactKey, marker);
+            facts.set(name, sourceMarkerFactKey, marker);
+            if (marker.marker === "struct") structs.push({ node, marker });
+            else recordCall(ast, checker, facts, diagnostics, node, marker);
           } else {
             const primitive = facts.get(symbol, sourcePrimitiveFactKey);
-            const marker = facts.get(symbol, sourceTypeMarkerFactKey);
-            if (primitive && marker) throw new Error("Incompatible type roles on one resolved declaration");
-            if (primitive) facts.set(node, sourcePrimitiveFactKey, primitive);
-            if (marker) facts.set(node, sourceTypeMarkerFactKey, marker);
+            const marker = markers.get(symbol)?.type;
+            if (primitive) {
+              facts.set(node, sourcePrimitiveFactKey, primitive);
+              facts.set(name, sourcePrimitiveFactKey, primitive);
+            }
+            if (marker) {
+              facts.set(node, sourceMarkerFactKey, marker);
+              facts.set(name, sourceMarkerFactKey, marker);
+              recordType(ast, facts, node, name, marker);
+            }
           }
         });
+        for (const { node, marker } of structs) recordCall(ast, checker, facts, diagnostics, node, marker);
       }
     },
   };

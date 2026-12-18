@@ -89,6 +89,10 @@ run_toolchain "$node" "$root/test/printing-contract.mjs" "$printer" \
 run_toolchain "$node" "$root/test/libraries-contract.mjs"
 run_toolchain "$node" "$root/test/extensions-contract.mjs"
 run_toolchain "$node" "$root/test/semantics-contract.mjs"
+run_toolchain "$node" "$root/test/type-shape-contract.mjs"
+run_toolchain "$node" "$root/test/selected-call-contract.mjs"
+run_toolchain "$node" "$root/test/members-contract.mjs"
+run_toolchain "$node" "$root/test/operations-contract.mjs"
 run_toolchain "$node" "$root/test/providers-contract.mjs"
 run_toolchain "$node" "$root/scripts/differential.mjs" "$root" "$tsgo"
 if [[ -n "$prior_out" ]]; then
