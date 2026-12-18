@@ -47,13 +47,13 @@ class Key<Value> implements ExtensionFactKey<Value> {
   }
 }
 
-export function defineExtensionFactKey<Value>(options: ExtensionFactKeyOptions<Value>): ExtensionFactKey<Value> {
+export const defineExtensionFactKey = <Value>(options: ExtensionFactKeyOptions<Value>): ExtensionFactKey<Value> => {
   const key = new Key(options);
   if (names.has(key.id)) throw new Error("Extension fact key already defined: " + key.id);
   names.add(key.id);
   issued.add(key);
   return Object.freeze(key);
-}
+};
 
 export function snapshotEvidence(evidence: readonly ExtensionEvidence[]) {
   const snapshot = snapshotProviderEvidenceArray(evidence);

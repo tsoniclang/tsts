@@ -76,7 +76,9 @@ function declarations(module: SourceSemanticsModule) {
   });
 }
 
-export function createSourceSemanticsExtension(input: { readonly modules: readonly SourceSemanticsModule[] }): CompilerExtension {
+export const createSourceSemanticsExtension = (
+  input: { readonly modules: readonly SourceSemanticsModule[] },
+): CompilerExtension => {
   const modules = input.modules.map(module => ({ ...module, exports: declarations(module) }));
   return {
     identity: { id: sourceSemanticsExtensionId, version: "1.0.0" },
@@ -133,4 +135,4 @@ export function createSourceSemanticsExtension(input: { readonly modules: readon
       }
     },
   };
-}
+};
