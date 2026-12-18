@@ -91,7 +91,7 @@ assert.equal(computes, 2);
 
 function refused(extensions, expected) {
   const result = check(extensions);
-  assert.equal(result.sourceFacts, undefined);
+  assert.throws(() => result.sourceFacts, /not published/);
   assert.deepEqual(result.extensionDiagnostics.map(item => item.numericCode), expected);
 }
 const bad = { identity: identity("app.bad") };
@@ -117,18 +117,43 @@ const diagnostic = {
 const policy = {
   identity: { ...identity("policy"), diagnosticRange: { start: 11000, end: 11009 } },
   analyzeSource({ source, diagnostics }) {
-    diagnostics.append({ ...diagnostic, node: source.getSourceFile(name) });
+    diagnostics.append({ ...diagnostic, nodeOrSpan: source.getSourceFile(name) });
   },
 };
 const warning = check([policy]);
 assert.equal(warning.extensionDiagnostics.length, 1);
-assert.ok(warning.extensionDiagnostics[0].node === warning.getSourceFile(name));
+assert.ok(warning.extensionDiagnostics[0].nodeOrSpan === warning.getSourceFile(name));
+const unclaimed = {
+  identity: { id: "external", version: "1" },
+  dependencies: { runsAfter: ["policy"] },
+  analyzeSource({ source, diagnostics }) {
+    const sourceFile = source.getSourceFile(name);
+    diagnostics.append({
+      ...diagnostic, extensionId: "external", numericCode: 9901180, nodeOrSpan: { sourceFile, pos: 1, end: 2 },
+    });
+  },
+};
+const report = check([policy, unclaimed]);
+assert.deepEqual(report.extensionDiagnostics.map(item => item.numericCode), [11001, 9901180]);
+assert.equal(report.extensionDiagnostics[1].nodeOrSpan.pos, 1);
+assert.ok(Object.isFrozen(report.extensionDiagnostics[1].nodeOrSpan));
+refused([policy, { ...unclaimed, analyzeSource({ diagnostics }) {
+  diagnostics.append({ ...diagnostic, extensionId: "external" });
+} }], [11001, 9000028]);
+for (const locate of [
+  sourceFile => ({ node: sourceFile }),
+  sourceFile => ({ nodeOrSpan: { sourceFile, pos: 2, end: 1 } }),
+  sourceFile => ({ nodeOrSpan: { sourceFile, pos: 1, end: 100000 } }),
+  () => ({ nodeOrSpan: { sourceFile: warning.getSourceFile(name), pos: 0, end: 0 } }),
+]) refused([{ ...policy, analyzeSource({ source, diagnostics }) {
+  diagnostics.append({ ...diagnostic, ...locate(source.getSourceFile(name)) });
+} }], [9000032]);
 diagnostic.numericCode = 11010;
 refused([policy], [9000028]);
 diagnostic.extensionId = "app.selection";
 refused([policy], [9000031]);
 const before = order.length;
-assert.equal(check([first], "const x = missing;").sourceFacts, undefined);
-assert.equal(check([first], source, { noCheck: true }).sourceFacts, undefined);
+assert.throws(() => check([first], "const x = missing;").sourceFacts, /not published/);
+assert.throws(() => check([first], source, { noCheck: true }).sourceFacts, /not published/);
 assert.equal(before, order.length);
 console.log("source_extensions=pass (exact checked identity, authority, ordering, rollback, lazy facts, diagnostics)");

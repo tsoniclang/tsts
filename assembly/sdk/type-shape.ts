@@ -1,5 +1,7 @@
 import type { Location } from "@tsonic/typescript-runtime";
 import { toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
+import { $goInterfaceAdapter$Named_jsnum$Number as NumericConstant } from "../support/interface-adapters/packages/jsnum.js";
+import { $goInterfaceAdapter$string as StringConstant } from "../support/interface-adapters/language/scalars.js";
 import { Symbol as CompilerSymbol } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js";
 import { CheckFlagsOptionalParameter, CheckFlagsRestParameter } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/checkflags.js";
 import { SymbolFlagsOptional } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbolflags.js";
@@ -84,6 +86,23 @@ export function shapeQueries(checker: { value: Checker }, owners: CheckerScope):
     };
   }
   const api: TypeShapeQueries = {
+    getConstantValue(input) {
+      if (!input) return undefined;
+      const value = Checker.GetConstantValue(checker, nodes.require(input));
+      if (value instanceof NumericConstant) return value.$go$value.$value;
+      if (StringConstant.$is(value)) return toHostString(value.$go$value);
+      return undefined;
+    },
+    getReturnTypeOfSignature(input) {
+      const type = input && Checker.GetReturnTypeOfSignature(checker, signatures.require(input));
+      return type && types.publish(type);
+    },
+    couldContainTypeVariables(input) {
+      if (!input) return false;
+      const query = checker.value.couldContainTypeVariables;
+      if (!query) throw new Error("Compiler type variable query is unavailable");
+      return query(types.require(input));
+    },
     getNumericLiteralTypeValue(input) {
       if (!input) return undefined;
       const type = types.require(input);

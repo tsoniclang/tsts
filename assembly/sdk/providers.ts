@@ -8,7 +8,7 @@ import { ModuleKindNone, ModuleKindCommonJS } from "../modules/github.com/micros
 import { CaseSensitivity_PathKey } from "../modules/github.com/microsoft/!type!script/tsc/internal/tspath/path.js";
 import type { RootedFilePath } from "../modules/github.com/microsoft/!type!script/tsc/internal/tspath/rooted_path.js";
 import type { workspace } from "./project.js";
-import type { ExtensionDiagnostic, ExtensionDiagnosticWriter } from "./api.js";
+import type { ExtensionDiagnostic, ExtensionDiagnosticWriter, RequiredProviderModuleSpec } from "./api.js";
 import {
   TstsSourceProviderContractVersion, type ProviderDocument, type SourceDeclarationProvider,
   type ProviderModuleContext, type ProviderModuleResolution,
@@ -44,7 +44,28 @@ function moduleResolution(
   });
 }
 
-export function providerRegistry(project: ReturnType<typeof workspace>, fail: (code: number, message: string) => void) {
+function requiredPrefixes(requirements: readonly RequiredProviderModuleSpec[]) {
+  const contracts = new Map<string, RequiredProviderModuleSpec>();
+  for (const { specifierPrefix, providerId, message } of requirements) {
+    if (!specifierPrefix || typeof specifierPrefix !== "string"
+        || providerId !== undefined && (!providerId || typeof providerId !== "string")
+        || message !== undefined && typeof message !== "string") {
+      throw new TypeError("Invalid required module provider");
+    }
+    const prior = contracts.get(specifierPrefix);
+    if (prior && (prior.providerId !== providerId || prior.message !== message)) {
+      throw new TypeError("Conflicting provider requirements on " + specifierPrefix);
+    }
+    contracts.set(specifierPrefix, {
+      specifierPrefix, ...(providerId && { providerId }), ...(message !== undefined && { message }),
+    });
+  }
+  return [...contracts.values()].sort((left, right) => right.specifierPrefix.length - left.specifierPrefix.length);
+}
+
+export function providerRegistry(project: ReturnType<typeof workspace>, fail: (code: number, message: string) => void,
+  requirements: readonly RequiredProviderModuleSpec[]) {
+  const prefixes = requiredPrefixes(requirements);
   const providers = new Map<string, RegisteredProvider>();
   const documents = new Map<string, ProviderDocument>();
   const metadata = new WeakMap<ProviderDocument, ProviderVirtualCompilerMetadata>();
@@ -88,6 +109,15 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
       if (ownership.kind !== "owned") throw new Error("Invalid provider ownership");
       if (selected) throw new Error("Competing source providers for " + specifier);
       selected = registration;
+    }
+    const required = prefixes.find(item => specifier.startsWith(item.specifierPrefix));
+    if (required && !selected) {
+      fail(9000022, required.message ?? "Missing source provider for " + specifier);
+      return false;
+    }
+    if (required?.providerId && required.providerId !== selected?.provider.identity.id) {
+      fail(9000016, "Wrong source provider for " + specifier + "; required " + required.providerId);
+      return false;
     }
     return selected;
   }
@@ -201,6 +231,6 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
     register,
     metadata: (document: ProviderDocument) => metadata.get(document),
     document: (path: RootedFilePath) => documents.get(project.pathKey(path)),
-    resolver: () => providers.size ? (options: ResolverOptions) => new SourceResolver(NewResolver(options)) : undefined,
+    resolver: () => providers.size || prefixes.length ? (options: ResolverOptions) => new SourceResolver(NewResolver(options)) : undefined,
   };
 }

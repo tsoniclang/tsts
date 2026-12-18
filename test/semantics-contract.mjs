@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import {
-  checkProject, createSourceSemanticsExtension, sourceMarkerFactKey, sourcePrimitiveFactKey,
+  canonicalIdentityFactKey, checkProject, createSourceSemanticsExtension, sourceMarkerFactKey, sourcePrimitiveFactKey,
 } from "@tsoniclang/tsts";
 
 const module = {
@@ -13,6 +13,45 @@ const module = {
   ],
 };
 const plugin = createSourceSemanticsExtension({ modules: [module] });
+const bindings = checkProject({
+  currentDirectory: "/src", useCaseSensitiveFileNames: true, includeBundledLibraries: true,
+  rootFiles: ["/src/main.ts"], files: new Map([
+    ["/src/main.ts", [
+      'import type * as base from "./source";',
+      'import type { word as direct } from "./source";',
+      'import type { word as indirect } from "./barrel";',
+      'import type { word as foreign } from "./foreign";',
+      'type word = number;',
+      'export type T = [base.word, direct, indirect, foreign, word];',
+    ].join("\n")],
+    ["/src/barrel.ts", 'export type { word } from "./source";'],
+    ["/src/source.ts", 'export type word = number;'],
+    ["/src/foreign.ts", 'export type word = number;'],
+  ]),
+  compilerOptions: { module: "esnext", moduleResolution: "bundler", strict: true, lib: ["es5"] },
+  extensions: [createSourceSemanticsExtension({ modules: [{ moduleSpecifier: "./source", exports: [module.exports[2]] }] })],
+}).program;
+assert.deepEqual(bindings.diagnostics.map(item => item.message), []);
+assert.deepEqual(bindings.extensionDiagnostics.map(item => item.message), []);
+const references = [bindings.getSourceFile("/src/main.ts"), bindings.getSourceFile("/src/barrel.ts")];
+for (const node of references) bindings.ast.forEachChild(node, child => references.push(child));
+const role = node => bindings.sourceFacts.getFact(node, sourcePrimitiveFactKey)?.kind;
+const identity = node => bindings.sourceFacts.getFact(node, canonicalIdentityFactKey);
+const namespace = identity(references.find(bindings.ast.is.IsNamespaceImport));
+assert.equal(namespace?.kind, "module");
+const uses = references.filter(bindings.ast.is.IsTypeReferenceNode);
+assert.deepEqual(uses.map(role), ["int32", "int32", "int32", undefined, undefined]);
+for (const use of uses.slice(0, 3)) {
+  const selected = identity(use);
+  assert.equal(selected?.kind, "export");
+  assert.equal(selected.id, "./source::word");
+  assert.ok(selected.module === namespace.module && selected.symbol === identity(uses[0]).symbol);
+}
+assert.equal(identity(uses[3]), undefined);
+assert.equal(identity(uses[4]), undefined);
+assert.equal(role(bindings.ast.as.AsQualifiedName(bindings.ast.typeReferenceName(uses[0])).Right), "int32");
+assert.deepEqual(references.filter(bindings.ast.is.IsImportSpecifier).map(role), ["int32", "int32", undefined]);
+assert.deepEqual(references.filter(bindings.ast.is.IsExportSpecifier).map(role), ["int32"]);
 const combined = checkProject({
   currentDirectory: "/src", useCaseSensitiveFileNames: true, includeBundledLibraries: true,
   compilerOptions: { module: "esnext", moduleResolution: "bundler", strict: true, lib: ["es5"] },

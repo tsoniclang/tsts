@@ -137,7 +137,7 @@ export function recordCall(
         diagnostics.append({
           extensionId: sourceSemanticsExtensionId, extensionCode: "SOURCE_SEMANTICS_NON_STORAGE_ARGUMENT",
           numericCode: 9901101, category: "error", message: exportName + "(...) requires a storage expression.",
-          node: singleArgument, evidence,
+          nodeOrSpan: singleArgument, evidence,
         });
         return;
       }

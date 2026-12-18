@@ -1,10 +1,18 @@
-import type { CompilerExtension, Node, SourceMarkerFact, SourceProgramQueries, Symbol } from "./api.js";
+import type { CompilerExtension, ExtensionCanonicalIdentity, Node, SourceMarkerFact, SourceProgramQueries, Symbol } from "./api.js";
 import type {
   SourceCallMarkerDeclaration, SourcePrimitiveDeclaration, SourcePrimitiveFact, SourceSemanticsModule, SourceTypeMarkerDeclaration,
 } from "./declarations.js";
 import { defineExtensionFactKey } from "./facts.js";
 import { sourceSemanticsExtensionId } from "./operation-keys.js";
 import { recordCall, recordType } from "./source-operations.js";
+
+export const canonicalIdentityFactKey = defineExtensionFactKey<ExtensionCanonicalIdentity>({
+  extensionId: sourceSemanticsExtensionId,
+  name: "canonicalIdentity",
+  snapshot: identity => Object.freeze({ ...identity }),
+  equals: (left, right) => left.module === right.module && left.id === right.id
+    && (left.kind === "module" ? right.kind === "module" : right.kind === "export" && left.symbol === right.symbol),
+});
 
 export const sourcePrimitiveFactKey = defineExtensionFactKey<SourcePrimitiveFact>({
   extensionId: sourceSemanticsExtensionId,
@@ -95,11 +103,22 @@ export const createSourceSemanticsExtension = (
           if (!symbol || registered.get(symbol) === selected) continue;
           if (registered.has(symbol)) throw new Error("Conflicting module registrations: " + selected.moduleSpecifier);
           registered.set(symbol, selected);
+          const { moduleSpecifier, packageName, packageVersion, subpath = moduleSpecifier } = selected;
+          const owner = {
+            module: symbol, moduleSpecifier, subpath,
+            ...(packageName !== undefined && { packageName }),
+            ...(packageVersion !== undefined && { packageVersion }),
+          };
+          facts.set(symbol, canonicalIdentityFactKey, { ...owner, kind: "module", id: moduleSpecifier });
           const table = new Map(checker.getExportsOfModule(symbol).map(entry => [checker.getSymbolName(entry), entry]));
           for (const entry of selected.exports) {
             const exported = table.get(entry.exportName);
             const target = exported && checker.getAliasedSymbol(exported);
             if (!target) continue;
+            facts.set(target, canonicalIdentityFactKey, {
+              ...owner, kind: "export", symbol: target, exportName: entry.exportName,
+              id: moduleSpecifier + "::" + entry.exportName,
+            });
             if (entry.kind === "source-primitive") {
               const { primitive, runtimeBase, signed, width } = entry;
               facts.set(target, sourcePrimitiveFactKey, {
@@ -129,11 +148,17 @@ export const createSourceSemanticsExtension = (
         const structs: { node: Node; marker: SourceCallMarkerDeclaration }[] = [];
         visit(source, file, node => {
           const call = ast.is.IsCallExpression(node);
-          if (!call && !ast.is.IsTypeReferenceNode(node) && !ast.is.IsImportTypeNode(node)) return;
-          const name = call ? ast.callee(node) : ast.typeReferenceName(node);
+          const binding = ast.is.IsImportSpecifier(node) || ast.is.IsExportSpecifier(node) || ast.is.IsNamespaceImport(node);
+          if (!call && !binding && !ast.is.IsTypeReferenceNode(node) && !ast.is.IsImportTypeNode(node)) return;
+          const name = binding ? ast.name(node) : call ? ast.callee(node) : ast.typeReferenceName(node);
           const reference = name && checker.getSymbolAtLocation(name);
           const symbol = reference && checker.getAliasedSymbol(reference);
           if (!symbol || !name) return;
+          const identity = facts.get(symbol, canonicalIdentityFactKey);
+          if (identity) {
+            facts.set(node, canonicalIdentityFactKey, identity);
+            facts.set(name, canonicalIdentityFactKey, identity);
+          }
           if (call) {
             const marker = markers.get(symbol)?.call;
             if (!marker) return;
@@ -147,8 +172,10 @@ export const createSourceSemanticsExtension = (
             if (primitive) {
               facts.set(node, sourcePrimitiveFactKey, primitive);
               facts.set(name, sourcePrimitiveFactKey, primitive);
+              const part = ast.as.AsQualifiedName(name)?.Right;
+              if (part) facts.set(part, sourcePrimitiveFactKey, primitive);
             }
-            if (marker) {
+            if (!binding && marker) {
               facts.set(node, sourceMarkerFactKey, marker);
               facts.set(name, sourceMarkerFactKey, marker);
               recordType(ast, facts, node, name, marker);

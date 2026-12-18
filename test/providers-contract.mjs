@@ -138,18 +138,18 @@ assert.equal(positions.filter(position =>
 assert.equal(materialized[0].facts.set(main, providerVirtualDeclarationFactKey, fact), "sealed");
 const source = run([extension(provider)], { files: new Map([...files, [entry, 'import { little64 } from "@gotots/abi/layout.js"; const value: number = little64.label;']]) });
 assert.ok(source.diagnostics.some(item => item.code === 2322));
-assert.equal(source.sourceFacts, undefined);
+assert.throws(() => source.sourceFacts, /not published/);
 assert.throws(() => source.getProviderDocument(library), /source file/);
 
 function refused(change, expected, options) {
   const result = run([extension({ ...provider, ...change })], options);
-  assert.equal(result.sourceFacts, undefined);
+  assert.throws(() => result.sourceFacts, /not published/);
   assert.ok(result.extensionDiagnostics.some(issue => expected.test(issue.message)),
     JSON.stringify(result.extensionDiagnostics.map(item => item.message)));
 }
 const collision = run([extension(provider), extension({ ...provider, identity: { ...provider.identity, id: "other" } })]);
 assert.ok(collision.extensionDiagnostics.some(item => item.message.includes("Competing")));
-assert.equal(collision.sourceFacts, undefined);
+assert.throws(() => collision.sourceFacts, /not published/);
 refused({ identity: { ...provider.identity, extensionContractVersion: "wrong" } }, /Invalid or duplicate/);
 refused({ resolveModule: specifier => ({ ...provider.resolveModule(specifier), moduleSpecifier: "other" }) }, /Invalid provider resolution/);
 refused({ getDeclarationModel: (...args) => ({ ...provider.getDeclarationModel(...args), providerModuleId: "other" }) }, /module-identity/);
@@ -207,4 +207,14 @@ assert.deepEqual(family.variants.map(item => [item.sourceTypeArgumentCount, item
   [[0, "Task"], [1, "Task_1"]]);
 assert.ok(Object.isFrozen(family.variants) && family.variants.every(item => Object.isFrozen(item.declaration)));
 assert.equal(program.sourceFacts.getFact(group, providerTypeFamilyFactKey), undefined);
+const broad = { specifierPrefix: "@gotots/", providerId: "other" };
+const narrow = { specifierPrefix: "@gotots/abi/", providerId: "fixture" };
+const match = run([extension(provider)], { requiredProviderModules: [broad, narrow] });
+assert.deepEqual(match.extensionDiagnostics, []);
+assert.deepEqual(match.diagnostics.map(item => item.code), []);
+const foreign = run([extension(provider)], { requiredProviderModules: [broad] });
+assert.ok(foreign.extensionDiagnostics.some(item => item.numericCode === 9000016));
+assert.equal(foreign.getSourceFile(uri(layout)), undefined);
+assert.throws(() => foreign.sourceFacts, /not published/);
+assert.throws(() => run([], { requiredProviderModules: [broad, { ...broad, providerId: "fixture" }] }), /Conflicting provider/);
 console.log("source_providers=pass (shared physical and virtual checking, ABI layouts, type refs, exports, identity and refusal)");

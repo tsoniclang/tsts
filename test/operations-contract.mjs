@@ -155,6 +155,6 @@ for (const [sample, code] of [
 ]) {
   const bad = compile(sample);
   assert.deepEqual(bad.extensionDiagnostics.map(item => item.numericCode), [code]);
-  assert.equal(bad.sourceFacts, undefined);
+  assert.throws(() => bad.sourceFacts, /not published/);
 }
 console.log("TSTS operations: selected pointers, shape, attributes, references, flow and rejection passed");

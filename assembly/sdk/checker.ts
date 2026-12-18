@@ -1,4 +1,5 @@
 import type { Location } from "@tsonic/typescript-runtime";
+import { flowReader } from "./flow.js";
 import { memberReader } from "./members.js";
 import { callReader } from "./calls.js";
 import { fromHostString, toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
@@ -21,7 +22,7 @@ import { collect, scope } from "./references.js";
 import type { syntaxReader } from "./syntax.js";
 import type {
   TypeCheckerQueries as Queries, Node as PublicNode,
-  Signature as PublicSignature, StorageSelection, Symbol, Type as PublicType,
+  Signature as PublicSignature, ResolvedSourceStorageInfo, Symbol, Type as PublicType,
 } from "./api.js";
 
 export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<typeof syntaxReader>["nodes"], checked: boolean) {
@@ -29,6 +30,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
   const signatures = scope<Location<Signature>, PublicSignature>("signature");
   const types = scope<Location<Type>, PublicType>("type");
   const owners = { nodes, types, symbols, signatures };
+  const typeShape = shapeQueries(checker, owners);
 
   function resolveAlias(symbol: Location<CompilerSymbol>) {
     return (CompilerSymbol.Flags(symbol) & SymbolFlagsAlias) !== 0
@@ -37,7 +39,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
   }
 
   const members = memberReader(checker, owners, checked, resolveAlias);
-  function getResolvedStorageInfo(input: PublicNode | undefined): StorageSelection | undefined {
+  function getResolvedStorageInfo(input: PublicNode | undefined): ResolvedSourceStorageInfo | undefined {
     if (!input || !checked) return undefined;
     const node = SkipOuterExpressions(nodes.require(input),
       OEKAll & ~(OEKExpressionsWithTypeArguments | OEKPartiallyEmittedExpressions));
@@ -93,10 +95,9 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       const symbol = input && Signature.ThisParameter(signatures.require(input));
       return symbol && symbols.publish(symbol);
     },
-    getReturnTypeOfSignature(input) {
-      const type = input && Checker.GetReturnTypeOfSignature(checker, signatures.require(input));
-      return type && types.publish(type);
-    },
+    getReturnTypeOfSignature: typeShape.getReturnTypeOfSignature,
+    getConstructSignaturesOfType: typeShape.getConstructSignatures,
+    getConstantValue: typeShape.getConstantValue,
     getModuleSymbolFromSpecifier(input) {
       const specifier = input && nodes.require(input);
       if (!specifier || !IsStringOrNumericLiteralLike(specifier)) return undefined;
@@ -161,7 +162,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       return type && types.publish(type);
     },
     getSignatureDeclaration(input) {
-      const declaration = Signature.Declaration(signatures.require(input));
+      const declaration = input && Signature.Declaration(signatures.require(input));
       return declaration && nodes.publish(declaration);
     },
     getTypeAtLocation(input) {
@@ -194,10 +195,11 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     },
     getResolvedCallInfo: callReader(checker, owners, resolveAlias, checked),
     ...members,
+    ...flowReader(checker, owners, checked),
   };
   return {
     queries: Object.freeze(queries),
-    typeShape: shapeQueries(checker, owners),
+    typeShape,
     owns: (reference: object) => nodes.owns(reference) || symbols.owns(reference)
       || signatures.owns(reference) || types.owns(reference),
   };

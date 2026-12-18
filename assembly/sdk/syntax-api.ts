@@ -69,9 +69,12 @@ export interface SyntaxQueries {
   operatorKindName(node: Node | undefined): string | undefined;
   variableDeclarationKind(node: Node | undefined): DeclarationKind | undefined;
   isConstAssertion(node: Node | undefined): boolean;
-  heritageElements(node: Node | undefined, relation: "extends" | "implements"): readonly Node[];
+  extendsHeritageElements(node: Node | undefined): readonly Node[];
+  implementsHeritageElements(node: Node | undefined): readonly Node[];
+  isTypeOnlyImportDeclaration(node: Node | undefined): boolean;
+  isTypeOnlyImportOrExportDeclaration(node: Node | undefined): boolean;
   getSourceFile(node: Node | undefined): SourceFile | undefined;
-  getPath(file: SourceFile): string;
+  getPath(file: SourceFile | undefined): string;
   pos(node: Node): number;
   end(node: Node): number;
   forEachChildUntil(node: Node | undefined, stop: (child: Node) => boolean): boolean;

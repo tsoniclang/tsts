@@ -8,7 +8,10 @@ import { $goInterfaceAdapter$PointerTo_Named_ast$SourceFile as FileName } from "
 import { Node, SourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import { IsExportDeclaration, IsImportDeclaration, IsImportTypeNode, IsLiteralTypeNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode, IsStringLiteralLike } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
-import { Diagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
+import { publishDiagnostic } from "./diagnostics.js";
+export { formatDiagnostics } from "./diagnostics.js";
+export { getBundledLibraryClosure } from "./libraries.js";
+export { transpileModule, transpileDeclaration } from "./transpile.js";
 import { TSTrue } from "../modules/github.com/microsoft/!type!script/tsc/internal/core/tristate.js";
 import { NewCompilerHost } from "../modules/github.com/microsoft/!type!script/tsc/internal/compiler/host.js";
 import {
@@ -19,10 +22,11 @@ import { ResolvedModule } from "../modules/github.com/microsoft/!type!script/tsc
 import { checkerQueries } from "./checker.js";
 import { workspace } from "./project.js";
 import { collect } from "./references.js";
-import { fileNode, syntaxReader } from "./syntax.js";
+import { syntaxReader } from "./syntax.js";
 import { registerCheckedTree } from "./target.js";
 
 export { createTargetAst } from "./target.js";
+export * from "./syntax-kinds.js";
 export {
   argumentPassingFactKey,
   sourceSemanticsExtensionId,
@@ -38,38 +42,23 @@ export {
   flowStateFactKey,
 } from "./operation-keys.js";
 export { defaultTargetAstEncodingLimits, TargetAstEncodingError } from "./print-budget.js";
-import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
+import type { checkProject as Check, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
 import { prepareExtensions } from "./extensions.js";
 export { TstsSourceProviderContractVersion } from "./provider-api.js";
 export { providerTypeFamilyFactKey, providerVirtualDeclarationFactKey } from "./provider-facts.js";
 export { defineExtensionFactKey } from "./facts.js";
 export {
-  createSourceSemanticsExtension, sourcePrimitive, sourcePrimitiveFactKey, sourceMarkerFactKey,
+  canonicalIdentityFactKey, createSourceSemanticsExtension, sourcePrimitive, sourcePrimitiveFactKey, sourceMarkerFactKey,
 } from "./semantics.js";
-import { sameLocation, type Location } from "@tsonic/typescript-runtime";
+import { sameLocation } from "@tsonic/typescript-runtime";
 
 export const checkProject: typeof Check = input => {
   if ("extensionHostOptions" in input) throw new TypeError("Register extensions directly on the checked project");
   const project = workspace(input);
-  const { config, errors } = project.parse();
+  const { config, errors } = project.parse(input);
   const tree = syntaxReader();
-  const { ast, files, nodes, root, position } = tree;
-
-  function diagnostic(issue: Location<Diagnostic>): Issue {
-    const file = Diagnostic.File(issue);
-    const pos = Diagnostic.Pos(issue);
-    const end = Diagnostic.End(issue);
-    return {
-      category: Diagnostic.Category(issue),
-      code: Diagnostic.Code(issue),
-      message: toHostString(Diagnostic.String(issue)),
-      chain: collect(Diagnostic.MessageChain(issue)).map(diagnostic),
-      related: collect(Diagnostic.RelatedInformation(issue)).map(diagnostic),
-      file: file && nodes.publish(fileNode(file)),
-      fileName: file && toHostString(SourceFile.FileName(file).AsString()),
-      loc: file ? { pos: position(file, pos), end: position(file, end) } : { pos, end },
-    };
-  }
+  const { ast, files, nodes, root } = tree;
+  const diagnostic = publishDiagnostic(tree);
 
   if (!config) return { kind: "invalid-config", diagnostics: collect(errors).map(diagnostic), extensionDiagnostics: [] };
   project.selectLibraries(config);
@@ -77,9 +66,9 @@ export const checkProject: typeof Check = input => {
   const options = ProgramConfig.$zero();
   options.SingleThreaded = TSTrue;
   options.Config = config;
-  const scope = input.extensions?.length ? prepareExtensions(input.extensions, project, nodes) : undefined;
+  const scope = prepareExtensions(input.extensions ?? [], project, nodes, input.requiredProviderModules ?? []);
   const factories = ProgramFactories.$zero();
-  factories.CreateModuleResolver = scope?.providers.resolver();
+  factories.CreateModuleResolver = scope.providers.resolver();
   const context = Context.$from(Background());
   const [program, failure] = NewProgram(context,
     new ProgramOptions(options, new ProgramHosts(host, undefined), factories));
@@ -130,7 +119,7 @@ export const checkProject: typeof Check = input => {
     containsSourceFile: files.owns,
     getProviderDocument(file) {
       const sourceFile = Node.AsSourceFile(files.require(file));
-      return sourceFile && scope?.providers.document(SourceFile.FileName(sourceFile));
+      return sourceFile && scope.providers.document(SourceFile.FileName(sourceFile));
     },
     getSourceFileQueries(sourceFile) {
       if (!files.owns(sourceFile)) throw new TypeError("Expected an exact source file from this program");
@@ -155,12 +144,17 @@ export const checkProject: typeof Check = input => {
       return file && root(file);
     },
   };
-  const extensions = scope?.complete(Object.freeze({ ...source, getSourceFiles: () => sourceFiles }), owns, checkedTypes)
-    ?? { extensionDiagnostics: [] };
-  const checked = { ...source, sourceFiles, diagnostics, checkingEnabled, ...extensions };
+  const extensions = scope.complete(Object.freeze({ ...source, getSourceFiles: () => sourceFiles }), owns, checkedTypes);
+  const checked = {
+    ...source, sourceFiles, diagnostics, checkingEnabled, extensionDiagnostics: extensions.extensionDiagnostics,
+    get sourceFacts() {
+      if (!extensions.sourceFacts) throw new Error("Source facts were not published");
+      return extensions.sourceFacts;
+    },
+  };
   if (checkedTypes
       && !extensions.extensionDiagnostics.some(issue => issue.category === "error")) {
-    registerCheckedTree(checked, tree);
+    registerCheckedTree(tree);
   }
   return { kind: "program", program: checked };
 };

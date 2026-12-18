@@ -7,6 +7,7 @@ import * as flags from "../modules/github.com/microsoft/!type!script/tsc/interna
 import { NodeFlagsBlockScoped, NodeFlagsNone } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/nodeflags.js";
 import {
   GetCombinedNodeFlags, GetHeritageElements, GetSourceFileOfNode, HasModifier,
+  IsTypeOnlyImportDeclaration, IsTypeOnlyImportOrExportDeclaration,
   IsConstAssertion, IsVarAwaitUsing, IsVarConst, IsVarLet, IsVarUsing,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import type { Node as PublicNode, SourceFile as PublicFile } from "./api.js";
@@ -74,15 +75,15 @@ export function syntaxQueries(options: {
     hasModifier: (node, mask) => !!node && HasModifier(nodes.require(node), mask),
     hasModifierKind: (node, name) => !!node && HasModifier(nodes.require(node), modifiers[name]),
     isConstAssertion: node => !!node && IsConstAssertion(nodes.require(node)),
-    heritageElements(node, relation) {
-      return node ? collect(GetHeritageElements(nodes.require(node),
-        relation === "extends" ? kind.KindExtendsKeyword : kind.KindImplementsKeyword)).map(nodes.publish) : [];
-    },
+    extendsHeritageElements: list(node => GetHeritageElements(node, kind.KindExtendsKeyword)),
+    implementsHeritageElements: list(node => GetHeritageElements(node, kind.KindImplementsKeyword)),
+    isTypeOnlyImportDeclaration: input => !!input && IsTypeOnlyImportDeclaration(nodes.require(input)),
+    isTypeOnlyImportOrExportDeclaration: input => !!input && IsTypeOnlyImportOrExportDeclaration(nodes.require(input)),
     getSourceFile(node) {
       const file = node && GetSourceFileOfNode(nodes.require(node));
       return file && root(file);
     },
-    getPath: file => toHostString(SourceFile.PathKey(sourceFile(file)).$value),
+    getPath: file => file ? toHostString(SourceFile.PathKey(sourceFile(file)).$value) : "",
     pos: node => Node.Pos(nodes.require(node)),
     end: node => Node.End(nodes.require(node)),
     forEachChildUntil,

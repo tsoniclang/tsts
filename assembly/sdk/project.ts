@@ -16,7 +16,7 @@ import { $goInterfaceAdapter$string as StringArgument } from "../support/interfa
 import { fromHostString, toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
 import { RuntimeSlice } from "@gotots/runtime/slice.js";
 import { WrapFS, LibPath } from "../modules/github.com/microsoft/!type!script/tsc/internal/bundled/bundled.js";
-import { CaseInsensitive, CaseSensitive, CaseSensitivity_PathKey } from "../modules/github.com/microsoft/!type!script/tsc/internal/tspath/path.js";
+import { CaseInsensitive, CaseSensitive, CaseSensitivity_PathKey, type CaseSensitivity } from "../modules/github.com/microsoft/!type!script/tsc/internal/tspath/path.js";
 import {
   RootedDirectoryPathFromAbsolute, RootedFilePath, ToRootedFilePath, type RootedPath,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/tspath/rooted_path.js";
@@ -27,13 +27,28 @@ import {
   ParseConfigFileTextToJson, convertCompilerOptionsFromJsonWorker,
   GetParsedCommandLineOfConfigFile, NewDefaultParseConfigHost,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/tsconfigparsing.js";
-import type { Project } from "./api.js";
+import type { Project, TranspileOptions } from "./api.js";
+import { ParseCommandLine } from "../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/commandlineparser.js";
+
+export function compilerOptions(
+  settings: NonNullable<TranspileOptions["compilerOptions"]>,
+  cwd: ReturnType<typeof RootedDirectoryPathFromAbsolute>, sensitivity: CaseSensitivity,
+) {
+  const empty = new RootedFilePath(GoString.empty);
+  const [options, invalid] = ParseConfigFileTextToJson(
+    empty, CaseSensitivity_PathKey(sensitivity, empty.AsPath()), fromHostString(JSON.stringify(settings)),
+  );
+  if (invalid.length) return { invalid };
+  const [parsed, errors] = convertCompilerOptionsFromJsonWorker(options, cwd, empty);
+  return { selected: parsed?.value.CompilerOptions, errors };
+}
 
 function readOnly(): never {
   throw new Error("Checking a source project must not modify its file system");
 }
 
-export function workspace(input: Project) {
+export function workspace(input: Pick<Project,
+  "currentDirectory" | "useCaseSensitiveFileNames" | "files" | "includeBundledLibraries" | "selectedLibraries">) {
   const cwd = RootedDirectoryPathFromAbsolute(fromHostString(input.currentDirectory));
   const sensitivity = input.useCaseSensitiveFileNames ? CaseSensitive : CaseInsensitive;
   const key = (path: RootedPath) => CaseSensitivity_PathKey(sensitivity, path).$value.text();
@@ -119,21 +134,26 @@ export function workspace(input: Project) {
   const memory = Wrap(undefined, operations);
   const fs = input.includeBundledLibraries ? WrapFS(memory) : memory;
 
-  function parse() {
+  function parse(input: Project) {
+    if (input.commandLine !== undefined) {
+      if (input.rootFiles !== undefined || input.compilerOptions !== undefined || input.configFileName !== undefined) {
+        throw new TypeError("A project command line cannot be combined with roots or configuration");
+      }
+      const config = ParseCommandLine(RuntimeSlice.literal(input.commandLine.map(arg => fromHostString(arg))), fs, cwd);
+      if (!config) throw new Error("The compiler did not parse the command line");
+      return { config: config.Errors.length ? undefined : config, errors: config.Errors };
+    }
     if (input.configFileName !== undefined) {
       const [config, errors] = GetParsedCommandLineOfConfigFile(
         resolve(input.configFileName), undefined, undefined, NewDefaultParseConfigHost(fs), undefined,
       );
       return { config, errors };
     }
-    const empty = new RootedFilePath(GoString.empty);
-    const [options, invalid] = ParseConfigFileTextToJson(
-      empty, CaseSensitivity_PathKey(sensitivity, empty.AsPath()), fromHostString(JSON.stringify(input.compilerOptions)),
-    );
-    if (invalid.length) return { config: undefined, errors: invalid };
-    const [parsed, errors] = convertCompilerOptionsFromJsonWorker(options, cwd, empty);
+    const parsed = compilerOptions(input.compilerOptions, cwd, sensitivity);
+    if (parsed.invalid) return { config: undefined, errors: parsed.invalid };
+    const { selected, errors } = parsed;
     const roots = RuntimeSlice.literal(input.rootFiles.map(name => resolve(name).AsString()));
-    const config = NewParsedCommandLine(parsed?.value.CompilerOptions, roots, RuntimeSlice.nil(), cwd, sensitivity);
+    const config = NewParsedCommandLine(selected, roots, RuntimeSlice.nil(), cwd, sensitivity);
     if (!config) throw new Error("The compiler did not create a command line");
     config.Errors = errors;
     return { config, errors };
@@ -177,6 +197,6 @@ export function workspace(input: Project) {
     }
     return result;
   }
-  return { fs, libraries, resolve, parse, install, sensitivity,
+  return { fs, libraries, resolve, parse, install, sensitivity, cwd,
     pathKey: (path: RootedFilePath) => key(path.AsPath()), selectLibraries, missingReferences };
 }

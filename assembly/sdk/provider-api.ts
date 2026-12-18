@@ -1,6 +1,6 @@
 import type { ExtensionDiagnostic, Node, Symbol } from "./api.js";
 import type { ExtensionFactKey, SourceAnalysisFactAccess } from "./extension-api.js";
-import type { ExtensionEvidence, ProviderDeclarationModel, SourcePrimitiveKind } from "./declarations.js";
+import type { ExtensionEvidence, ProviderDeclarationModel, ProviderWellKnownSymbolName, SourcePrimitiveKind } from "./declarations.js";
 
 export const TstsSourceProviderContractVersion = "tsts.source-provider.2";
 
@@ -52,17 +52,36 @@ export interface ProviderDocument extends ProviderModuleResolution {
   readonly sourceText: string;
 }
 
-export interface ProviderVirtualDeclarationFact {
+export interface RequiredProviderModuleSpec {
+  readonly specifierPrefix: string;
+  readonly providerId?: string;
+  readonly message?: string;
+}
+
+export type ProviderMemberKey =
+  | { readonly kind: "property-key"; readonly name: string }
+  | { readonly kind: "well-known-symbol"; readonly name: ProviderWellKnownSymbolName };
+
+export interface ProviderDeclarationIdentity {
   readonly providerId: string;
-  readonly providerVersion: string;
+  readonly providerVersion?: string;
   readonly providerModuleId: string;
   readonly moduleSpecifier: string;
-  readonly artifactFileName: string;
-  readonly exportName: string;
-  readonly exportId: string;
+  readonly artifactFileName?: string;
+  readonly exportName?: string;
+  readonly exportId?: string;
+  readonly memberName?: string;
+  readonly memberKey?: ProviderMemberKey;
   readonly memberId?: string;
   readonly memberStatic?: boolean;
   readonly signatureId?: string;
+}
+
+export interface ProviderVirtualDeclarationFact extends ProviderDeclarationIdentity {
+  readonly providerVersion: string;
+  readonly artifactFileName: string;
+  readonly exportName: string;
+  readonly exportId: string;
 }
 
 export interface ProviderExportMaterializationContext {

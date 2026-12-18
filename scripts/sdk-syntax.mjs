@@ -93,13 +93,17 @@ function syntaxViews(schema) {
     '  const views: SyntaxViews = {',
   ];
   for (const name of selected) {
+    if (name === "DefaultClause") continue;
+    const clause = name === "CaseClause";
+    const view = clause ? "CaseOrDefaultClause" : name;
     const definition = schema.nodes.definitions[name];
     const fields = definition.members.filter(member => !member.goOnly);
-    contracts.push("    As" + name + "(input: Node | undefined): {", "      readonly node: Node;");
+    contracts.push("    As" + view + "(input: Node | undefined): {", "      readonly node: Node;");
     readers.push(
-      "    As" + name + "(input) {",
-      "      if (!input || !(" + testFor(name) + ")) return undefined;",
+      "    As" + view + "(input) {",
+      "      if (!input || !(" + (clause ? "is.IsCaseClause(input) || is.IsDefaultClause(input)" : testFor(name)) + ")) return undefined;",
       "      const node = nodes.require(input);",
+      clause ? "      const record = is.IsCaseClause(input) ? Node.AsCaseClause(node) : Node.AsDefaultClause(node);" :
       "      const record = Node.As" + name + "(node)" + (addressable.has(name) ? "?.value" : "") + ";",
       '      if (!record) throw new Error("Missing ' + name + ' storage");',
       "      return { node: input,",
@@ -107,7 +111,9 @@ function syntaxViews(schema) {
     for (const field of fields) {
       const definitionField = storage(schema, definition, field);
       contracts.push("      readonly " + field.name + ": " + definitionField.type + ";");
-      readers.push("        get " + field.name + "() { return " + definitionField.read + "; },");
+      const read = clause && field.name === "Expression"
+        ? '"Expression" in record ? ' + definitionField.read + ' : undefined' : definitionField.read;
+      readers.push("        get " + field.name + "() { return " + read + "; },");
     }
     contracts.push("    } | undefined;");
     readers.push("      };", "    },");
@@ -120,7 +126,7 @@ function syntaxViews(schema) {
 const creations = `
   ArrayLiteralExpression ArrowFunction AsExpression BigIntLiteral BinaryExpression Block CallExpression
   ClassDeclaration ComputedPropertyName ConditionalExpression ConstructorDeclaration
-  ElementAccessExpression ExportDeclaration ExportSpecifier ExpressionStatement
+  ElementAccessExpression EmptyStatement ExportDeclaration ExportSpecifier ExpressionStatement
   ExpressionWithTypeArguments FunctionDeclaration FunctionTypeNode GetAccessorDeclaration Identifier
   IfStatement ImportClause ImportDeclaration ImportSpecifier IndexedAccessTypeNode IntersectionTypeNode
   KeywordExpression KeywordTypeNode LiteralTypeNode MethodDeclaration NamedExports NamedImports
@@ -172,7 +178,7 @@ function factoryMethods(schema) {
   ];
   function emit(name, update) {
     const definition = schema.nodes.definitions[name];
-    const fields = definition.members.filter(member => !member.goOnly && !member.noFactory)
+    const fields = (definition.members ?? []).filter(member => !member.goOnly && !member.noFactory)
       .map(member => factoryField(schema, definition, member));
     if (update) fields.unshift({ typed: "input: Node", parameter: "input", value: "Node.As" + name + "(scope.node(input))" });
     const method = (update ? "update" : "create") + name;
@@ -197,9 +203,28 @@ function factoryMethods(schema) {
   return { "syntax-factory-api.ts": contracts.join("\n"), "syntax-factory.ts": implementation.join("\n") };
 }
 
+function syntaxKinds(schema) {
+  const kinds = schema.kinds.elements.filter(entry => typeof entry === "string").map(name => "Kind" + name);
+  return {
+    "syntax-kinds-api.ts": [
+      "export type Kind = number;",
+      ...kinds.map(kind => "export declare const " + kind + ": Kind;"),
+      "export declare const NodeFlagsConst: number;",
+      "",
+    ].join("\n"),
+    "syntax-kinds.ts": [
+      "export {",
+      ...kinds.map(kind => "  " + kind + ","),
+      '} from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/kind_generated.js";',
+      'export { NodeFlagsConst } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/nodeflags.js";',
+      "",
+    ].join("\n"),
+  };
+}
+
 export async function writeSdkSyntax(root, target) {
   const schema = JSON.parse(await readFile(join(root, compilerSource.repository, "tools/scripts/tsc/ast.json"), "utf8"));
-  const sources = { ...syntaxViews(schema), ...factoryMethods(schema) };
+  const sources = { ...syntaxKinds(schema), ...syntaxViews(schema), ...factoryMethods(schema) };
   const paths = [];
   for (const [name, content] of Object.entries(sources)) {
     const path = "sdk/" + name;

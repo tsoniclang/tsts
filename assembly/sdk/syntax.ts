@@ -3,7 +3,7 @@ import { propertyLocation, type Location } from "@tsonic/typescript-runtime";
 import { collect, scope } from "./references.js";
 import { Node, SourceFile, Visitor } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import * as syntax from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
-import { GetSourceFileOfNode, SkipParentheses } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
+import { GetSourceFileOfNode, NodeIsSynthesized, SkipParentheses } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { PositionMap } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/positionmap.js";
 import { GetTokenPosOfNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/scanner/scanner.js";
 import type { AstReader, Node as PublicNode, SourceFile as PublicFile } from "./api.js";
@@ -45,7 +45,7 @@ export function syntaxReader() {
   const ast: AstReader = {
     ...syntaxQueries({ nodes, lists, root, sourceFile }),
     parent(node) {
-      const parent = nodes.require(node).value.Parent;
+      const parent = node && nodes.require(node).value.Parent;
       return parent && nodes.publish(parent);
     },
     forEachChild(node, visit) {
@@ -79,10 +79,10 @@ export function syntaxReader() {
       return expression && nodes.publish(expression);
     },
     authoredRange(input) {
-      if (!input) return { kind: "unavailable" };
+      if (!input) return { kind: "synthetic" };
       const node = nodes.require(input);
       const file = GetSourceFileOfNode(node);
-      if (!file || Node.Pos(node) < 0) return { kind: "unavailable" };
+      if (!file || NodeIsSynthesized(node)) return { kind: "synthetic" };
       const start = GetTokenPosOfNode(node, file, false);
       return { kind: "authored", start: position(file, start), end: position(file, Node.End(node)) };
     },

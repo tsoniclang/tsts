@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { KindSourceFile, KindIdentifier, NodeFlagsConst } from "@tsoniclang/tsts";
 import { checkProject, createTargetAst, defaultTargetAstEncodingLimits, TargetAstEncodingError } from "@tsoniclang/tsts";
 
 function compile(text, options = {}) {
@@ -22,12 +23,17 @@ function program(text) {
 const source = 'export const café = "🪶"; export function get() { return café; }';
 const checked = program(source);
 const file = checked.getSourceFile("/work/index.ts");
-const target = createTargetAst(checked);
+assert.throws(() => createTargetAst(checked), /exact/);
+const target = createTargetAst(checked.ast);
+assert.equal(checked.ast.kind(file), KindSourceFile);
+const declarationList = checked.ast.as.AsVariableStatement(checked.ast.as.AsSourceFile(file).Statements.Nodes[0]).DeclarationList;
+assert.ok(checked.ast.as.AsVariableDeclarationList(declarationList).Flags & NodeFlagsConst);
 const unchanged = target.transform(file, (_source, updated) => updated);
 assert.ok(unchanged === file);
 let name;
 const result = target.transform(file, (original, updated, factory) => {
   if (!checked.ast.is.IsIdentifier(original) || checked.ast.text(original) !== "café") return updated;
+  assert.equal(checked.ast.kind(original), KindIdentifier);
   name = factory.createIdentifier("rewritten");
   return name;
 });
@@ -55,10 +61,10 @@ assert.match(text, /const rewritten/);
 assert.match(text, /return rewritten/);
 program(text);
 
-assert.throws(() => createTargetAst({ ...checked }), /exact/);
-assert.throws(() => createTargetAst(compile("missing;")), /checked/);
-assert.throws(() => createTargetAst(compile(source, { noCheck: true })), /checked/);
-assert.throws(() => createTargetAst(checked).encode(result), /exact/);
+assert.throws(() => createTargetAst({ ...checked.ast }), /exact/);
+assert.throws(() => createTargetAst(compile("missing;").ast), /checked/);
+assert.throws(() => createTargetAst(compile(source, { noCheck: true }).ast), /checked/);
+assert.throws(() => createTargetAst(checked.ast).encode(result), /exact/);
 assert.throws(() => target.transform(file, (node, updated) => node === file ? name : updated), /source file/);
 assert.throws(() => target.transform(file, (node, updated) => node === file ? undefined : updated), /source file/);
 let escaped;
@@ -83,7 +89,7 @@ const literals = program([
   'export const value = [1n, /hello/u, `raw`, `α${3}β${4}ω`];',
   'export function f(n: number) { switch (n) { case 1: return "a"; default: return "b"; } }',
 ].join("\n"));
-const syntax = createTargetAst(literals);
+const syntax = createTargetAst(literals.ast);
 const other = literals.getSourceFile("/work/index.ts");
 assert.throws(() => syntax.transform(other, () => name), /exact/);
 assert.throws(() => syntax.encode(other, { ...defaultTargetAstEncodingLimits, maximumStructuredBytes: 1 }), /structured-data/);
@@ -113,7 +119,7 @@ assert.equal(call.TypeArguments.Nodes.length, 1);
 assert.equal(typed.ast.text(call.Arguments.Nodes[0]), "41");
 assert.ok(typed.ast.getSourceFile(call.Expression) === original);
 assert.ok(typed.ast.arguments(invocation)[0] === call.Arguments.Nodes[0]);
-const lowering = createTargetAst(typed);
+const lowering = createTargetAst(typed.ast);
 const library = typed.sourceFiles.find(item => item !== original);
 const foreign = typed.ast.as.AsSourceFile(library).Statements;
 const lowered = lowering.transform(original, (input, updated, factory) => {

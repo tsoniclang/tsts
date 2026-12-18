@@ -41,7 +41,7 @@ export function recordPointerCall(
   const pointeeType = selectedTypeArguments[count - 1];
   if (selectedTypeArguments.length !== count || !pointeeType) {
     diagnostics.append({
-      extensionId: sourceSemanticsExtensionId, numericCode: 9901103, category: "error", node: call, evidence,
+      extensionId: sourceSemanticsExtensionId, numericCode: 9901103, category: "error", nodeOrSpan: call, evidence,
       extensionCode: "SOURCE_SEMANTICS_POINTER_TYPE_EVIDENCE_MISSING",
       message: marker.exportName + "(...) requires " + count + " exact selected pointer type argument" + (count === 1 ? "." : "s."),
     });
@@ -56,7 +56,7 @@ export function recordPointerCall(
       const storage = checker.getResolvedStorageInfo(first.expression);
       if (!storage?.writable) {
         diagnostics.append({
-          extensionId: sourceSemanticsExtensionId, numericCode: 9901102, category: "error", node: first.expression,
+          extensionId: sourceSemanticsExtensionId, numericCode: 9901102, category: "error", nodeOrSpan: first.expression,
           evidence, extensionCode: "SOURCE_SEMANTICS_WRITABLE_STORAGE_REQUIRED",
           message: marker.exportName + "(...) requires writable storage.",
         });

@@ -3,27 +3,28 @@ import { NewNodeFactory, Node, NodeFactoryHooks } from "../modules/github.com/mi
 import { IsSourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { NewNodeVisitor, NodeVisitor, NodeVisitorHooks } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/visitor.js";
-import type { CheckedSourceProgram, Node as PublicNode, SourceFile } from "./api.js";
+import type { AstReader, Node as PublicNode, SourceFile } from "./api.js";
 import type { TargetAst } from "./target-api.js";
 import { syntaxReader, type NodeRef } from "./syntax.js";
 import { encodeFile } from "./print-encoding.js";
 
 type Tree = ReturnType<typeof syntaxReader>;
-const checkedTrees = new WeakMap<CheckedSourceProgram, Tree>();
+const checkedTrees = new WeakMap<AstReader, Tree>();
 
-export function registerCheckedTree(program: CheckedSourceProgram, tree: Tree): void {
-  checkedTrees.set(program, tree);
+export function registerCheckedTree(tree: Tree): void {
+  checkedTrees.set(tree.ast, tree);
 }
 
-export const createTargetAst = (program: CheckedSourceProgram): TargetAst => {
-  const registered = checkedTrees.get(program);
-  if (!registered) throw new TypeError("Expected an exact successfully checked program");
+export const createTargetAst = (ast: AstReader): TargetAst => {
+  const registered = checkedTrees.get(ast);
+  if (!registered) throw new TypeError("Expected an exact successfully checked syntax reader");
   const source = registered;
   const target = syntaxReader();
   const origins = new WeakMap<PublicNode, NodeRef>();
   const origin = (file: SourceFile) => origins.get(file) ?? source.files.require(file);
   const current = (file: SourceFile) => target.files.owns(file) ? target.files.require(file) : source.files.require(file);
   const api: TargetAst = {
+    ast: target.ast,
     transform(file, rewrite) {
       const root = current(file);
       const original = origin(file);

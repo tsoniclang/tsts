@@ -1,12 +1,14 @@
 import type {
   CompilerExtension, ExtensionDiagnostic, ExtensionDiagnosticWriter, ExtensionInitializeContext, SourceAnalysisContext,
-  SourceProgramQueries,
+  RequiredProviderModuleSpec, SourceProgramQueries,
 } from "./api.js";
 import { providerRegistry } from "./providers.js";
 import { materializeExports, providerOwner } from "./provider-facts.js";
 import type { syntaxReader } from "./syntax.js";
 import type { workspace } from "./project.js";
 import { factStore, snapshotEvidence } from "./facts.js";
+import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
+import { IsSourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 
 function planExtensions(plugins: readonly CompilerExtension[], fail: (code: number, message: string) => void) {
   const pending = new Map<string, CompilerExtension>();
@@ -78,6 +80,7 @@ function planExtensions(plugins: readonly CompilerExtension[], fail: (code: numb
 
 export function prepareExtensions(
   plugins: readonly CompilerExtension[], project: ReturnType<typeof workspace>, nodes: ReturnType<typeof syntaxReader>["nodes"],
+  requirements: readonly RequiredProviderModuleSpec[],
 ) {
   const issues: ExtensionDiagnostic[] = [];
   let failed = false;
@@ -88,7 +91,8 @@ export function prepareExtensions(
     }));
   }
   const ordered = planExtensions(plugins, fail);
-  const providers = providerRegistry(project, fail);
+  const providers = providerRegistry(project, fail, requirements);
+  const ranges = [...ordered.values()].flatMap(owner => owner.identity.diagnosticRange ?? []);
   let owns: (subject: object) => boolean = () => false;
   const store = factStore(subject => owns(subject), name => providers.document(project.resolve(name)));
 
@@ -101,24 +105,39 @@ export function prepareExtensions(
     const diagnostics: ExtensionDiagnosticWriter = {
       append(issue) {
         if (!open) throw new Error("Diagnostic writer is closed");
-        const { extensionId, numericCode, extensionCode, message, category, node, evidence } = issue;
+        const { extensionId, numericCode, extensionCode, message, category, nodeOrSpan, publicCode, identity, evidence } = issue;
         if (extensionId !== id) {
           fail(9000031, "Diagnostic writer does not own " + extensionId);
           return false;
         }
-        if (!Number.isSafeInteger(numericCode) || !diagnosticRange
-            || numericCode < diagnosticRange.start || numericCode > diagnosticRange.end) {
+        if (!Number.isSafeInteger(numericCode) || numericCode <= 0 || (numericCode >= 9000000 && numericCode < 9100000)
+            || (diagnosticRange ? numericCode < diagnosticRange.start || numericCode > diagnosticRange.end
+              : ranges.some(range => numericCode >= range.start && numericCode <= range.end))) {
           fail(9000028, "Diagnostic is outside the range of " + id);
           return false;
         }
-        if ((node && !nodes.owns(node)) || !extensionCode || typeof message !== "string"
-            || !["error", "warning", "message", "suggestion"].includes(category)) {
+        if ("node" in issue || !extensionCode || typeof extensionCode !== "string" || typeof message !== "string"
+            || publicCode !== undefined && typeof publicCode !== "string"
+            || identity !== undefined && typeof identity !== "string"
+            || !["error", "warning", "suggestion"].includes(category)) {
           fail(9000032, "Invalid diagnostic from " + id);
           return false;
         }
+        let location = nodeOrSpan;
+        if (nodeOrSpan !== undefined && !nodes.owns(nodeOrSpan)) {
+          const { sourceFile, pos, end } = nodeOrSpan;
+          if (!sourceFile || !nodes.owns(sourceFile) || !IsSourceFile(nodes.require(sourceFile))
+              || !Number.isSafeInteger(pos) || !Number.isSafeInteger(end) || pos < 0 || pos > end
+              || end > Node.End(nodes.require(sourceFile))) {
+            fail(9000032, "Invalid source span from " + id);
+            return false;
+          }
+          location = Object.freeze({ sourceFile, pos, end });
+        }
         issues.push(Object.freeze({
           extensionId, extensionCode, numericCode, message, category,
-          ...(node ? { node } : {}), ...(evidence ? { evidence: snapshotEvidence(evidence) } : {}),
+          ...(publicCode !== undefined && { publicCode }), ...(identity !== undefined && { identity }),
+          ...(location && { nodeOrSpan: location }), ...(evidence ? { evidence: snapshotEvidence(evidence) } : {}),
         }));
         if (category === "error") failed = true;
         return true;
@@ -160,7 +179,7 @@ export function prepareExtensions(
   }
 
   function complete(source: SourceProgramQueries, ownsSubject: (subject: object) => boolean, checked: boolean) {
-    if (!checked) return { extensionDiagnostics: Object.freeze(issues) };
+    if (!checked) return { extensionDiagnostics: Object.freeze(issues), sourceFacts: undefined };
     owns = ownsSubject;
     if (!failed) {
       try {
@@ -218,7 +237,7 @@ export function prepareExtensions(
     }
     return {
       extensionDiagnostics: Object.freeze(issues),
-      ...(failed ? {} : { sourceFacts: store.queries }),
+      sourceFacts: failed ? undefined : store.queries,
     };
   }
 

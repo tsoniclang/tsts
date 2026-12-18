@@ -48,6 +48,21 @@ identities to actual checked declarations before notifying the registrar.
 Neither a file under a similar name nor a value of identical type is a
 provider receipt.
 
+Projects select explicit roots, a configuration file or a command line
+against the same captured filesystem. Use the generated command parser,
+options and library reference graph. A required provider prefix is a
+resolution constraint, not a request to retry a physical lookup. A failed
+check or failed extension transaction cannot expose partial facts.
+Report original compiler diagnostics at UTF-16 positions. Module and
+declaration transpilation use the compiler's single-file emitters.
+
+Binding and use facts retain the actual checked module and export symbol.
+Contextual object members, normal completion, generator yields, iteration,
+symbol selection and disposal come from the checking program. Transform
+only through the exact reader of a successful program; the output reader
+and printer share the transformation's original-file association. A
+copied reader or a synthetic output node grants no checker access.
+
 ## Pinned Inputs
 
 The gitlinks are authoritative:

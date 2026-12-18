@@ -40,6 +40,9 @@ export interface TypeSignatureThisParameterInfo {
 type Maybe = Type | undefined;
 
 export interface TypeShapeQueries {
+  getConstantValue(node: Node | undefined): string | number | undefined;
+  getReturnTypeOfSignature(signature: Signature | undefined): Maybe;
+  couldContainTypeVariables(type: Maybe): boolean;
   getNumericLiteralTypeValue(type: Maybe): number | bigint | undefined;
   isAny(type: Maybe): boolean;
   isUnknown(type: Maybe): boolean;
