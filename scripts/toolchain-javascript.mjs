@@ -1,29 +1,44 @@
-import { lstat, mkdir, readFile, rename, symlink } from "node:fs/promises";
+import { lstat, mkdir, readdir, readFile, rename, symlink } from "node:fs/promises";
 import { dirname, join, relative } from "node:path";
+import { digestExactFiles } from "./package-artifact.mjs";
 import { compilerSource, componentByKey, packageComponents } from "./toolchain-registry.mjs";
 
 const installRoots = [
   ".", "tools/gotots/gostdlib", "tools/gotots/abi", "tools/typescript-runtime",
-  "tools/tsts-legacy", "tools/tsonic", "tools/tsonic-typescript",
+  "tools/tsonic-typescript",
 ];
 
-export async function verifyPrinterSchema(repositoryRoot) {
-  const schema = join(repositoryRoot, componentByKey.get("tsts").source, "schema", "tsgo");
-  const upstream = join(repositoryRoot, compilerSource.repository);
-  for (const [input, source] of [
-    ["print/ast.json", "tools/scripts/tsc/ast.json"],
-    ["protocol.ts", "packages/typescript/src/api/node/protocol.ts"],
-    ["nodeflags.go", "tsc/internal/ast/nodeflags.go"],
-  ]) {
-    const actual = await readFile(join(schema, input));
-    if (!actual.equals(await readFile(join(upstream, source)))) {
-      throw new Error(`Printer input '${input}' differs from the selected Microsoft source`);
-    }
+export async function verifyBootstrapSdk(repositoryRoot) {
+  const pin = JSON.parse(await readFile(join(repositoryRoot, "bootstrap-sdk.json"), "utf8"));
+  const root = join(repositoryRoot, componentByKey.get("tsts").source);
+  if (!/^[a-f0-9]{40}$/u.test(pin.revision) || !(await lstat(root)).isDirectory()) {
+    throw new Error("Invalid TSTS bootstrap SDK selection");
   }
+  const files = [];
+  for (const path of await readdir(root, { recursive: true })) {
+    if (path === "dist" && (await lstat(join(root, path))).isDirectory()) continue;
+    if (path !== "package.json" && path !== "dist/index.js" && !/^dist\/[\w-]+\.d\.ts$/u.test(path)) {
+      throw new Error("Unexpected bootstrap SDK member: " + path);
+    }
+    files.push(path);
+  }
+  if (!files.includes("dist/index.js") || !files.includes("dist/api.d.ts") || !files.includes("package.json")
+      || await digestExactFiles(root, files.sort()) !== pin.packageDigest) {
+    throw new Error("Bootstrap SDK package differs from the pinned build of " + pin.revision);
+  }
+  const printer = await digestExactFiles(join(repositoryRoot, compilerSource.repository), [
+    "tools/scripts/tsc/ast.json",
+    "packages/typescript/src/api/node/protocol.ts",
+    "tsc/internal/ast/nodeflags.go",
+  ]);
+  if (printer !== pin.printerDigest) {
+    throw new Error("Bootstrap SDK printer inputs differ from the selected Microsoft source");
+  }
+  return pin.packageDigest;
 }
 
 export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, environment, runRoot, run) {
-  await verifyPrinterSchema(repositoryRoot);
+  const bootstrapDigest = await verifyBootstrapSdk(repositoryRoot);
   for (const path of installRoots) {
     run(node.npmExecutable, ["--prefix", join(repositoryRoot, path), "ci"],
       repositoryRoot, environment, `install ${path}`);
@@ -31,18 +46,13 @@ export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, enviro
   run(node.npmExecutable, ["--prefix", join(repositoryRoot, "tools/gotots/gostdlib"), "run", "core:resolve"],
     repositoryRoot, environment, "resolve canonical provider marker declarations");
   await bindPackageBuildDependencies(repositoryRoot, runRoot);
-  const checker = join(repositoryRoot, componentByKey.get("tsts").source);
-  run(tsgo, ["-p", join(checker, "tsconfig.json"), "--pretty", "false"],
-    repositoryRoot, environment, "build checker and printer encoder");
-  run(node.executable, [join(checker, "tools/package/copy-bundled-libraries.mjs")],
-    repositoryRoot, environment, "install checker libraries");
   for (const config of [
     "tools/gotots/gostdlib/test/runtime-package/tsconfig.json",
     "tools/gotots/gostdlib/tsconfig.json",
     "tools/gotots/externals/tsconfig.json",
-    "tools/tsonic/packages/target-api/tsconfig.json",
-    "tools/tsonic/packages/source-core/tsconfig.json",
-    "tools/tsonic/packages/host/tsconfig.json",
+    "tools/tsonic-typescript/packages/target-api/tsconfig.json",
+    "tools/tsonic-typescript/packages/source-core/tsconfig.json",
+    "tools/tsonic-typescript/packages/driver/tsconfig.json",
     "tools/gotots/abi/tsconfig.json",
     "tools/typescript-runtime/tsconfig.json",
     "tools/tsonic-typescript/tsconfig.json",
@@ -50,6 +60,7 @@ export async function buildJavaScriptPackages(repositoryRoot, tsgo, node, enviro
     run(tsgo, ["-p", join(repositoryRoot, config), "--pretty", "false"],
       repositoryRoot, environment, `build ${config}`);
   }
+  return bootstrapDigest;
 }
 
 export async function bindPackageBuildDependencies(repositoryRoot, runRoot) {

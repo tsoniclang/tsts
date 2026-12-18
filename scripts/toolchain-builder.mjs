@@ -132,7 +132,7 @@ export async function createToolchainCandidate(
     selection,
     goModules,
   );
-  await buildJavaScriptPackages(
+  const bootstrapDigest = await buildJavaScriptPackages(
     repositoryRoot,
     join(stagedRoot, componentByKey.get("tsgo").target),
     node,
@@ -151,6 +151,9 @@ export async function createToolchainCandidate(
     node,
     buildEnvironment,
   );
+  if (packages.find(item => item.key === "tsts")?.digest !== bootstrapDigest) {
+    throw new Error("Assembled compiler SDK differs from the authenticated bootstrap");
+  }
   const distribution = await assembleCompilerDistribution({
     repositoryRoot,
     stagedRoot,
@@ -204,6 +207,7 @@ export async function createToolchainCandidate(
 
 async function preservePackageOutputs(repositoryRoot, runRoot) {
   for (const selected of selectedPackages) {
+    if (selected.key === "tsts") continue;
     const output = join(repositoryRoot, selected.source, "dist");
     try {
       await lstat(output);

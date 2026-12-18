@@ -99,8 +99,17 @@ wrapper from a previously sealed toolchain. Go installation, Node installation,
 and the supplied module cache are inputs; assembly snapshots and seals them
 without changing the installed tools.
 
+To compile the generated sources, install the stage-zero SDK from the TSTS
+revision in `bootstrap-sdk.json` into the empty, ignored `tools/tsts`
+directory. This is a generated TSTS package, not a checkout, a global npm
+installation or this build's output. Keep this input available when cleaning
+build products. The build checks its exact package bytes and the selected
+Microsoft printer inputs; a different SDK with the same version is rejected.
+
 ```sh
 git submodule update --init --recursive
+mkdir -p tools/tsts
+cp -R /path/to/stage-zero-tsts/{package.json,dist} tools/tsts/
 npm ci
 npm run build
 ```

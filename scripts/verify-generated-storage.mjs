@@ -141,7 +141,7 @@ import * as fixture from ${JSON.stringify(selected.exportedModule)};
 export const result = [${selected.calls.map(name => `fixture.${name}()`).join(", ")}];
 ${proofKind === "memory-views" ? "export const crossed = fixture.EnclosingCrossed;" : ""}
 `);
-const { compileProject } = await import(toolchain.packages.host.entry);
+const { compileProject } = await import(toolchain.packages.driver.entry);
 const { createTargetRegistry } = await import(toolchain.packages.targetApi.entry);
 const { createTypeScriptTargetPack } = await import(toolchain.packages.targetTypeScript.entry);
 const { createGoAbiCapability } = await import(toolchain.packages.goAbi.entry);

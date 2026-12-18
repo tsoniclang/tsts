@@ -42,7 +42,7 @@ const sourceWorkspace = join(runRoot, "source");
 const stagedTarget = join(runRoot, "target");
 const toolchain = await openToolchainArguments(repositoryRoot, toolchainArguments);
 activateToolchainEnvironment(toolchain);
-const { compileProject } = await importPackage("host");
+const { compileProject } = await importPackage("driver");
 const { createTargetRegistry } = await importPackage("target-api");
 const { createTypeScriptTargetPack } = await importPackage("target-typescript");
 const { createGoAbiCapability } = await importPackage("goAbi");

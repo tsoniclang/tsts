@@ -19,15 +19,21 @@ self-authored committed snapshot participates in that identity.
 
 The package entry and CLI share the generated compiler, not a checker
 protocol or a separate parser. Build both from one checked target tree.
-The SDK takes either root files and options or a configuration file in
-an explicit filesystem. An explicit library selection binds logical names
+Select exactly one of root files with options, a configuration file or
+command-line arguments in an explicit filesystem. Library selection binds logical names
 to actual files before root and reference tasks load. It never authorizes
 fallback to another file. The filesystem choice for direct bundled reads
 is independent. Canonical library order uses the logical name, not the
 basename of the captured file.
 
 Check with one compiler instance per request. Publish only references
-issued by that check. Report authored positions in UTF-16 units. Run
+issued by that check. Look up a known member on another type with its
+original symbol: a unique-symbol key contains compiler bytes that cannot
+round-trip through display text. Source-level property names use strings.
+For a shorthand property the storage of the name is the referenced value;
+the property itself retains its distinct declaration.
+
+Report authored positions in UTF-16 units. Run
 synchronous extension initialization before resolution and source analysis
 after successful type checking. Required
 dependencies grant fact reads; ordering constraints alone do not. One
@@ -79,10 +85,9 @@ copied reader or a synthetic output node grants no checker access.
 The gitlinks are authoritative:
 
 - `vendor/typescript-go`: Microsoft TypeScript repository, with the selected Go module under `tsc/`;
-- `tools/gotots`: selected GoToTS compiler and provider distribution.
-- `tools/tsonic`: selected semantic host and shared source-core contracts;
-- `tools/tsts-legacy`: source of the checker and the output encoder;
-- `tools/tsonic-typescript`: selected TypeScript target;
+- `tools/gotots`: selected GoToTS compiler and provider distribution;
+- `tools/tsonic-typescript`: selected TypeScript target, project driver,
+  source extension and target API;
 - `tools/typescript-runtime`: selected ordinary TypeScript runtime.
 
 A pin changes only with differential product evidence.
@@ -127,16 +132,19 @@ generated `program.ts` is empty without manufacturing imports, duplicating the
 runtime package, or dropping unreferenced package modules.
 
 Build tools are assembled from each pinned package's `npm pack` surface into
-one isolated module graph. That graph contains exactly one `@tsonic/tsts`
-package, built from `tools/tsts-legacy/packages/tsts`, including its checker,
-target-AST contract and bundled libraries. The output encoder's schema,
+one isolated module graph. That graph contains exactly one `@tsoniclang/tsts`
+package, a previously built generated SDK selected by `bootstrap-sdk.json`.
+Its package manifest, runtime and declaration files are authenticated before
+use and again in the assembled graph. The seed is an input, never the output
+directory of this build. It contains the checker, target-AST contract,
+wire encoder and bundled libraries. The output encoder's schema,
 protocol and node flags must match the selected Microsoft source byte for
 byte. The checker owns the input AST; the emitter owns only current wire
-ordinals, field order and presence. The semantic host, source-core,
+ordinals, field order and presence. The project driver, source-core,
 target API, TypeScript target, and encoder therefore share one AST runtime. The
 TypeScript target consumes finalized facts through the checked TSTS/target-API
 contract, including shared-core finalized pointer/layout queries. The selected
-Go ABI capability supplies data-layout registrations to the host's one core
+Go ABI capability supplies data-layout registrations to the driver's one core
 extension. Neither component defines alternative marker semantics. Every
 declared internal edge is exact-owned in the sealed graph; an undeclared,
 unneeded, or stale edge fails toolchain construction.

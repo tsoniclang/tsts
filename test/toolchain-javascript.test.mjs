@@ -9,7 +9,7 @@ import { createToolchainFixture, removeToolchainFixtures } from "./support/toolc
 test("build consumers bind the same selected package graph that is sealed", async () => {
   const fixture = await createToolchainFixture("build-links-");
   const runRoot = join(fixture.repositoryRoot, ".temp", "dependency-build");
-  const stale = join(fixture.repositoryRoot, "tools/gotots/abi/node_modules/@tsonic/tsts");
+  const stale = join(fixture.repositoryRoot, "tools/gotots/abi/node_modules/@tsoniclang/tsts");
   await mkdir(stale, { recursive: true });
   await writeFile(join(stale, "older.txt"), "stale bootstrap");
   await bindPackageBuildDependencies(fixture.repositoryRoot, runRoot);
@@ -22,7 +22,7 @@ test("build consumers bind the same selected package graph that is sealed", asyn
       assert.equal((await readlink(link)).startsWith("/"), false);
     }
   }
-  const preserved = join(runRoot, "prior-dependencies/goAbi/@tsonic/tsts/older.txt");
+  const preserved = join(runRoot, "prior-dependencies/goAbi/@tsoniclang/tsts/older.txt");
   assert.equal(await realpath(dirname(preserved)), dirname(preserved));
   await removeToolchainFixtures(fixture);
 });

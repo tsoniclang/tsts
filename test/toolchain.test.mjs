@@ -25,7 +25,7 @@ import {
   exactToolchainEnvironment,
   prepareToolchainState,
 } from "../scripts/toolchain-environment.mjs";
-import { verifyPrinterSchema } from "../scripts/toolchain-javascript.mjs";
+import { verifyBootstrapSdk } from "../scripts/toolchain-javascript.mjs";
 import { assembleTypeScriptGoSource } from "../scripts/toolchain-snapshots.mjs";
 import {
   buildToolchain,
@@ -48,12 +48,12 @@ const digestB = "b".repeat(64);
 
 test("printer admission compares each source input against the selected Microsoft revision", async () => {
   const fixture = await createToolchainFixture("printer-");
-  await verifyPrinterSchema(fixture.repositoryRoot);
-  for (const input of ["print/ast.json", "protocol.ts", "nodeflags.go"]) {
-    const path = join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/schema/tsgo", input);
+  await verifyBootstrapSdk(fixture.repositoryRoot);
+  for (const input of ["tools/scripts/tsc/ast.json", "packages/typescript/src/api/node/protocol.ts", "tsc/internal/ast/nodeflags.go"]) {
+    const path = join(fixture.repositoryRoot, "vendor/typescript-go", input);
     const previous = await readFile(path);
     await writeFile(path, "crossed");
-    await assert.rejects(verifyPrinterSchema(fixture.repositoryRoot), /differs from the selected Microsoft source/u);
+    await assert.rejects(verifyBootstrapSdk(fixture.repositoryRoot), /differ from the selected Microsoft source/u);
     await writeFile(path, previous);
   }
   await removeToolchainFixtures(fixture);
@@ -65,9 +65,14 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
   await mkdir(staleDist, { recursive: true });
   await writeFile(join(staleDist, "index.js"), "export const identity = 'stale';\n", "utf8");
 
-  const oldChecker = join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/dist/src");
-  await mkdir(oldChecker, { recursive: true });
-  await writeFile(join(oldChecker, "index.js"), "export const identity = 'stale';\n");
+  const sdk = join(fixture.repositoryRoot, "tools/tsts");
+  for (const member of ["package.json", "dist/index.js", "dist/api.d.ts"]) {
+    const path = join(sdk, member);
+    const original = await readFile(path);
+    await writeFile(path, "stale");
+    await assert.rejects(verifyBootstrapSdk(fixture.repositoryRoot), /package differs/u);
+    await writeFile(path, original);
+  }
 
   const ambient = saveEnvironment([
     "PATH", "GOMODCACHE", "GOPROXY", "GOSUMDB", "GOENV", "GOFLAGS",
@@ -91,11 +96,11 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     restoreEnvironment(ambient);
   }
   const firstManifest = await readFile(join(first.root, "toolchain-manifest.json"), "utf8");
-  assert.equal(first.packages.tsts.version, "0.1.1");
-  assert.match(await readFile(join(first.packages.tsts.root, "dist/src/index.js"), "utf8"), /@tsonic\/tsts:A/u);
+  assert.equal(first.packages.tsts.version, "0.0.0");
+  assert.match(await readFile(join(first.packages.tsts.root, "dist/index.js"), "utf8"), /@tsoniclang\/tsts:A/u);
   assert.equal(
-    await readFile(join(fixture.repositoryRoot, "tools/tsts-legacy/packages/tsts/dist/src/index.js"), "utf8"),
-    await readFile(join(first.packages.tsts.root, "dist/src/index.js"), "utf8"),
+    await readFile(join(fixture.repositoryRoot, "tools/tsts/dist/index.js"), "utf8"),
+    await readFile(join(first.packages.tsts.root, "dist/index.js"), "utf8"),
   );
   assert.equal(first.manifest.schemaVersion, 5);
   assert.equal(Object.hasOwn(first.manifest, "hostPlatform"), false);
@@ -219,7 +224,7 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
 
   const module = reopened.manifest.goModules.modules[0];
   for (const path of [
-    join(reopened.packages.host.root, "dist", "index.js"),
+    join(reopened.packages.driver.root, "dist", "index.js"),
     reopened.binaries.gotots,
     reopened.binaries.esbuild,
     reopened.binaries.executableScope,
@@ -271,7 +276,7 @@ test("historical open needs no bootstrap and rejects every sealed mutation class
     async () => assert.rejects(openExact(fixture, reopened), /membership|ENOENT/u),
   );
   await hardlinkAndRestore(
-    join(reopened.packages.host.root, "dist", "index.js"),
+    join(reopened.packages.driver.root, "dist", "index.js"),
     join(fixture.repositoryRoot, ".temp", "hardlink-evidence"),
     async () => assert.rejects(openExact(fixture, reopened), /hard link/u),
   );
