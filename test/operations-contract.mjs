@@ -61,6 +61,21 @@ function compile(body) {
   assert.deepEqual(result.program.diagnostics.map(issue => issue.message), []);
   return result.program;
 }
+const shorthand = compile("const count = 7; const pair = { count }; const selected = pair.count;");
+const sourceFile = shorthand.getSourceFile(entry);
+const syntax = [sourceFile];
+for (const current of syntax) shorthand.ast.forEachChild(current, child => syntax.push(child));
+const property = syntax.find(shorthand.ast.is.IsShorthandPropertyAssignment);
+const access = syntax.find(shorthand.ast.is.IsPropertyAccessExpression);
+const local = syntax.find(shorthand.ast.is.IsVariableDeclaration);
+assert.ok(property && access && local);
+const storageChecker = shorthand.getSourceFileQueries(sourceFile).checker;
+const reference = shorthand.ast.name(property);
+assert.equal(storageChecker.getResolvedStorageInfo(access)?.declaration === property, true);
+assert.equal(storageChecker.getResolvedStorageInfo(reference)?.declaration === local, true);
+assert.equal(storageChecker.getResolvedStorageInfo(reference)?.writable, false);
+assert.equal(storageChecker.getSymbolDeclarations(storageChecker.getSymbolAtLocation(reference)).includes(property), true);
+
 const references = compile("const escape = m.load; const fake = { load: () => 1 }; fake.load();");
 const declared = [references.getSourceFile("/src/memory.d.ts")];
 for (const current of declared) references.ast.forEachChild(current, child => declared.push(child));

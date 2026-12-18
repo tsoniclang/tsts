@@ -6,7 +6,7 @@ import { fromHostString, toHostString } from "@gotots/gostdlib/internal/portable
 import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import {
   IsElementAccessExpression, IsPropertyAccessExpression,
-  IsIdentifier,
+  IsIdentifier, IsShorthandPropertyAssignment,
 } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import {
   IsOptionalChain, IsFunctionLike, IsStringOrNumericLiteralLike, OEKAll, OEKExpressionsWithTypeArguments,
@@ -57,7 +57,10 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     if (!type) return undefined;
     const identity = { expression: input, storageExpression, type: types.publish(type) };
     if (IsIdentifier(node)) {
-      const symbol = Checker.GetSymbolAtLocation(checker, node);
+      const parent = node.value.Parent;
+      const symbol = parent && IsShorthandPropertyAssignment(parent) && Node.Name(parent)?.value === node.value
+        ? Checker.GetShorthandAssignmentValueSymbol(checker, parent)
+        : Checker.GetSymbolAtLocation(checker, node);
       if (!symbol) return undefined;
       const declaration = primaryDeclaration(symbol);
       return Object.freeze({
