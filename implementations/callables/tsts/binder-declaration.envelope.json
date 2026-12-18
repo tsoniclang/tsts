@@ -1,0 +1,13 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "The binder allocates each singleton declaration slice directly instead of retaining a chunk in its private singleDeclarationsArena. No other operation uses that arena.",
+  "preservedObservables": [
+    "Each call returns a fresh length-one, capacity-one slice with the exact declaration pointer, including nil",
+    "Mutation through a copied descriptor, independence across calls, detaching append and the nil binder panic"
+  ],
+  "evidence": [
+    "Exact binder newSingleDeclaration selector and source-body certification",
+    "Native binder versus generated singleton declaration mutation and nil-receiver traces",
+    "Pinned compiler diagnostic, incremental and emitted-output parity"
+  ]
+}

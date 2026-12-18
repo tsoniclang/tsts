@@ -546,7 +546,13 @@ if (args.includes("ci")) {
   if (!prefix.includes("/tools/")) {
     const esbuild = join(prefix, "node_modules", "esbuild", "bin", "esbuild");
     mkdirSync(dirname(esbuild), { recursive: true });
-    writeFileSync(esbuild, "#!/usr/bin/env node\\nprocess.stdout.write('0.28.2\\\\n');\\n");
+    writeFileSync(esbuild, [
+      "#!/usr/bin/env node",
+      "import { writeFileSync } from 'node:fs';",
+      "const output = process.argv.find(arg => arg.startsWith('--outfile='));",
+      "if (output) writeFileSync(output.slice(10), 'export {};');",
+      "else process.stdout.write('0.28.2\\\\n');",
+    ].join("\\n"));
     chmodSync(esbuild, 0o755);
   }
   if (prefix.endsWith("/tools/gotots/gostdlib")) {

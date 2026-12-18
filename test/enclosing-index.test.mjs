@@ -38,3 +38,33 @@ test("enclosing locations reject unowned storage and cannot cross independent re
   assert.equal(index.get(other) === second, true);
   assert.throws(() => index.set(Object.freeze({ kind: 2 }), first), TypeError);
 });
+
+test("a second view links the original head without reading it twice", () => {
+  const createIndex = createEnclosingIndexes();
+  const outer = createIndex();
+  const inner = createIndex();
+  const anchor = { tag: 1 };
+  const outerLocation = {};
+  const innerLocation = {};
+  const replacement = {};
+  outer.set(anchor, outerLocation);
+  const [slot] = Object.getOwnPropertySymbols(anchor);
+  let chain = anchor[slot];
+  let reads = 0;
+  Object.defineProperty(anchor, slot, {
+    get() { reads++; return chain; },
+    set(value) { chain = value; },
+  });
+  inner.set(anchor, innerLocation);
+  assert.equal(reads, 1);
+  outer.set(anchor, replacement);
+  assert.equal(reads, 2);
+  assert.equal(outer.get(anchor) === replacement, true);
+  assert.equal(inner.get(anchor) === innerLocation, true);
+  const independent = createEnclosingIndexes()();
+  assert.equal(independent.get(anchor), undefined);
+  independent.set(anchor, outerLocation);
+  assert.equal(outer.get(anchor) === replacement, true);
+  assert.equal(independent.get(anchor) === outerLocation, true);
+  assert.equal(Object.getOwnPropertySymbols(anchor).length, 2);
+});

@@ -178,13 +178,22 @@ export async function installToolchainPackage(handle, key, outputRoot) {
   return target;
 }
 
-export async function installGeneratedGoRuntime(sourceRoot, outputRoot) {
+export async function installGeneratedGoRuntime(toolchain, sourceRoot, outputRoot) {
+  assertHandle(toolchain);
   const files = await listRegularFiles(resolve(sourceRoot), "generated Go runtime");
   if (files.some((path) => path.split("/").includes("node_modules"))) {
     throw new Error("Generated Go runtime contains nested node_modules");
   }
   const target = join(resolve(outputRoot), generatedGoRuntime.target);
   await requireAbsent(target, "Generated Go runtime destination");
+  const slice = files.indexOf("slice.js");
+  if (slice !== -1) {
+    const { linkSliceRuntime } = await import(pathToFileURL(toolchain.binaries.executableScope).href);
+    const [name] = files.splice(slice, 1);
+    const linked = linkSliceRuntime(await readFile(join(sourceRoot, name), "utf8"));
+    await mkdir(target, { recursive: true });
+    await writeFile(join(target, name), linked, { flag: "wx" });
+  }
   await copyExactFiles({ sourceRoot: resolve(sourceRoot), targetRoot: target, files });
   return target;
 }

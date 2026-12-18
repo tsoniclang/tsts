@@ -60,8 +60,9 @@ const selected = proofKind === "package-state" ? {
     "ByteString", "EmptyString", "RetainedStringLocation", "EmptyPointerView",
     "StringBeyondSliceLength", "SliceBackingAlias", "NamedBacking", "OrderedBacking",
     "InvalidAddress", "EmptyElementView", "EnclosingAlias", "EnclosingOperand",
+    "NestedRecordLocations",
   ],
-  expected: "true\n".repeat(12),
+  expected: "true\n".repeat(13),
   profiles: ["location", "closed-direct"],
 } : {
   fixture: "testdata/constructs/value/arraystorage",
@@ -133,7 +134,7 @@ await run(toolchain.binaries.gotots, [
 const manifest = JSON.parse(await readFile(join(canonicalRoot, "gotots-manifest.json"), "utf8"));
 const sourceFiles = manifest.files.filter(path => path.endsWith(".ts"));
 const layout = createTargetSourceLayout(sourceFiles);
-await installGeneratedGoRuntime(join(canonicalRoot, "runtime"), canonicalRoot);
+await installGeneratedGoRuntime(toolchain, join(canonicalRoot, "runtime"), canonicalRoot);
 if (proofKind === "provider-storage") await installToolchainPackage(toolchain, "gostdlib", canonicalRoot);
 await writeFile(join(canonicalRoot, "runner.ts"), `import "./program.js";
 import * as fixture from ${JSON.stringify(selected.exportedModule)};
@@ -177,7 +178,7 @@ for (const pointerFlows of selected.profiles) {
   for (const path of manifest.files.filter(path => !path.endsWith(".ts") && path !== "package.json")) {
     await copyFile(join(canonicalRoot, path), await owned(targetRoot, path));
   }
-  await installGeneratedGoRuntime(join(targetRoot, "runtime"), targetRoot);
+  await installGeneratedGoRuntime(toolchain, join(targetRoot, "runtime"), targetRoot);
   await installToolchainPackage(toolchain, "typeScriptRuntime", targetRoot);
   await writeFile(join(targetRoot, "tsconfig.json"), JSON.stringify({
     compilerOptions: {

@@ -1,0 +1,17 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "The checker reads assigned IDs directly instead of taking a generator address on every lookup. The six node and symbol store methods own dense page addressing; only the exact 24-bit relative range is indexed as a number. Page links use independent stable pointer locations rather than retaining arena chunks.",
+  "preservedObservables": [
+    "Both ID generators issue on first access including Has and TryGet, without allocating a link for a miss",
+    "Get allocates once per key, including when the payload is a nil pointer, and mutations remain visible through every alias",
+    "All uint64 keys outside the reserved block range retain their full identity in the sparse Go map",
+    "Real page and map storage preserve copy semantics, holes, shared backing capacity and independent slice growth",
+    "Nil receivers and nil keys raise the Go nil pointer panic"
+  ],
+  "evidence": [
+    "Closed checker links.go selection and exact selected-source, signature and body locks",
+    "Generated node and symbol links versus native core mutation trace and nil receiver panics",
+    "Page boundary, sparse ID, copied spare capacity, first ID issuance, alias and pointer-to-nil tests",
+    "Native compiler differential for diagnostics and emitted files"
+  ]
+}

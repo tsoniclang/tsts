@@ -67,7 +67,7 @@ run_measured_toolchain() {
   local phase="$1"
   shift
   case "$phase" in
-    core-contract-proof|target-proof|package-state-proof|array-storage-proof|provider-storage-proof|memory-views-proof|generation|target|typecheck) ;;
+    source-usage|core-contract-proof|target-proof|package-state-proof|array-storage-proof|provider-storage-proof|memory-views-proof|generation|target|typecheck) ;;
     *)
       echo "unknown measured build phase: $phase" >&2
       exit 2
@@ -91,6 +91,9 @@ run_measured_toolchain() {
   ' "$record"
 }
 
+run_measured_toolchain source-usage \
+  "$go" -C "$immutable_distribution" test -count=1 -v "$root"/test/source-usage/*.go \
+  -args -source "$immutable_source" -profile "$root/gotots.json"
 run_measured_toolchain core-contract-proof \
   "$node" --test "$root/test/tsonic-core-certification.mjs"
 run_measured_toolchain target-proof \

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 
@@ -57,4 +59,44 @@ for (const text of ["", "\ufeffa\0é😀x", "\ud800x\udfff", "x\ud800"]) {
     verify(Buffer.concat([input, Buffer.from([0xf0])]), Buffer.from(text));
   }
 }
-console.log("file text: native byte indexing, BOM, malformed input and single read match");
+const moduleAt = relative => import(pathToFileURL(join(output, relative)).href);
+await moduleAt("program.js");
+const internal = "github.com/microsoft/!type!script/tsc/internal";
+const { FS, osFS } = await moduleAt(`modules/${internal}/vfs/osvfs/os.js`);
+const { RootedFilePath } = await moduleAt(`modules/${internal}/tspath/rooted_path.js`);
+const { readFile } = await moduleAt("implementations/tsts/physical-file.js");
+const { GoPanic, GoRuntimePanicValue } = await moduleAt("node_modules/@gotots/runtime/panic.js");
+assert.equal(osFS.ReadFile, readFile);
+const physical = FS();
+const root = mkdtempSync(join(tmpdir(), "tsts-physical-"));
+try {
+  const path = join(root, "café.ts");
+  const rooted = name => new RootedFilePath(GoString.fromText(Buffer.from(name).toString("latin1")));
+  const read = name => {
+    const [contents, success] = physical.ReadFile(rooted(name));
+    return [Buffer.from(contents.text(), "latin1"), success];
+  };
+  const failure = [Buffer.alloc(0), false];
+  assert.deepEqual(read(path), failure);
+  assert.deepEqual(read(root), failure);
+  for (const [bytes, expected] of [
+    [Buffer.alloc(0), Buffer.alloc(0)],
+    [Buffer.concat([utf8, source]), source],
+    [Buffer.from("\ufeffa\0é😀x", "utf16le").swap16(), source],
+    [Buffer.from([0x80, 0xfe, 0, 0xf5]), Buffer.from([0x80, 0xfe, 0, 0xf5])],
+  ]) {
+    writeFileSync(path, bytes);
+    assert.deepEqual(read(path), [expected, true]);
+    assert.deepEqual(read("/" + path), failure);
+  }
+  assert.equal(readFile(undefined, rooted("/" + path))[1], false);
+  for (let count = 0; count < 130; count++) {
+    assert.throws(() => readFile(undefined, rooted(path)), failure =>
+      failure instanceof GoPanic && failure.value instanceof GoRuntimePanicValue &&
+      failure.value.Error().text() === "invalid memory address or nil pointer dereference");
+  }
+  assert.equal(read(path)[1], true);
+} finally {
+  rmSync(root, { recursive: true, force: true });
+}
+console.log("file text: byte identity, BOM, network exclusion and semaphore release match");

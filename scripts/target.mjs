@@ -62,7 +62,7 @@ const optimizations = await selectOptimizations(
   targetProfile, subject, sourceWorkspace, [...canonical.files, targetRunnerPath],
 );
 await installGoPackages(toolchain, sourceWorkspace);
-await installGeneratedGoRuntime(join(sourceWorkspace, "runtime"), sourceWorkspace);
+await installGeneratedGoRuntime(toolchain, join(sourceWorkspace, "runtime"), sourceWorkspace);
 
 const project = {
   entryPoint: targetRunnerPath,
@@ -149,7 +149,7 @@ for (const [source, path] of [
   installedPaths.add(path);
   await copyFile(source, join(stagedTarget, path));
 }
-await installGeneratedGoRuntime(join(stagedTarget, "runtime"), stagedTarget);
+await installGeneratedGoRuntime(toolchain, join(stagedTarget, "runtime"), stagedTarget);
 await installTypeScriptRuntime(toolchain, stagedTarget);
 
 const physicalPaths = await listPhysicalFiles(stagedTarget);
@@ -215,11 +215,12 @@ function verifyOptimizationEvidence(artifacts, profile, selectedOptions, accepta
     throw new Error("TypeScript optimization evidence execution differs from the selected profile");
   }
   const expectedIdentity = [
-    "typescript-optimization-v6",
+    "typescript-optimization-v8",
     `pointer=${selectedOptions.pointerFlows}`,
     `scalar=${selectedOptions.scalarProjections}`,
     `representations=${selectedOptions.representationProjections}`,
     `stable=${JSON.stringify(selectedOptions.stableFields)}`,
+    `static=${JSON.stringify(selectedOptions.stableStaticCalls)}`,
   ].join("/");
   if (evidence["profileIdentity"] !== expectedIdentity) {
     throw new Error("TypeScript optimization evidence profile differs from the selected profile");

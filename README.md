@@ -71,8 +71,9 @@ npm ci
 npm run build
 ```
 
-Run `npm ci` after a lockfile change as well. The assembly tests use the
-local esbuild binary before the product constructs its sealed toolchain.
+Run `npm ci` after a lockfile change as well. The assembly tests use
+esbuild and the ECMAScript scope linker before the product seals both tools.
+The linker's parser and printer are build dependencies, not CLI dependencies.
 
 Canonical Tsonic-flavored TypeScript is sealed in `.temp/generated`.
 TypeScript-target output is written to `.temp/target`.
@@ -94,6 +95,50 @@ Product-specific hot-path rewrites remain authoritative under
 `implementations/` (or an explicitly selected translation/target profile),
 then flow into transient output through regeneration. Generated files are
 never the editing surface.
+
+Before generation, the `source-usage` build phase checks the selected TS-Go
+program with Go's parser and type checker. Callable locks cover replaced
+bodies. When an optimization also relies on behavior outside those bodies,
+check that assumption in `test/source-usage/` before enabling the optimization.
+Use the resolved declarations, not names in source text. Include an upstream
+mutation that violates the assumption and a control that still works.
+
+For example, the checker indexes dense links directly. Its contract checks the
+ID range, page growth, allocation, publication and missing-key behavior in
+the original core stores. A different page lookup or a new side effect in
+a bypassed read stops the build.
+
+The symbol table keeps an index of the keys supplied at insertion. Native
+lookup reads the name of the entry at each candidate position. The source
+check follows that read through `KeyAt` and `Name`. It also checks that
+`makeEntry` uses the symbol itself for a matching name and a fresh proxy
+with its own name for an alias. Always reading slot zero, for example, would
+make native lookup miss the second name while the cached index found it.
+
+The five packed checker-key implementations depend on more than the bodies
+they replace. The same phase checks the selected `keyBuilder` methods that
+write IDs, counts, list elements and aliases, including word order, spill
+behavior and the bytes passed to XXH3. For example, changing a word writer
+to big endian stops generation even if its callers have not changed.
+Generic reference encoding still calls the upstream helper directly.
+
+The binder can construct a singleton declaration slice directly because the
+arena is private and returns a fresh element with length and capacity one.
+The same check follows the allocation through `NewSlice1` and `NewSlice`.
+Removing the capacity bound would let an append overwrite the next
+declaration. The build rejects that change, but permits tuning the chunk
+limit without changing how declarations share storage.
+
+The scanner inlines byte tests from helpers outside its locked methods.
+The source check compares the resolved identifier and JSDoc predicates
+over every byte, checks the end-of-input sentinel and cursor movement, and
+rejects additional uses of the identifier table. For example, admitting
+`+` in the table would turn `a+b` into one identifier in Go but not in TSTS.
+Reordering equivalent character tests does not change the accepted set.
+
+Updating a source digest alone does not approve the change. Reconcile the
+affected implementation and its checks with the new source, then compare
+against the pinned native compiler.
 
 All package and callable implementations share the certified source-core
 declaration projection at `implementations/certification/tsonic-core.d.ts`.

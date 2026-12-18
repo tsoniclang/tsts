@@ -19,7 +19,7 @@ const outputRoot = join(targetRoot, "out");
 
 await installToolchainPackage(toolchain, "gostdlib", outputRoot);
 await installToolchainPackage(toolchain, "externals", outputRoot);
-await installGeneratedGoRuntime(join(outputRoot, "runtime"), outputRoot);
+await installGeneratedGoRuntime(toolchain, join(outputRoot, "runtime"), outputRoot);
 
 const targetPackage = JSON.parse(await readFile(join(targetRoot, "package.json"), "utf8"));
 const runtimePackage = JSON.parse(await readFile(

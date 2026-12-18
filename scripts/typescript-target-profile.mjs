@@ -24,14 +24,14 @@ export async function readTypeScriptTargetProfile(path) {
       "execution",
       "assembly",
       "optimizations",
-      "compilerStableFields",
+      "compilerStability",
       "acceptance",
       "evidence",
     ]),
     "TypeScript target profile",
   );
-  if (parsed["schemaVersion"] !== 13) {
-    throw new Error("TypeScript target profile schemaVersion must be 13");
+  if (parsed["schemaVersion"] !== 14) {
+    throw new Error("TypeScript target profile schemaVersion must be 14");
   }
   if (parsed["execution"] !== "synchronous") {
     throw new Error("TSTS TypeScript target execution must be 'synchronous'");
@@ -96,7 +96,7 @@ export async function readTypeScriptTargetProfile(path) {
     path,
     parsed["evidence"],
   );
-  const compilerStableFields = readCompilerStableFields(parsed["compilerStableFields"]);
+  const compilerStability = readCompilerStability(parsed["compilerStability"]);
   const normalized = normalizeJson({
     profile: parsed,
     representationTransports,
@@ -109,19 +109,20 @@ export async function readTypeScriptTargetProfile(path) {
     execution: parsed["execution"],
     assembly: freezeJson(assembly),
     optimizations: freezeJson(optimizations),
-    compilerStableFields,
+    compilerStability,
     acceptance: freezeJson(acceptance),
     representationTransports,
   });
 }
 
-function readCompilerStableFields(input) {
-  const label = "TypeScript target profile compilerStableFields";
+function readCompilerStability(input) {
+  const label = "TypeScript target profile compilerStability";
   assertRecord(input, label);
-  assertFields(input, ["inputDigest", "fields"], label);
-  const { inputDigest, fields } = input;
-  if (!isDigest(inputDigest) || !Array.isArray(fields) || fields.length === 0) {
-    throw new Error(`${label} requires a reviewed input digest and field list`);
+  assertFields(input, ["inputDigest", "fields", "staticCalls"], label);
+  const { inputDigest, fields, staticCalls } = input;
+  if (!isDigest(inputDigest) || !Array.isArray(fields) || fields.length === 0 ||
+      !Array.isArray(staticCalls) || staticCalls.length === 0) {
+    throw new Error(`${label} requires a reviewed input digest, fields and static calls`);
   }
   const declarations = fields.map(row => {
     assertRecord(row, label);
@@ -133,20 +134,34 @@ function readCompilerStableFields(input) {
     }
     return Object.freeze({ document, owner, field, addressDocument, addresses });
   });
-  return Object.freeze({ inputDigest, fields: Object.freeze(declarations) });
+  const methods = staticCalls.map(row => {
+    assertRecord(row, label);
+    assertFields(row, ["document", "owner", "calls"], label);
+    const { document, owner, calls } = row;
+    if (![document, owner].every(name => typeof name === "string" && name.length > 0) ||
+        !Number.isSafeInteger(calls) || calls < 1) {
+      throw new Error(`${label} requires qualified static owners and positive counts`);
+    }
+    return Object.freeze({ document, owner, calls });
+  });
+  return Object.freeze({
+    inputDigest, fields: Object.freeze(declarations), staticCalls: Object.freeze(methods),
+  });
 }
 
 export async function selectOptimizations(profile, subject, workspace, inputs) {
   if (subject === "scalar") {
-    return Object.freeze({ ...profile.optimizations, stableFields: Object.freeze([]) });
+    return Object.freeze({
+      ...profile.optimizations, stableFields: Object.freeze([]), stableStaticCalls: Object.freeze([]),
+    });
   }
   if (subject !== "compiler") throw new Error("Unexpected optimization subject");
-  const { inputDigest, fields } = profile.compilerStableFields;
+  const { inputDigest, fields, staticCalls } = profile.compilerStability;
   const actual = await digestExactFiles(workspace, inputs);
   if (inputDigest !== actual) {
-    throw new Error(`Unreviewed compiler stable field input: ${actual}`);
+    throw new Error(`Unreviewed compiler stability input: ${actual}`);
   }
-  return Object.freeze({ ...profile.optimizations, stableFields: fields });
+  return Object.freeze({ ...profile.optimizations, stableFields: fields, stableStaticCalls: staticCalls });
 }
 
 function assertAcceptance(row, subject) {

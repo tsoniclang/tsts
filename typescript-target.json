@@ -1,5 +1,5 @@
 {
-  "schemaVersion": 13,
+  "schemaVersion": 14,
   "execution": "synchronous",
   "assembly": {
     "modulePackaging": "single-esm",
@@ -10,8 +10,55 @@
     "scalarProjections": "closed-direct",
     "representationProjections": "closed-direct"
   },
-  "compilerStableFields": {
-    "inputDigest": "59dfdb7ad74b9b30edaa72f70488b3cc806e5ac7db821b14a332ba1ab5cc1492",
+  "compilerStability": {
+    "inputDigest": "bb9c254d5373de5107d1e470da2c4e748fa79e04455e2df9145a7bc554c6384a",
+    "staticCalls": [
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "Node",
+        "calls": 12694
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
+        "owner": "SourceFile",
+        "calls": 1575
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",
+        "owner": "NodeFactory",
+        "calls": 3960
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "Symbol",
+        "calls": 2130
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/visitor.ts",
+        "owner": "NodeVisitor",
+        "calls": 1198
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
+        "owner": "Checker",
+        "calls": 10103
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/relater.ts",
+        "owner": "Relater",
+        "calls": 216
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "Type",
+        "calls": 1149
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/parser/parser.ts",
+        "owner": "Parser",
+        "calls": 2481
+      }
+    ],
     "fields": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
@@ -21,9 +68,72 @@
         "addresses": 769
       },
       {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "SymbolWithData",
+        "field": "d",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "owner": "SymbolWithData",
+        "field": "s",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "owner": "TypeMapperBase",
+        "field": "TypeMapper",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "owner": "TypeMapperBase",
+        "field": "TypeMapper",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/mapper.ts",
+        "addresses": 7
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "InterfaceType$Storage",
+        "field": "TypeReference",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "IntersectionType$Storage",
+        "field": "UnionOrIntersectionType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "ObjectType$Storage",
+        "field": "StructuredType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "owner": "TypeBase",
         "field": "Type",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "UnionOrIntersectionType$Storage",
+        "field": "StructuredType",
+        "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "addresses": 1
+      },
+      {
+        "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
+        "owner": "UnionType$Storage",
+        "field": "UnionOrIntersectionType",
         "addressDocument": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "addresses": 1
       }
@@ -32,8 +142,8 @@
   "acceptance": {
     "compiler": {
       "pointerKeyMapCount": 74,
-      "dominatingNilCheckEliminationCount": 10807,
-      "sourcePrimitiveTypeReferenceCount": 16347,
+      "dominatingNilCheckEliminationCount": 10676,
+      "sourcePrimitiveTypeReferenceCount": 13631,
       "sourcePrimitiveImportBindingCount": 93,
       "representationTransportCallCount": 347
     },

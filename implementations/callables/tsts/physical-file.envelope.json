@@ -1,0 +1,14 @@
+{
+  "kind": "internal-algorithm",
+  "relaxedBehavior": "The private physical filesystem with os.DirFS roots reads an immutable byte string directly instead of materializing a mutable byte slice then taking its unsafe.String view.",
+  "preservedObservables": [
+    "The network guard precedes the original read semaphore and the rooted directory split, with release on success, failure and panic",
+    "The same directory resolver handles relative names, and a missing or unreadable file differs from a successful empty read",
+    "The common file decoder owns BOM handling, malformed bytes and file contents; virtual filesystem methods remain separate"
+  ],
+  "evidence": [
+    "The locked source program initializes the sole osFS with os.DirFS and never reassigns its root provider",
+    "The generated physical filesystem contract exercises aliases, raw byte contents, network refusal and nil receiver unwinding",
+    "Native compiler differential diagnostics and emitted bytes"
+  ]
+}

@@ -4,6 +4,53 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/binder",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "33e09d040d0c3754b8e5d46ca9649bf59a0f11f4f7570a8d13f52f19e162bc38",
+      "source": "tsts/binder-declaration.ts",
+      "output": "implementations/tsts/binder-declaration.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The binder allocates each singleton declaration slice directly instead of retaining a chunk in its private singleDeclarationsArena. No other operation uses that arena.",
+        "preservedObservables": [
+          "Each call returns a fresh length-one, capacity-one slice with the exact declaration pointer, including nil",
+          "Mutation through a copied descriptor, independence across calls, detaching append and the nil binder panic"
+        ],
+        "evidence": [
+          "Exact binder newSingleDeclaration selector and source-body certification",
+          "Native binder versus generated singleton declaration mutation and nil-receiver traces",
+          "Pinned compiler diagnostic, incremental and emitted-output parity"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/binder|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/binder.Binder|name=newSingleDeclaration",
+          "sourceSignature": "func(declaration *github.com/microsoft/TypeScript/tsc/internal/ast.Node) []*github.com/microsoft/TypeScript/tsc/internal/ast.Node|params=declaration|results=",
+          "sourceBodyDigest": "7eb118132c2a9b4cd318c8bcd5175a3016faa57db0e0b05b3afe9d0f527a2d0f",
+          "variant": "source",
+          "export": "newSingleDeclaration"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/execute/build",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -51,6 +98,164 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "a1ca2759e1af9a19eb5cc4a37de848af93d4f37a8198e4929becca4f70fdf88c",
+      "source": "tsts/checker-keys.ts",
+      "output": "implementations/tsts/checker-keys.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getConditionalTypeKey",
+          "sourceSignature": "func(typeArguments []*github.com/microsoft/TypeScript/tsc/internal/checker.Type, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias, forConstraint bool) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=typeArguments,alias,forConstraint|results=",
+          "sourceBodyDigest": "347267c52683e6c378d05f468d5d3ae594dec66097eded8b9b1be439a22b57c8",
+          "variant": "source",
+          "export": "getConditionalTypeKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getIndexedAccessKey",
+          "sourceSignature": "func(objectType *github.com/microsoft/TypeScript/tsc/internal/checker.Type, indexType *github.com/microsoft/TypeScript/tsc/internal/checker.Type, accessFlags github.com/microsoft/TypeScript/tsc/internal/checker.AccessFlags, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=objectType,indexType,accessFlags,alias|results=",
+          "sourceBodyDigest": "c05492ff953087812438bac1064ed048feb7bfee1b578c07d59e77ef5babb510",
+          "variant": "source",
+          "export": "getIndexedAccessKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getRelationKey",
+          "sourceSignature": "func(source *github.com/microsoft/TypeScript/tsc/internal/checker.Type, target *github.com/microsoft/TypeScript/tsc/internal/checker.Type, intersectionState github.com/microsoft/TypeScript/tsc/internal/checker.IntersectionState, isIdentity bool, ignoreConstraints bool) (github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey, bool)|params=source,target,intersectionState,isIdentity,ignoreConstraints|results=,",
+          "sourceBodyDigest": "617b0efe0890e0bc3bc7e2d7cfcb22e844906ef177db9b7af7097cd39f84e433",
+          "variant": "source",
+          "export": "getRelationKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getTypeInstantiationKey",
+          "sourceSignature": "func(typeArguments []*github.com/microsoft/TypeScript/tsc/internal/checker.Type, alias *github.com/microsoft/TypeScript/tsc/internal/checker.TypeAlias, singleSignature bool) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=typeArguments,alias,singleSignature|results=",
+          "sourceBodyDigest": "c924947be41de8e95d49e1b8c21d2130c35e3ed865f6548ff194777ebb2e8e4a",
+          "variant": "source",
+          "export": "getTypeInstantiationKey"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=|name=getTypeListKey",
+          "sourceSignature": "func(types []*github.com/microsoft/TypeScript/tsc/internal/checker.Type) github.com/microsoft/TypeScript/tsc/internal/checker.CacheHashKey|params=types|results=",
+          "sourceBodyDigest": "af743a7a3f2e61978b54e8e8de2adbef2103db5c06886afa35ab9cbfead306ab",
+          "variant": "source",
+          "export": "getTypeListKey"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "fb486f2fb4a2d15493d3842ae3cfcb7ff11e114bb539cd7530218fb06e3a90bd",
+      "goFile": "links.go",
+      "source": "tsts/checker-links.ts",
+      "output": "implementations/tsts/checker-links.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The checker reads assigned IDs directly instead of taking a generator address on every lookup. The six node and symbol store methods own dense page addressing; only the exact 24-bit relative range is indexed as a number. Page links use independent stable pointer locations rather than retaining arena chunks.",
+        "preservedObservables": [
+          "Both ID generators issue on first access including Has and TryGet, without allocating a link for a miss",
+          "Get allocates once per key, including when the payload is a nil pointer, and mutations remain visible through every alias",
+          "All uint64 keys outside the reserved block range retain their full identity in the sparse Go map",
+          "Real page and map storage preserve copy semantics, holes, shared backing capacity and independent slice growth",
+          "Nil receivers and nil keys raise the Go nil pointer panic"
+        ],
+        "evidence": [
+          "Closed checker links.go selection and exact selected-source, signature and body locks",
+          "Generated node and symbol links versus native core mutation trace and nil receiver panics",
+          "Page boundary, sparse ID, copied spare capacity, first ID issuance, alias and pointer-to-nil tests",
+          "Native compiler differential for diagnostics and emitted files"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.nodeLinkStore[V]|name=Get",
+          "sourceSignature": "func(node *github.com/microsoft/TypeScript/tsc/internal/ast.Node) *V|params=node|results=",
+          "sourceBodyDigest": "57771fb7e5b128e3bc03125b222ac895100c608cf58ccc2ca44a30c1378efd88",
+          "operations": [
+            "zero:V"
+          ],
+          "variant": "kernel",
+          "export": "getNodeLink"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.nodeLinkStore[V]|name=Has",
+          "sourceSignature": "func(node *github.com/microsoft/TypeScript/tsc/internal/ast.Node) bool|params=node|results=",
+          "sourceBodyDigest": "3776392bd277d730872a135dbd35ccb94ecbfc92e9fabb75a6425d4eee4c455a",
+          "variant": "source",
+          "export": "hasNodeLink"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.nodeLinkStore[V]|name=TryGet",
+          "sourceSignature": "func(node *github.com/microsoft/TypeScript/tsc/internal/ast.Node) *V|params=node|results=",
+          "sourceBodyDigest": "5c7482e640a96fe5946cc3f4d4240e468f676005aa40e4e9ee68090a35d68edc",
+          "variant": "source",
+          "export": "tryGetNodeLink"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.symbolLinkStore[V]|name=Get",
+          "sourceSignature": "func(symbol *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol) *V|params=symbol|results=",
+          "sourceBodyDigest": "3e8e8d08bd7fef35561fea2dee641c35c0ae0623a4e5e86cd3db80ec25a67bae",
+          "operations": [
+            "zero:V"
+          ],
+          "variant": "kernel",
+          "export": "getSymbolLink"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.symbolLinkStore[V]|name=Has",
+          "sourceSignature": "func(symbol *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol) bool|params=symbol|results=",
+          "sourceBodyDigest": "11aafceda990c1798301886af74f2da466119161a3aae611ef5be9ddfb684634",
+          "variant": "source",
+          "export": "hasSymbolLink"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/checker|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/checker.symbolLinkStore[V]|name=TryGet",
+          "sourceSignature": "func(symbol *github.com/microsoft/TypeScript/tsc/internal/ast.Symbol) *V|params=symbol|results=",
+          "sourceBodyDigest": "56be53e757e728458790da4a753a11ba3e7520f9088515935db36e115946ed8e",
+          "variant": "source",
+          "export": "tryGetSymbolLink"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -68,24 +273,22 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "93c04d3497e71036c69563b3a93fcc7cc50675599d10b973cc441275999c97b3",
+      "sourceDigest": "8ebaecd9c66b57b82c389f07e23540d6206a840ca8d56c658a51e196b7cfc5f4",
       "source": "tsts/core-hotpaths.ts",
       "output": "implementations/tsts/core-hotpaths.ts",
       "equivalenceEnvelope": {
         "kind": "internal-algorithm",
-        "relaxedBehavior": "Arena.New, LinkStore.Get and PagedLinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data. The private allocation layout is unobservable. PagedLinkStore keys in this compiler are checker IDs below 2^24; page and slot arithmetic uses exact JavaScript numbers.",
+        "relaxedBehavior": "Arena.New and LinkStore.Get allocate independent stable JavaScript pointer locations instead of retaining returned values in Arena.data. The private allocation layout is unobservable.",
         "preservedObservables": [
           "A nil Arena or LinkStore receiver raises the canonical Go nil-pointer runtime failure",
           "Every successful allocation returns a distinct nonnil zero-valued pointer with stable alias identity and mutation",
           "Repeated LinkStore lookup returns the same pointer and distinct keys receive distinct pointers",
-          "PagedLinkStore.Get and TryGet preserve nil receiver failures, sparse holes, copied slice aliasing, page boundaries and link identity; TryGet never populates a slot",
           "Generated compiler exit status stdout stderr and emitted TypeScript remain equivalent to pinned native TS-Go"
         ],
         "evidence": [
           "Exact selected declaration signature and canonical source-body digest certification",
           "Native-Go versus generated-TypeScript nil-receiver differential",
           "Generated hot-path zero alias identity and distinct-allocation contract tests",
-          "Native versus generated paged ID mutation trace, copied spare capacity and nonallocating miss tests",
           "Pinned TS-Go valid syntax-error semantic-error and emit runtime differential"
         ]
       },
@@ -110,23 +313,6 @@
           ],
           "variant": "kernel",
           "export": "linkStoreGet"
-        },
-        {
-          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=Get",
-          "sourceSignature": "func(key uint64) *V|params=key|results=",
-          "sourceBodyDigest": "acf7235fb4df5e94515982d52d88b9be99c2a2d524078dc8a192ea8cc9b4bba9",
-          "operations": [
-            "zero:V"
-          ],
-          "variant": "kernel",
-          "export": "pagedLinkStoreGet"
-        },
-        {
-          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/core|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/core.PagedLinkStore[V]|name=TryGet",
-          "sourceSignature": "func(key uint64) *V|params=key|results=",
-          "sourceBodyDigest": "465117f477d309c296f7b4a92960021fd6ab62cb94a203b084a181b9dd6478fd",
-          "variant": "source",
-          "export": "pagedLinkStoreTryGet"
         }
       ]
     },
@@ -182,6 +368,43 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "09e005b3837977624b901aa5c1015389968a003bcc7f2afaeac4abaa4bb88d94",
+      "source": "tsts/import-text.ts",
+      "output": "implementations/tsts/import-text.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/ast|kind=4|receiver=|name=findImportOrRequire",
+          "sourceSignature": "func(text string, start int) (index int, size int)|params=text,start|results=index,size",
+          "sourceBodyDigest": "bf7680430ad791d038b3004c6c16e021d807f65a8c3124ecf92775424de8d73e",
+          "variant": "source",
+          "export": "findImportOrRequire"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -199,7 +422,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "65fff02a8954832bc7369d896faed95cbf08717c97f2ae5bd851f6b1bbb6b62f",
+      "sourceDigest": "62ce228923fe53ef7a924f39f8a4ca893ee8bac2d6a84b6212373c0b77e12eb7",
       "source": "tsts/member-lookup.ts",
       "output": "implementations/tsts/member-lookup.ts",
       "equivalenceEnvelope": {
@@ -238,6 +461,142 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "64f70302772d5dc271e44cdc31518ee30790529366414e23d033a254dd6bc05b",
+      "source": "tsts/physical-file.ts",
+      "output": "implementations/tsts/physical-file.ts",
+      "equivalenceEnvelope": {
+        "kind": "internal-algorithm",
+        "relaxedBehavior": "The private physical filesystem with os.DirFS roots reads an immutable byte string directly instead of materializing a mutable byte slice then taking its unsafe.String view.",
+        "preservedObservables": [
+          "The network guard precedes the original read semaphore and the rooted directory split, with release on success, failure and panic",
+          "The same directory resolver handles relative names, and a missing or unreadable file differs from a successful empty read",
+          "The common file decoder owns BOM handling, malformed bytes and file contents; virtual filesystem methods remain separate"
+        ],
+        "evidence": [
+          "The locked source program initializes the sole osFS with os.DirFS and never reassigns its root provider",
+          "The generated physical filesystem contract exercises aliases, raw byte contents, network refusal and nil receiver unwinding",
+          "Native compiler differential diagnostics and emitted bytes"
+        ]
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs.osFS|name=ReadFile",
+          "sourceSignature": "func(path github.com/microsoft/TypeScript/tsc/internal/tspath.RootedFilePath) (contents string, ok bool)|params=path|results=contents,ok",
+          "sourceBodyDigest": "6507a1af441e18d1d9e9ddc888e1ccf2b0c2d9e715b035b2c94d90034fd27c6d",
+          "variant": "source",
+          "export": "readFile"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "223e53f195b14d1c06f945fbaf93f5b2c588378f8446991d3b0c8a6074719896",
+      "source": "tsts/scanner-text.ts",
+      "output": "implementations/tsts/scanner-text.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=scanJSDocCommentForTags",
+          "sourceSignature": "func(commentText string)|params=commentText|results=",
+          "sourceBodyDigest": "2e3b90487a65490a05007f7e9fa418426645741e0c59e495bb3446e9888212b3",
+          "variant": "source",
+          "export": "scanJSDocCommentForTags"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=|name=lookupKeyword",
+          "sourceSignature": "func(str string) github.com/microsoft/TypeScript/tsc/internal/ast.Kind|params=str|results=",
+          "sourceBodyDigest": "20d8c9716639028c6f1c7d44abc4a4478b4df815f29e3f31adf9650c2e72c93c",
+          "variant": "source",
+          "export": "lookupKeyword"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "b1824c6c7c3234719a434dbb62adb857ff147f5104f8daa140006bd0f0656151",
+      "source": "tsts/scanner.ts",
+      "output": "implementations/tsts/scanner.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=Scan",
+          "sourceSignature": "func() github.com/microsoft/TypeScript/tsc/internal/ast.Kind|params=|results=",
+          "sourceBodyDigest": "b28296fced2a44aa7bc1627facd2f7f058327e9d441a5054ab81132dceec66f4",
+          "variant": "source",
+          "export": "scan"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/scanner|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/scanner.Scanner|name=scanIdentifier",
+          "sourceSignature": "func(prefixLength int, variant github.com/microsoft/TypeScript/tsc/internal/scanner.identifierVariant) bool|params=prefixLength,variant|results=",
+          "sourceBodyDigest": "6c227f09806e480a432a9e8cda4f787a83527998428745b75969b3c11dedcf87",
+          "variant": "source",
+          "export": "scanIdentifier"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""
@@ -255,7 +614,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "966afa85bfadd1c7c56356764f14e3dd3b25fbc0c320a71d1fb39269e838af78",
+      "sourceDigest": "a92d0d7aa4c34f078fcad4d1d2cb9bdf860a3e89a3b755a793e12e20b5664091",
       "source": "tsts/symbol-table.ts",
       "output": "implementations/tsts/symbol-table.ts",
       "equivalenceEnvelope": {
