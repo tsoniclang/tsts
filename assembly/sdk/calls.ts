@@ -26,7 +26,7 @@ export function callReader(
   const { nodes, signatures, symbols, types } = owners;
 
   function valueAt(expression: NodeRef, signature?: Location<Signature>): ResolvedCallSourceValueEvidence | undefined {
-    const type = Checker.GetTypeAtLocation(checker, expression);
+    const type = owners.typeAt(expression);
     if (!type) return undefined;
     const target = SkipParentheses(expression);
     const symbol = target && Checker.GetSymbolAtLocation(checker, target);
@@ -115,7 +115,7 @@ export function callReader(
     if (!expression || !signature || sameLocation(signature, checker.value.unknownSignature)
         || Signature.Flags(signature) & SignatureFlagsIsSignatureCandidateForOverloadFailure) return { kind: "unavailable" };
     const callee = valueAt(expression, signature);
-    const result = Checker.GetTypeAtLocation(checker, call);
+    const result = owners.typeAt(call);
     if (!callee || !result) return { kind: "unavailable" };
     const access = accessAt(callee);
     const untyped = sameLocation(signature, checker.value.anySignature);
@@ -133,7 +133,7 @@ export function callReader(
       if (!source) return { kind: "unavailable" };
       const spread = IsSpreadElement(source);
       const operand = spread ? Node.Expression(source) : source;
-      const actual = operand && Checker.GetTypeAtLocation(checker, operand);
+      const actual = operand && owners.typeAt(operand);
       if (!actual) return { kind: "unavailable" };
       sourceArguments.push(Object.freeze({ expression: nodes.publish(source), type: types.publish(actual) }));
       if (untyped) continue;

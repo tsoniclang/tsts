@@ -3,6 +3,8 @@ import type {
   RequiredProviderModuleSpec, SourceProgramQueries,
 } from "./api.js";
 import { providerRegistry } from "./providers.js";
+import { semanticsIdentity } from "./semantics.js";
+import { argumentPassingFactKey } from "./operation-keys.js";
 import { materializeExports, providerOwner } from "./provider-facts.js";
 import type { syntaxReader } from "./syntax.js";
 import type { workspace } from "./project.js";
@@ -184,7 +186,9 @@ export function prepareExtensions(
     if (!failed) {
       try {
         invoke(providerOwner, ({ active }) => {
-          materializeExports(source, nodes, providers.metadata, store.writer(providerOwner, active, fail), (id, item) => {
+          const parameters = store.writer({ identity: semanticsIdentity }, active, fail);
+          materializeExports(source, nodes, providers.metadata, store.writer(providerOwner, active, fail),
+            (subject, mode) => parameters(subject, argumentPassingFactKey, { mode }), (id, item) => {
             const owner = ordered.get(id);
             if (!owner) throw new Error("Missing source provider owner");
             const materialized = owner.providerExportMaterialized;

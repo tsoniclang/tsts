@@ -19,16 +19,19 @@ export function fileNode(file: FileRef): NodeRef {
   return propertyLocation(SourceFile.$prefix(file).value.NodeDefault, "Node");
 }
 
-export function syntaxReader() {
+export function syntaxReader(input?: {
+  readonly nodes: { lookup(reference: object): NodeRef | undefined };
+  readonly files: { lookup(reference: object): NodeRef | undefined };
+}) {
   function identity(node: NodeRef) {
     if (!syntax.IsSourceFile(node)) return node.value;
     const source = Node.AsSourceFile(node);
     if (!source) throw new Error("Missing source file owner");
     return source.value;
   }
-  const nodes = scope<NodeRef, PublicNode>("syntax node", identity);
+  const nodes = scope<NodeRef, PublicNode>("syntax node", identity, input?.nodes);
   const lists = syntaxLists(nodes);
-  const files = scope<NodeRef, PublicFile>("source file", identity);
+  const files = scope<NodeRef, PublicFile>("source file", identity, input?.files);
   function position(file: FileRef, offset: number) {
     return PositionMap.UTF8ToUTF16(SourceFile.GetPositionMap(file), offset);
   }
@@ -43,6 +46,7 @@ export function syntaxReader() {
     return source;
   }
   const ast: AstReader = {
+    ownsNode: nodes.owns,
     ...syntaxQueries({ nodes, lists, root, sourceFile }),
     parent(node) {
       const parent = node && nodes.require(node).value.Parent;

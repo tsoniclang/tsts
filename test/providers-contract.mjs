@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import {
   checkProject, TstsSourceProviderContractVersion, createSourceSemanticsExtension,
-  sourceMarkerFactKey, providerTypeFamilyFactKey, providerVirtualDeclarationFactKey,
+  argumentPassingFactKey, sourceMarkerFactKey, providerTypeFamilyFactKey, providerVirtualDeclarationFactKey,
 } from "@tsoniclang/tsts";
 
 const entry = "/project/index.ts";
@@ -39,7 +39,7 @@ const declarations = new Map([
   [calls, { exports: [{
     id: "selectFn", name: "select", kind: "function", signatures: [{
       id: "call", typeParameters: [{ name: "T" }],
-      parameters: [{ name: "value", type: { kind: "type-parameter", name: "T" } }],
+      parameters: [{ name: "value", passingMode: "by-value", type: { kind: "type-parameter", name: "T" } }],
       returnType: { kind: "type-parameter", name: "T" },
     }],
   }] }],
@@ -100,6 +100,17 @@ const nodes = [main];
 for (const node of nodes) ast.forEachChild(node, child => nodes.push(child));
 const invocation = nodes.find(ast.is.IsCallExpression);
 assert.equal(program.sourceFacts.getFact(invocation, sourceMarkerFactKey)?.marker, "struct");
+const declaration = checker.getSignatureDeclaration(checker.getResolvedCallInfo(invocation).selectedSignature);
+assert.equal(program.sourceFacts.getFact(declaration, providerVirtualDeclarationFactKey)?.signatureId, "call");
+const parameter = ast.parameters(declaration)[0];
+for (const subject of [parameter, checker.getSymbolAtLocation(ast.name(parameter))]) {
+  assert.equal(program.sourceFacts.getFact(subject, argumentPassingFactKey)?.mode, "by-value");
+}
+const access = nodes.find(ast.is.IsPropertyAccessExpression);
+const property = checker.getSymbolAtLocation(access);
+for (const subject of [property, checker.getPrimarySymbolDeclaration(property)]) {
+  assert.equal(program.sourceFacts.getFact(subject, providerVirtualDeclarationFactKey)?.memberId, "label");
+}
 const selected = checker.getAliasedSymbol(checker.getSymbolAtLocation(ast.callee(invocation)));
 const fact = program.sourceFacts.getFact(selected, providerVirtualDeclarationFactKey);
 assert.equal(fact?.exportId, "selectFn");

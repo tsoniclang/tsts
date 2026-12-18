@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import {
   checkProject, createSourceSemanticsExtension, pointerOperationFactKey, rawPointerOperationFactKey,
   pointerFactKey, rawPointerFactKey, functionPointerFactKey, fieldFactKey, structFactKey,
-  attributeFactKey, defaultValueFactKey, flowStateFactKey, argumentPassingFactKey,
+  sourceMarkerFactKey, attributeFactKey, defaultValueFactKey, flowStateFactKey, argumentPassingFactKey,
 } from "@tsoniclang/tsts";
 
 const names = {
@@ -61,6 +61,17 @@ function compile(body) {
   assert.deepEqual(result.program.diagnostics.map(issue => issue.message), []);
   return result.program;
 }
+const references = compile("const escape = m.load; const fake = { load: () => 1 }; fake.load();");
+const declared = [references.getSourceFile("/src/memory.d.ts")];
+for (const current of declared) references.ast.forEachChild(current, child => declared.push(child));
+assert.ok(declared.filter(references.ast.is.IsTypeReferenceNode).length > 0);
+assert.equal(declared.some(node => references.sourceFacts.getFact(node, sourceMarkerFactKey) !== undefined), false);
+const runtime = [references.getSourceFile(entry)];
+for (const current of runtime) references.ast.forEachChild(current, child => runtime.push(child));
+const values = runtime.filter(references.ast.is.IsPropertyAccessExpression)
+  .sort((left, right) => references.ast.authoredRange(left).start - references.ast.authoredRange(right).start);
+assert.deepEqual(values.map(node => references.sourceFacts.getFact(node, sourceMarkerFactKey)?.marker), ["load", undefined]);
+
 const program = compile(`
   let x = 12;
   let values = [x];

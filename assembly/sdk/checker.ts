@@ -19,7 +19,7 @@ import { ContextFlagsNone, Signature, Type, TypeAlias } from "../modules/github.
 import { primaryDeclaration, shapeQueries } from "./type-shape.js";
 import { AssignmentKindDefinite } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/utilities.js";
 import { collect, scope } from "./references.js";
-import type { syntaxReader } from "./syntax.js";
+import type { syntaxReader, NodeRef } from "./syntax.js";
 import type {
   TypeCheckerQueries as Queries, Node as PublicNode,
   Signature as PublicSignature, ResolvedSourceStorageInfo, Symbol, Type as PublicType,
@@ -29,7 +29,15 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
   const symbols = scope<Location<CompilerSymbol>, Symbol>("symbol");
   const signatures = scope<Location<Signature>, PublicSignature>("signature");
   const types = scope<Location<Type>, PublicType>("type");
-  const owners = { nodes, types, symbols, signatures };
+  const occurrenceTypes = new WeakMap<Node, Location<Type>>();
+  function typeAt(node: NodeRef) {
+    const prior = occurrenceTypes.get(node.value);
+    if (prior) return prior;
+    const type = Checker.GetTypeAtLocation(checker, node);
+    if (type) occurrenceTypes.set(node.value, type);
+    return type;
+  }
+  const owners = { nodes, types, symbols, signatures, typeAt };
   const typeShape = shapeQueries(checker, owners);
 
   function resolveAlias(symbol: Location<CompilerSymbol>) {
@@ -45,7 +53,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       OEKAll & ~(OEKExpressionsWithTypeArguments | OEKPartiallyEmittedExpressions));
     if (!node || IsOptionalChain(node)) return undefined;
     const storageExpression = nodes.publish(node);
-    const type = Checker.GetTypeAtLocation(checker, node);
+    const type = typeAt(node);
     if (!type) return undefined;
     const identity = { expression: input, storageExpression, type: types.publish(type) };
     if (IsIdentifier(node)) {
@@ -166,7 +174,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       return declaration && nodes.publish(declaration);
     },
     getTypeAtLocation(input) {
-      const type = Checker.GetTypeAtLocation(checker, nodes.require(input));
+      const type = typeAt(nodes.require(input));
       return type && types.publish(type);
     },
     getTypeFromTypeNode(input) {

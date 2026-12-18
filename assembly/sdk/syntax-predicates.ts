@@ -1,3 +1,6 @@
+import {
+  IsDeclarationNameOrImportPropertyName, IsPartOfTypeNode, IsRightSideOfQualifiedNameOrPropertyAccess,
+} from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import * as syntax from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import * as kind from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/kind_generated.js";
 import type { SyntaxPredicates } from "./syntax-api.js";
@@ -29,6 +32,9 @@ export function syntaxPredicates(require: (node: Node) => NodeRef): SyntaxPredic
     return (node: Node | undefined) => node !== undefined && predicate(require(node));
   }
   return {
+    IsDeclarationNameOrImportPropertyName: test(IsDeclarationNameOrImportPropertyName),
+    IsRightSideOfQualifiedNameOrPropertyAccess: test(IsRightSideOfQualifiedNameOrPropertyAccess),
+    IsPartOfTypeNode: test(IsPartOfTypeNode),
     IsArrayBindingPattern: test(syntax.IsArrayBindingPattern),
     IsArrayLiteralExpression: test(syntax.IsArrayLiteralExpression),
     IsArrayTypeNode: test(node => node.value.Kind === kind.KindArrayType),

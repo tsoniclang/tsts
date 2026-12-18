@@ -11,7 +11,7 @@ const selected = `
   ExportSpecifier ExpressionStatement ExpressionWithTypeArguments ForInOrOfStatement ForStatement
   FunctionDeclaration FunctionExpression GetAccessorDeclaration HeritageClause Identifier
   IfStatement ImportClause ImportDeclaration ImportSpecifier IndexSignatureDeclaration
-  InterfaceDeclaration LabeledStatement MethodDeclaration MethodSignatureDeclaration ModuleBlock
+  IndexedAccessTypeNode InterfaceDeclaration LabeledStatement LiteralTypeNode MethodDeclaration MethodSignatureDeclaration ModuleBlock
   NamedExports NamedImports NamedTupleMember NewExpression NoSubstitutionTemplateLiteral
   NonNullExpression NumericLiteral ObjectLiteralExpression OptionalTypeNode ParameterDeclaration
   ParenthesizedExpression ParenthesizedTypeNode PostfixUnaryExpression PrefixUnaryExpression
@@ -27,7 +27,7 @@ const selected = `
 const addressable = new Set(`
   ArrayTypeNode BinaryExpression Block CallExpression ClassDeclaration ConditionalExpression
   ElementAccessExpression ExpressionStatement ExpressionWithTypeArguments FunctionDeclaration
-  HeritageClause Identifier IfStatement ImportSpecifier InterfaceDeclaration
+  HeritageClause Identifier IfStatement ImportSpecifier IndexedAccessTypeNode InterfaceDeclaration LiteralTypeNode
   MethodSignatureDeclaration NumericLiteral ObjectLiteralExpression ParameterDeclaration ParenthesizedExpression
   ParenthesizedTypeNode PrefixUnaryExpression PropertyAccessExpression PropertyAssignment
   PropertySignatureDeclaration ReturnStatement SourceFile StringLiteral TypeAliasDeclaration

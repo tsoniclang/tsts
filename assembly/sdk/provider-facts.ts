@@ -7,6 +7,7 @@ import type { SourcePrimitiveKind } from "./declarations.js";
 import { renderProviderFunctionSignatureMarker, renderProviderSourcePrimitiveMarker } from "./model-markers.js";
 import { collectProviderTypeFamilyRenderGroups, getProviderSourceExportName } from "./model-names.js";
 import { defineExtensionFactKey } from "./facts.js";
+import { bindProviderMembers, bindParameters, memberIdentity, type ParameterWriter } from "./provider-members.js";
 import { visit } from "./semantics.js";
 import type { syntaxReader } from "./syntax.js";
 import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
@@ -48,11 +49,13 @@ type NodeDirectory = ReturnType<typeof syntaxReader>["nodes"];
 
 function linkDocument(
   source: SourceProgramQueries, nodes: NodeDirectory, file: SourceFile, document: ProviderDocument,
-  metadata: ProviderVirtualCompilerMetadata, write: SourceAnalysisFactAccess["set"], notify: (item: LinkedExport) => void,
+  metadata: ProviderVirtualCompilerMetadata, write: SourceAnalysisFactAccess["set"], setParameter: ParameterWriter, notify: (item: LinkedExport) => void,
 ) {
-  const { ast, checker } = source.getSourceFileQueries(file);
+  const queries = source.getSourceFileQueries(file);
+  const { ast, checker } = queries;
   const { provider, declarationModel, sourceText } = document;
   if (sourceText !== ast.getSourceText(file)) throw new Error("Provider source is not the selected file");
+  const exports = new Map(declarationModel.exports.map(entry => [entry.id, entry]));
   const byName = new Map(metadata.directDeclarations.map(entry => [entry.localName, entry.id]));
   const identities = new Map<string, ProviderVirtualDeclarationFact>();
   const symbols = new Map<string, Symbol>();
@@ -87,10 +90,12 @@ function linkDocument(
         if (!signature) return;
         const owner = identities.get(signature.exportId);
         if (!owner) throw new Error("Missing function type owner");
+        const member = exports.get(signature.exportId)?.members?.find(item => item.id === signature.memberId);
+        if (signature.memberId !== undefined && !member) throw new Error("Missing provider callable member");
         write(node, providerVirtualDeclarationFactKey, {
-          ...owner, signatureId: signature.signatureId,
-          ...(signature.memberId !== undefined ? { memberId: signature.memberId, memberStatic: signature.memberStatic } : {}),
+          ...member ? memberIdentity(owner, member) : owner, signatureId: signature.signatureId,
         });
+        bindParameters(queries, node, signature.parameters, setParameter);
         functions.delete(marker);
       } else {
         const primitive = types.get(marker);
@@ -116,6 +121,10 @@ function linkDocument(
       throw new Error("Missing or inconsistent provider declaration " + id);
     }
     symbols.set(id, symbol);
+    const definition = exports.get(id);
+    if (!definition) throw new Error("Unbound provider declaration");
+    bindProviderMembers(queries, definition, identity, parent,
+      (subject, fact) => write(subject, providerVirtualDeclarationFactKey, fact), setParameter);
     write(parent, providerVirtualDeclarationFactKey, identity);
     write(symbol, providerVirtualDeclarationFactKey, identity);
   });
@@ -147,13 +156,13 @@ function linkDocument(
 export function materializeExports(
   source: SourceProgramQueries, nodes: NodeDirectory,
   metadata: (document: ProviderDocument) => ProviderVirtualCompilerMetadata | undefined,
-  write: SourceAnalysisFactAccess["set"], notify: (owner: string, item: LinkedExport) => void,
+  write: SourceAnalysisFactAccess["set"], setParameter: ParameterWriter, notify: (owner: string, item: LinkedExport) => void,
 ) {
   for (const file of source.getSourceFiles()) {
     const document = source.getProviderDocument(file);
     if (!document) continue;
     const model = metadata(document);
     if (!model) throw new Error("Unregistered provider document");
-    linkDocument(source, nodes, file, document, model, write, item => notify(document.registrarExtensionId, item));
+    linkDocument(source, nodes, file, document, model, write, setParameter, item => notify(document.registrarExtensionId, item));
   }
 }

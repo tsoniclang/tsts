@@ -13,12 +13,13 @@ import {
 import * as flags from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
 import { PseudoBigInt } from "../modules/github.com/microsoft/!type!script/tsc/internal/jsnum/pseudobigint.js";
 import { collect, type scope } from "./references.js";
-import type { syntaxReader } from "./syntax.js";
+import type { syntaxReader, NodeRef } from "./syntax.js";
 import type {
   Signature as PublicSignature, Symbol, Type as PublicType, TypeShapeQueries, TypeTupleElementInfo,
 } from "./api.js";
 
 export interface CheckerScope {
+  readonly typeAt: (node: NodeRef) => Location<Type> | undefined;
   readonly nodes: ReturnType<typeof syntaxReader>["nodes"];
   readonly symbols: ReturnType<typeof scope<Location<CompilerSymbol>, Symbol>>;
   readonly types: ReturnType<typeof scope<Location<Type>, PublicType>>;

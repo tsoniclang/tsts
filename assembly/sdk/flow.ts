@@ -50,8 +50,8 @@ export function flowReader(checker: { value: Checker }, owners: CheckerScope, ch
     const kind = elementKind(element);
     const parent = element.value.Parent;
     if (!kind || !parent || !IsObjectLiteralExpression(parent)) return undefined;
-    const literal = Checker.GetTypeAtLocation(checker, parent);
-    const value = Checker.GetTypeAtLocation(checker, element);
+    const literal = owners.typeAt(parent);
+    const value = owners.typeAt(element);
     const source = Checker.GetSymbolOfDeclaration(checker, element);
     if (!literal || !value || !source) return undefined;
     const context = Checker.getApparentTypeOfContextualType(checker, parent, ContextFlagsNone);
@@ -103,7 +103,7 @@ export function flowReader(checker: { value: Checker }, owners: CheckerScope, ch
     if (!generator) return undefined;
     const expression = Node.Expression(node);
     const operand = expression ? Checker.checkExpressionCached(checker, expression) : checker.value.undefinedWideningType;
-    const resume = Checker.GetTypeAtLocation(checker, node);
+    const resume = owners.typeAt(node);
     if (!operand || !resume) return undefined;
     const async = generator.generatorKind === "async";
     const yielded = Checker.getYieldedTypeOfYieldExpression(checker, node, operand,

@@ -109,6 +109,18 @@ assert.equal(dynamic.sourceArgumentBindings.length, 0);
 assert.equal(empty.sourceArguments.length, 2);
 assert.equal(empty.sourceArgumentBindings.length, 1);
 assert.equal(empty.sourceArgumentBindings[0].sourceArgumentIndex, 1);
+const objects = inspect("declare function accept(input: object): void; accept({}); accept({});");
+assert.deepEqual(objects.program.diagnostics.map(issue => issue.code), []);
+const literals = objects.calls.map(call => {
+  const argument = objects.checker.getResolvedCallInfo(call).sourceArguments[0];
+  assert.ok(argument.type === objects.checker.getTypeAtLocation(argument.expression));
+  const repeated = objects.checker.getResolvedCallInfo(call, () => null);
+  assert.ok(repeated.kind === "complete" && argument.type === repeated.value.sourceArguments[0].type);
+  return argument.type;
+});
+assert.equal(literals.length, 2);
+assert.ok(literals[0] !== literals[1]);
+
 assert.equal(checker.getResolvedCallInfo(undefined), undefined);
 for (const refused of [
   inspect('declare function pick(item: number): number; pick("wrong");'),

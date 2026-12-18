@@ -2,10 +2,14 @@ import type { RuntimeSlice } from "@gotots/runtime/slice.js";
 
 export function scope<Internal extends { value: object }, Public extends object>(
   description: string, identity: (location: Internal) => object = location => location.value,
+  input?: { readonly lookup: (reference: object) => Internal | undefined },
 ) {
   const issued = new WeakMap<object, Internal>();
+  function lookup(reference: object): Internal | undefined {
+    return issued.get(reference) ?? input?.lookup(reference);
+  }
   function owns(reference: object): reference is Public {
-    return issued.has(reference);
+    return lookup(reference) !== undefined;
   }
   function publish(location: Internal): Public {
     const reference = identity(location);
@@ -14,11 +18,11 @@ export function scope<Internal extends { value: object }, Public extends object>
     return reference;
   }
   function require(reference: Public): Internal {
-    const location = issued.get(reference);
+    const location = lookup(reference);
     if (!location) throw new TypeError("Expected an exact " + description + " from this program");
     return location;
   }
-  return { publish, require, owns };
+  return { publish, require, owns, lookup };
 }
 
 export function collect<Value>(list: RuntimeSlice<Value | undefined>): Value[] {

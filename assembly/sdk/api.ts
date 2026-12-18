@@ -80,6 +80,7 @@ export type Signature = Reference<"signature">;
 export type Type = Reference<"type">;
 
 export interface AstReader extends SyntaxQueries {
+  ownsNode(reference: object): reference is Node;
   forEachChild(node: Node, visit: (child: Node) => void): void;
   parent(node: Node | undefined): Node | undefined;
   statements(node: Node): readonly Node[];

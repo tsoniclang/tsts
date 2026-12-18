@@ -34,7 +34,7 @@ export function memberReader(
   function receiverAt(access: NodeRef): SelectedReceiver | undefined {
     const expression = Node.Expression(access);
     if (!expression) return undefined;
-    const type = Checker.GetTypeAtLocation(checker, expression);
+    const type = owners.typeAt(expression);
     const receiver = type && Checker.GetNonNullableType(checker, type);
     if (!receiver) return undefined;
     const symbol = Checker.GetSymbolAtLocation(checker, expression);
@@ -54,7 +54,7 @@ export function memberReader(
     input: PublicNode, access: NodeRef, admit: () => Stop | null, receiver: SelectedReceiver,
     argument?: NodeRef, argumentType?: Location<Type>,
   ): Acquisition<ResolvedSourcePropertyAccessInfo, Stop> {
-    const result = Checker.GetTypeAtLocation(checker, access);
+    const result = owners.typeAt(access);
     if (!result) return { kind: "unavailable" };
     const source = argument
       ? IsStringOrNumericLiteralLike(argument) ? Checker.GetSymbolAtLocation(checker, argument) : undefined
@@ -134,7 +134,7 @@ export function memberReader(
     if (!IsElementAccessExpression(access)) return { kind: "unavailable" };
     const receiver = receiverAt(access);
     const key = Node.AsElementAccessExpression(access)?.value.ArgumentExpression;
-    const type = key && Checker.GetTypeAtLocation(checker, key);
+    const type = key && owners.typeAt(key);
     if (!receiver || !key || !type) return { kind: "unavailable" };
     const base = select(input, access, admit, receiver, key, type);
     if (base.kind !== "complete") return base;

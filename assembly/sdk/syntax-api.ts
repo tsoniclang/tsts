@@ -10,6 +10,7 @@ export interface ModifierList extends NodeList {
 }
 
 type SyntaxTest =
+  | "IsDeclarationNameOrImportPropertyName" | "IsRightSideOfQualifiedNameOrPropertyAccess" | "IsPartOfTypeNode"
   | "IsArrayBindingPattern" | "IsArrayLiteralExpression" | "IsArrayTypeNode" | "IsArrowFunction"
   | "IsAsExpression" | "IsAwaitExpression" | "IsBigIntLiteral" | "IsBinaryExpression" | "IsBindingElement"
   | "IsBlock" | "IsBreakStatement" | "IsCallExpression" | "IsCaseBlock" | "IsCaseClause" | "IsCatchClause"

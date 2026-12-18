@@ -19,10 +19,10 @@ export const createTargetAst = (ast: AstReader): TargetAst => {
   const registered = checkedTrees.get(ast);
   if (!registered) throw new TypeError("Expected an exact successfully checked syntax reader");
   const source = registered;
-  const target = syntaxReader();
+  const target = syntaxReader(source);
   const origins = new WeakMap<PublicNode, NodeRef>();
   const origin = (file: SourceFile) => origins.get(file) ?? source.files.require(file);
-  const current = (file: SourceFile) => target.files.owns(file) ? target.files.require(file) : source.files.require(file);
+  const current = (file: SourceFile) => target.files.require(file);
   const api: TargetAst = {
     ast: target.ast,
     transform(file, rewrite) {

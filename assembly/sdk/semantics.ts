@@ -85,12 +85,16 @@ function declarations(module: SourceSemanticsModule) {
   });
 }
 
+export const semanticsIdentity = Object.freeze({
+  id: sourceSemanticsExtensionId, version: "1.0.0", diagnosticRange: Object.freeze({ start: 9901101, end: 9901103 }),
+});
+
 export const createSourceSemanticsExtension = (
   input: { readonly modules: readonly SourceSemanticsModule[] },
 ): CompilerExtension => {
   const modules = input.modules.map(module => ({ ...module, exports: declarations(module) }));
   return {
-    identity: { id: sourceSemanticsExtensionId, version: "1.0.0", diagnosticRange: { start: 9901101, end: 9901103 } },
+    identity: semanticsIdentity,
     analyzeSource({ source, facts, diagnostics }) {
       const registered = new WeakMap<Symbol, SourceSemanticsModule>();
       const markers = new Map<Symbol, { call?: SourceCallMarkerDeclaration; type?: SourceTypeMarkerDeclaration }>();
@@ -145,19 +149,41 @@ export const createSourceSemanticsExtension = (
       }
       for (const file of source.getSourceFiles()) {
         const { ast, checker } = source.getSourceFileQueries(file);
+        const local = (symbol: Symbol) =>
+          checker.getSymbolDeclarations(symbol).some(declaration => ast.getSourceFile(declaration) === file);
         const structs: { node: Node; marker: SourceCallMarkerDeclaration }[] = [];
         visit(source, file, node => {
           const call = ast.is.IsCallExpression(node);
           const binding = ast.is.IsImportSpecifier(node) || ast.is.IsExportSpecifier(node) || ast.is.IsNamespaceImport(node);
-          if (!call && !binding && !ast.is.IsTypeReferenceNode(node) && !ast.is.IsImportTypeNode(node)) return;
+          if (!call && !binding && !ast.is.IsTypeReferenceNode(node) && !ast.is.IsImportTypeNode(node)) {
+            if (markers.size === 0 || !(ast.is.IsIdentifier(node) || ast.is.IsPropertyAccessExpression(node)
+                || ast.is.IsQualifiedName(node) || ast.is.IsElementAccessExpression(node))
+                || ast.is.IsDeclarationNameOrImportPropertyName(node)
+                || ast.is.IsRightSideOfQualifiedNameOrPropertyAccess(node)
+                || facts.has(node, sourceMarkerFactKey)) return;
+            const symbol = checker.getAliasedSymbol(checker.getSymbolAtLocation(node));
+            const roles = symbol && markers.get(symbol);
+            if (!symbol || !roles || local(symbol)) return;
+            const marker = ast.is.IsPartOfTypeNode(node) ? roles.type : roles.call;
+            if (marker) facts.set(node, sourceMarkerFactKey, marker);
+            return;
+          }
           const name = binding ? ast.name(node) : call ? ast.callee(node) : ast.typeReferenceName(node);
           const reference = name && checker.getSymbolAtLocation(name);
           const symbol = reference && checker.getAliasedSymbol(reference);
           if (!symbol || !name) return;
           const identity = facts.get(symbol, canonicalIdentityFactKey);
+          if (identity?.kind === "export" && !binding && local(symbol)) return;
           if (identity) {
             facts.set(node, canonicalIdentityFactKey, identity);
             facts.set(name, canonicalIdentityFactKey, identity);
+          }
+          if (binding) {
+            const selected = facts.get(symbol, sourceMarkerFactKey);
+            if (selected) {
+              facts.set(node, sourceMarkerFactKey, selected);
+              if (reference && reference !== symbol) facts.set(reference, sourceMarkerFactKey, selected);
+            }
           }
           if (call) {
             const marker = markers.get(symbol)?.call;

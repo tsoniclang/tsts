@@ -49,7 +49,7 @@ export function resourceReader(
 
   function wellKnown(node: Location<Node>): ResolvedSourceWellKnownSymbolInfo | undefined {
     const expression = IsComputedPropertyName(node) ? Node.Expression(node) : node;
-    const type = expression && Checker.GetTypeAtLocation(checker, expression);
+    const type = expression && owners.typeAt(expression);
     if (!expression || !type || !(Type.Flags(type) & TypeFlagsUniqueESSymbol)) return undefined;
     for (const [kind, name] of wellKnownSymbolProperties) {
       const global = globalProperty(name);
