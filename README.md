@@ -55,9 +55,15 @@ associates primitive and marker declarations with resolved exports. A matching
 function signature alone is not a registration. See `test/semantics-contract.mjs`
 for an example with physical packages, aliases and re-exports.
 
-The SDK does not yet provide declaration providers, the full operational
-semantics of markers or the checker and printer encoder needed to bootstrap
-the TypeScript target. Those build-time dependencies are still required.
+An extension can register a complete declaration provider during initialization.
+Resolve modules through the compiler, obtain the selected provider document
+with `getProviderDocument(file)` and read `providerVirtualDeclarationFactKey`
+on the checked export symbol. See `test/providers-contract.mjs`.
+
+Incremental declaration providers, the full operational semantics of markers
+and the checker and printer encoder needed to bootstrap the TypeScript target
+are not replaced by this entry point. The pinned build dependencies remain
+required.
 
 ## Build
 

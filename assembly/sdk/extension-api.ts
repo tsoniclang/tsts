@@ -1,5 +1,6 @@
 import type { ExtensionDiagnostic, Node, Signature, SourceProgramQueries, SymbolReference, Type } from "./api.js";
 import type { ExtensionEvidence } from "./declarations.js";
+import type { ProviderExportMaterializationContext, SourceDeclarationProvider } from "./provider-api.js";
 export type { ExtensionEvidence } from "./declarations.js";
 
 export type ExtensionFactSubject = Node | SymbolReference | Signature | Type;
@@ -62,6 +63,7 @@ export type ExtensionFactResolverCallback<Value> = (
 
 export interface ExtensionInitializeContext {
   readonly diagnostics: ExtensionDiagnosticWriter;
+  registerSourceDeclarationProvider(provider: SourceDeclarationProvider): boolean;
   registerFactResolver<Value>(key: ExtensionFactKey<Value>, resolver: ExtensionFactResolverCallback<Value>): void;
 }
 
@@ -87,5 +89,6 @@ export interface CompilerExtension {
     readonly runsAfter?: readonly string[];
   };
   readonly initialize?: (context: ExtensionInitializeContext) => void;
+  readonly providerExportMaterialized?: (context: ProviderExportMaterializationContext) => void;
   readonly analyzeSource?: (context: SourceAnalysisContext) => void;
 }

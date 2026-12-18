@@ -41,7 +41,7 @@ export function workspace(input: Project) {
   const files = new Map<string, GoString>();
   const directories = new Map<string, { files: GoString[]; directories: GoString[] }>();
 
-  for (const [name, text] of input.files) {
+  function install(name: string, text: string) {
     const path = resolve(name);
     const fileKey = key(path.AsPath());
     if (files.has(fileKey)) throw new Error("Duplicate source file: " + name);
@@ -67,6 +67,7 @@ export function workspace(input: Project) {
     }
   }
 
+  for (const [name, text] of input.files) install(name, text);
   const selected = new Map<string, RootedFilePath>();
   for (const [name, source] of input.selectedLibraries ?? []) {
     const [canonical, known] = GetLibFileName(fromHostString(name));
@@ -175,5 +176,6 @@ export function workspace(input: Project) {
     }
     return result;
   }
-  return { fs, libraries, resolve, parse, selectLibraries, missingReferences };
+  return { fs, libraries, resolve, parse, install, sensitivity,
+    pathKey: (path: RootedFilePath) => key(path.AsPath()), selectLibraries, missingReferences };
 }

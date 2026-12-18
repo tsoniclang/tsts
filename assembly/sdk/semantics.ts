@@ -45,7 +45,7 @@ function selectedModule(source: SourceProgramQueries, literal: Node, modules: re
   return match;
 }
 
-function visit(source: SourceProgramQueries, file: Node, action: (node: Node) => void) {
+export function visit(source: SourceProgramQueries, file: Node, action: (node: Node) => void) {
   const pending = [file];
   while (pending.length) {
     const node = pending.pop();

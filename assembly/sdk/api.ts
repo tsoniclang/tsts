@@ -3,6 +3,8 @@ import type {
   ExtensionEvidence, SourceCallMarkerDeclaration, SourceTypeMarkerDeclaration, SourcePrimitiveFact, SourceSemanticsModule,
 } from "./declarations.js";
 export type * from "./extension-api.js";
+export * from "./provider-api.js";
+import type { ProviderDocument } from "./provider-api.js";
 export { defineExtensionFactKey } from "./extension-api.js";
 export type { SourceCallMarkerKind, SourceTypeMarkerKind, SourcePrimitiveKind, SourcePrimitiveDeclaration,
   SourceCallMarkerDeclaration, SourceTypeMarkerDeclaration, SourceSemanticsModule, SourceSemanticsExportDeclaration,
@@ -135,6 +137,7 @@ export interface SourceProgramQueries {
   getModuleSpecifierText(node: Node): string | undefined;
   getCheckedModulePackage(specifier: Node): { readonly name: string; readonly version: string; readonly subpath: string } | undefined;
   resolveModuleSourceFile(specifier: Node): Node | undefined;
+  getProviderDocument(file: Node): ProviderDocument | undefined;
 }
 
 export interface CheckedSourceProgram extends SourceProgramQueries {

@@ -105,9 +105,12 @@ export interface SourceTypeMarkerDeclaration {
   readonly marker: SourceTypeMarkerKind;
 }
 
+export type EvidenceValue = string | number | boolean | null | readonly EvidenceValue[]
+  | { readonly [field: string]: EvidenceValue };
+
 export interface ExtensionEvidence {
   readonly message: string;
-  readonly details?: unknown;
+  readonly details?: EvidenceValue;
 }
 
 export type ProviderImportRequestKind = "type" | "value" | "unknown";

@@ -20,7 +20,9 @@ import { checkerQueries } from "./checker.js";
 import { workspace } from "./project.js";
 import { collect, fileNode, syntaxReader } from "./syntax.js";
 import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
-import { analyze } from "./extensions.js";
+import { prepareExtensions } from "./extensions.js";
+export { TstsSourceProviderContractVersion } from "./provider-api.js";
+export { providerVirtualDeclarationFactKey } from "./provider-facts.js";
 export { defineExtensionFactKey } from "./facts.js";
 export {
   createSourceSemanticsExtension, sourceSemanticsExtensionId, sourcePrimitiveFactKey,
@@ -56,9 +58,12 @@ export const checkProject: typeof Check = input => {
   const options = ProgramConfig.$zero();
   options.SingleThreaded = TSTrue;
   options.Config = config;
+  const scope = input.extensions?.length ? prepareExtensions(input.extensions, project, nodes) : undefined;
+  const factories = ProgramFactories.$zero();
+  factories.CreateModuleResolver = scope?.providers.resolver();
   const context = Context.$from(Background());
   const [program, failure] = NewProgram(context,
-    new ProgramOptions(options, new ProgramHosts(host, undefined), ProgramFactories.$zero()));
+    new ProgramOptions(options, new ProgramHosts(host, undefined), factories));
   if (failure || !program) throw new Error("The compiler did not construct the requested program");
 
   let all = GetDiagnosticsOfAnyProgram(context, new ProgramHost(program), RuntimeSlice.nil(), true,
@@ -101,6 +106,10 @@ export const checkProject: typeof Check = input => {
       return file && root(file);
     },
     containsSourceFile: files.owns,
+    getProviderDocument(file) {
+      const sourceFile = Node.AsSourceFile(files.require(file));
+      return sourceFile && scope?.providers.document(SourceFile.FileName(sourceFile));
+    },
     getSourceFileQueries(sourceFile) {
       files.require(sourceFile);
       const prior = queries.get(sourceFile);
@@ -126,8 +135,7 @@ export const checkProject: typeof Check = input => {
   };
   const effective = Program.Options(program)?.value;
   const checkingEnabled = effective?.NoCheck !== TSTrue && effective?.ListFilesOnly !== TSTrue;
-  const extensions = input.extensions?.length && checkingEnabled && !diagnostics.some(issue => issue.category === 1)
-    ? analyze(input.extensions, Object.freeze(source), owns, nodes.owns)
-    : { extensionDiagnostics: [] };
+  const extensions = scope?.complete(Object.freeze(source), owns,
+    checkingEnabled && !diagnostics.some(issue => issue.category === 1)) ?? { extensionDiagnostics: [] };
   return { kind: "program", program: { ...source, diagnostics, checkingEnabled, ...extensions } };
 };

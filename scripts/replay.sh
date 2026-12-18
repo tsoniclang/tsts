@@ -87,6 +87,7 @@ run_toolchain "$node" "$root/test/checked-source-contract.mjs"
 run_toolchain "$node" "$root/test/libraries-contract.mjs"
 run_toolchain "$node" "$root/test/extensions-contract.mjs"
 run_toolchain "$node" "$root/test/semantics-contract.mjs"
+run_toolchain "$node" "$root/test/providers-contract.mjs"
 run_toolchain "$node" "$root/scripts/differential.mjs" "$root" "$tsgo"
 if [[ -n "$prior_out" ]]; then
   run_toolchain "$node" "$root/scripts/remove-successful-scratch.mjs" \

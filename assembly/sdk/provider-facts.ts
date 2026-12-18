@@ -1,0 +1,123 @@
+import type {
+  CompilerExtension, Node as PublicNode, SourceAnalysisFactAccess, SourceProgramQueries,
+  SymbolReference, ProviderDocument, ProviderVirtualDeclarationFact, ProviderExportMaterializationContext,
+} from "./api.js";
+import type { ProviderVirtualCompilerMetadata } from "./model-markers.js";
+import type { SourcePrimitiveKind } from "./declarations.js";
+import { renderProviderFunctionSignatureMarker, renderProviderSourcePrimitiveMarker } from "./model-markers.js";
+import { getProviderSourceExportName } from "./model-names.js";
+import { defineExtensionFactKey } from "./facts.js";
+import { visit } from "./semantics.js";
+import type { syntaxReader } from "./syntax.js";
+import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
+import { IsFunctionTypeNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
+import { KindBigIntKeyword, KindBooleanKeyword, KindNumberKeyword, KindStringKeyword } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/kind_generated.js";
+
+export const providerOwner: CompilerExtension = { identity: { id: "tsts.provider", version: "1" } };
+export const providerVirtualDeclarationFactKey = defineExtensionFactKey<ProviderVirtualDeclarationFact>({
+  extensionId: providerOwner.identity.id,
+  name: "virtualDeclaration",
+  snapshot: fact => Object.freeze({ ...fact }),
+  equals: (left, right) => left.providerId === right.providerId && left.providerVersion === right.providerVersion
+    && left.providerModuleId === right.providerModuleId && left.artifactFileName === right.artifactFileName
+    && left.moduleSpecifier === right.moduleSpecifier && left.exportName === right.exportName
+    && left.exportId === right.exportId && left.memberId === right.memberId && left.signatureId === right.signatureId,
+});
+
+type LinkedExport = Omit<ProviderExportMaterializationContext, "facts">;
+type NodeDirectory = ReturnType<typeof syntaxReader>["nodes"];
+
+function linkDocument(
+  source: SourceProgramQueries, nodes: NodeDirectory, file: PublicNode, document: ProviderDocument,
+  metadata: ProviderVirtualCompilerMetadata, write: SourceAnalysisFactAccess["set"], notify: (item: LinkedExport) => void,
+) {
+  const { ast, checker } = source.getSourceFileQueries(file);
+  const { provider, declarationModel, sourceText } = document;
+  if (sourceText !== ast.getSourceText(file)) throw new Error("Provider source is not the selected file");
+  const byName = new Map(metadata.directDeclarations.map(entry => [entry.localName, entry.id]));
+  const identities = new Map<string, ProviderVirtualDeclarationFact>();
+  const symbols = new Map<string, SymbolReference>();
+  const primitives = new Map<string, { node: PublicNode; primitive: SourcePrimitiveKind }[]>();
+  for (const row of declarationModel.exports) {
+    identities.set(row.id, Object.freeze({
+      providerId: provider.id, providerVersion: provider.version, providerModuleId: declarationModel.providerModuleId,
+      moduleSpecifier: declarationModel.moduleSpecifier, artifactFileName: ast.getFileName(file),
+      exportName: getProviderSourceExportName(row), exportId: row.id,
+    }));
+  }
+  const functions = new Map(metadata.renderedFunctionSignatures.map(marker => [renderProviderFunctionSignatureMarker(marker.marker), marker]));
+  const types = new Map(metadata.renderedSourcePrimitives.map(marker => [renderProviderSourcePrimitiveMarker(marker.marker), marker]));
+  let longest = 0;
+  for (const marker of functions.keys()) longest = Math.max(longest, marker.length);
+  for (const marker of types.keys()) longest = Math.max(longest, marker.length);
+  visit(source, file, node => {
+    const ref = nodes.require(node);
+    const parent = ast.parent(node);
+    const kind = ref.value.Kind;
+    const isFunction = IsFunctionTypeNode(ref);
+    if (isFunction || kind === KindBooleanKeyword || kind === KindNumberKeyword || kind === KindBigIntKeyword || kind === KindStringKeyword) {
+      if (isFunction ? !functions.size : !types.size) return;
+      const range = ast.authoredRange(node);
+      if (range.kind !== "authored") throw new Error("Missing authored provider type");
+      const prefix = sourceText.slice(Math.max(0, range.start - longest), range.start);
+      const start = prefix.lastIndexOf("/*");
+      if (start < 0) return;
+      const marker = prefix.slice(start);
+      if (isFunction) {
+        const signature = functions.get(marker);
+        if (!signature) return;
+        const owner = identities.get(signature.exportId);
+        if (!owner) throw new Error("Missing function type owner");
+        write(node, providerVirtualDeclarationFactKey, {
+          ...owner, signatureId: signature.signatureId,
+          ...(signature.memberId !== undefined ? { memberId: signature.memberId } : {}),
+        });
+        functions.delete(marker);
+      } else {
+        const primitive = types.get(marker);
+        if (!primitive) return;
+        const rows = primitives.get(primitive.exportId) ?? [];
+        rows.push(Object.freeze({ node, primitive: primitive.primitive }));
+        primitives.set(primitive.exportId, rows);
+        types.delete(marker);
+      }
+      return;
+    }
+    if (!parent || !ast.is.IsIdentifier(node)) return;
+    const top = ast.is.IsVariableDeclaration(parent) ? ast.parent(ast.parent(parent) ?? parent) : parent;
+    if (!top || ast.parent(top) !== file) return;
+    if (Node.Name(nodes.require(parent))?.value !== ref.value) return;
+    const range = ast.authoredRange(node);
+    if (range.kind !== "authored") return;
+    const id = byName.get(sourceText.slice(range.start, range.end));
+    if (id === undefined) return;
+    const identity = identities.get(id);
+    const symbol = checker.getSymbolAtLocation(node);
+    if (!identity || !symbol || (symbols.has(id) && symbols.get(id) !== symbol)) {
+      throw new Error("Missing or inconsistent provider declaration " + id);
+    }
+    symbols.set(id, symbol);
+    write(parent, providerVirtualDeclarationFactKey, identity);
+    write(symbol, providerVirtualDeclarationFactKey, identity);
+  });
+  if (types.size || functions.size || symbols.size !== identities.size) throw new Error("Incomplete provider declaration binding");
+  for (const [id, declaration] of identities) {
+    const symbol = symbols.get(id);
+    if (!symbol) throw new Error("Unbound provider export");
+    notify(Object.freeze({ symbol, declaration, sourcePrimitives: Object.freeze(primitives.get(id) ?? []) }));
+  }
+}
+
+export function materializeExports(
+  source: SourceProgramQueries, nodes: NodeDirectory,
+  metadata: (document: ProviderDocument) => ProviderVirtualCompilerMetadata | undefined,
+  write: SourceAnalysisFactAccess["set"], notify: (owner: string, item: LinkedExport) => void,
+) {
+  for (const file of source.sourceFiles) {
+    const document = source.getProviderDocument(file);
+    if (!document) continue;
+    const model = metadata(document);
+    if (!model) throw new Error("Unregistered provider document");
+    linkDocument(source, nodes, file, document, model, write, item => notify(document.registrarExtensionId, item));
+  }
+}

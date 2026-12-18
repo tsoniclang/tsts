@@ -1,18 +1,22 @@
 import type {
   CompilerExtension, ExtensionDiagnostic, ExtensionDiagnosticWriter, ExtensionInitializeContext, SourceAnalysisContext,
-  SourceProgramQueries, Node as PublicNode,
+  SourceProgramQueries,
 } from "./api.js";
+import { providerRegistry } from "./providers.js";
+import { materializeExports, providerOwner } from "./provider-facts.js";
+import type { syntaxReader } from "./syntax.js";
+import type { workspace } from "./project.js";
 import { factStore, snapshotEvidence } from "./facts.js";
 
 function planExtensions(plugins: readonly CompilerExtension[], fail: (code: number, message: string) => void) {
   const pending = new Map<string, CompilerExtension>();
   for (const plugin of plugins) {
-    const { identity: registration, initialize, analyzeSource } = plugin;
+    const { identity: registration, initialize, analyzeSource, providerExportMaterialized } = plugin;
     const { id, version, diagnosticRange } = registration;
     if (typeof id !== "string" || !id || typeof version !== "string" || !version || id === "tsts") {
       throw new TypeError("Invalid compiler extension identity");
     }
-    if ("providerExportMaterialized" in plugin || !initialize && !analyzeSource) {
+    if (id === providerOwner.identity.id || (!initialize && !analyzeSource)) {
       throw new TypeError("Unsupported compiler extension registration: " + id);
     }
     if (pending.has(id)) {
@@ -42,6 +46,7 @@ function planExtensions(plugins: readonly CompilerExtension[], fail: (code: numb
     pending.set(id, Object.freeze({
       identity, dependencies,
       ...(initialize ? { initialize } : {}),
+      ...(providerExportMaterialized ? { providerExportMaterialized } : {}),
       ...(analyzeSource ? { analyzeSource } : {}),
     }));
   }
@@ -71,9 +76,8 @@ function planExtensions(plugins: readonly CompilerExtension[], fail: (code: numb
   return ordered;
 }
 
-export function analyze(
-  plugins: readonly CompilerExtension[], source: SourceProgramQueries,
-  owns: (subject: object) => boolean, ownsNode: (node: PublicNode) => boolean,
+export function prepareExtensions(
+  plugins: readonly CompilerExtension[], project: ReturnType<typeof workspace>, nodes: ReturnType<typeof syntaxReader>["nodes"],
 ) {
   const issues: ExtensionDiagnostic[] = [];
   let failed = false;
@@ -84,7 +88,9 @@ export function analyze(
     }));
   }
   const ordered = planExtensions(plugins, fail);
-  const store = factStore(owns);
+  const providers = providerRegistry(project, fail);
+  let owns: (subject: object) => boolean = () => false;
+  const store = factStore(subject => owns(subject));
 
   function invoke(owner: CompilerExtension, callback: (context: {
     active: () => boolean; diagnostics: ExtensionDiagnosticWriter;
@@ -105,7 +111,7 @@ export function analyze(
           fail(9000028, "Diagnostic is outside the range of " + id);
           return false;
         }
-        if ((node && !ownsNode(node)) || !extensionCode || typeof message !== "string"
+        if ((node && !nodes.owns(node)) || !extensionCode || typeof message !== "string"
             || !["error", "warning", "message", "suggestion"].includes(category)) {
           fail(9000032, "Invalid diagnostic from " + id);
           return false;
@@ -136,7 +142,15 @@ export function analyze(
           if (key.extensionId !== owner.identity.id) throw new Error("Foreign fact resolver: " + key.id);
           store.register(key, resolve);
         };
-        if (initialize(Object.freeze({ registerFactResolver, diagnostics })) !== undefined) {
+        const registerSourceDeclarationProvider: ExtensionInitializeContext["registerSourceDeclarationProvider"] = provider => {
+          if (!active()) throw new Error("Extension registration is closed");
+          return providers.register(owner.identity.id, provider, issue => {
+            let accepted = false;
+            invoke(owner, scope => { accepted = scope.diagnostics.append(issue); });
+            return accepted;
+          });
+        };
+        if (initialize(Object.freeze({ registerFactResolver, registerSourceDeclarationProvider, diagnostics })) !== undefined) {
           throw new TypeError("Compiler extension initialization must be synchronous");
         }
       });
@@ -145,35 +159,61 @@ export function analyze(
     }
   }
 
-  for (const owner of ordered.values()) {
-    if (failed) break;
-    const analyzeSource = owner.analyzeSource;
-    if (!analyzeSource) continue;
-    try {
-      invoke(owner, ({ active, diagnostics }) => {
-        const facts = Object.freeze({ ...store.reader(owner, active), set: store.writer(owner, active, fail) });
-        const resolve: SourceAnalysisContext["factResolver"]["resolve"] = (subject, key) => {
-          const found = facts.getEntry(subject, key);
-          if (found) return found.value;
-          const producer = ordered.get(key.extensionId);
-          const compute = store.resolver(subject, key);
-          if (!producer || !compute) return undefined;
-          invoke(producer, ({ active, diagnostics }) => {
-            const value = compute(subject, Object.freeze({ facts: store.reader(producer, active), diagnostics }));
-            if (value) store.writer(producer, active, fail)(subject, key, value.value, value.evidence);
+  function complete(source: SourceProgramQueries, ownsSubject: (subject: object) => boolean, checked: boolean) {
+    if (!checked) return { extensionDiagnostics: Object.freeze(issues) };
+    owns = ownsSubject;
+    if (!failed) {
+      try {
+        invoke(providerOwner, ({ active }) => {
+          materializeExports(source, nodes, providers.metadata, store.writer(providerOwner, active, fail), (id, item) => {
+            const owner = ordered.get(id);
+            if (!owner) throw new Error("Missing source provider owner");
+            const materialized = owner.providerExportMaterialized;
+            if (failed || !materialized) return;
+            invoke(owner, grant => {
+              const facts = Object.freeze({ set: store.writer(owner, grant.active, fail) });
+              if (materialized(Object.freeze({ ...item, facts })) !== undefined) {
+                throw new TypeError("Provider export callbacks must be synchronous");
+              }
+            });
           });
-          return facts.get(subject, key);
-        };
-        if (analyzeSource(Object.freeze({ source, facts, diagnostics, factResolver: Object.freeze({ resolve }) })) !== undefined) {
-          throw new TypeError("Compiler source analysis must be synchronous");
-        }
-      });
-    } catch (error) {
-      fail(9000038, owner.identity.id + ": " + String(error));
+        });
+      } catch (error) {
+        fail(9000039, "Provider export binding: " + String(error));
+      }
     }
+    for (const owner of ordered.values()) {
+      if (failed) break;
+      const analyzeSource = owner.analyzeSource;
+      if (!analyzeSource) continue;
+      try {
+        invoke(owner, ({ active, diagnostics }) => {
+          const facts = Object.freeze({ ...store.reader(owner, active), set: store.writer(owner, active, fail) });
+          const resolve: SourceAnalysisContext["factResolver"]["resolve"] = (subject, key) => {
+            const found = facts.getEntry(subject, key);
+            if (found) return found.value;
+            const producer = ordered.get(key.extensionId);
+            const compute = store.resolver(subject, key);
+            if (!producer || !compute) return undefined;
+            invoke(producer, ({ active, diagnostics }) => {
+              const value = compute(subject, Object.freeze({ facts: store.reader(producer, active), diagnostics }));
+              if (value) store.writer(producer, active, fail)(subject, key, value.value, value.evidence);
+            });
+            return facts.get(subject, key);
+          };
+          if (analyzeSource(Object.freeze({ source, facts, diagnostics, factResolver: Object.freeze({ resolve }) })) !== undefined) {
+            throw new TypeError("Compiler source analysis must be synchronous");
+          }
+        });
+      } catch (error) {
+        fail(9000038, owner.identity.id + ": " + String(error));
+      }
+    }
+    return {
+      extensionDiagnostics: Object.freeze(issues),
+      ...(failed ? {} : { sourceFacts: store.queries }),
+    };
   }
-  return {
-    extensionDiagnostics: Object.freeze(issues),
-    ...(failed ? {} : { sourceFacts: store.queries }),
-  };
+
+  return { providers, complete };
 }

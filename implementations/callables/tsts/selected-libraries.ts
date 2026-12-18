@@ -86,8 +86,9 @@ export function libraryPriority(owner: Loader, source: Pointer<SourceFile> | und
   const loader = loadPointer(owner ?? GoPanic.nilPointer());
   const libraries = selection(loader);
   if (libraries) return libraries.priorities.get(SourceFile.PathKey(source).$value.text()) ?? $state.Libs.length + 2;
-  const [relative, inside] = SourceFile.FileName(source).RelativeTo(loader.defaultLibraryPath);
+  const original = SourceFile.FileName(source);
+  const [relative, inside] = original.RelativeTo(loader.defaultLibraryPath);
   return inside && relative.$value.sourceLength() !== 0
-    ? priority(relative.BaseName().text())
+    ? priority(original.BaseName().text())
     : $state.Libs.length + 2;
 }

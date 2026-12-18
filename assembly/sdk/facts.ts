@@ -2,7 +2,7 @@ import type {
   CompilerExtension, ExtensionEvidence, ExtensionFactEntry, ExtensionFactKey, ExtensionFactKeyOptions,
   ExtensionFactReader, ExtensionFactResolverCallback, ExtensionFactSubject, SourceAnalysisFactAccess, SourceFactQueries,
 } from "./extension-api.js";
-import type { EvidenceValue } from "./declarations.js";
+import { snapshotProviderEvidenceArray } from "./evidence.js";
 
 interface Table<Value> {
   readonly entries: WeakMap<ExtensionFactSubject, ExtensionFactEntry<Value>>;
@@ -55,16 +55,11 @@ export function defineExtensionFactKey<Value>(options: ExtensionFactKeyOptions<V
   return Object.freeze(key);
 }
 
-function snapshotDetails(value: EvidenceValue): EvidenceValue {
-  if (value === null || typeof value !== "object") return value;
-  if (Array.isArray(value)) return Object.freeze(value.map(snapshotDetails));
-  return Object.freeze(Object.fromEntries(Object.entries(value).map(([field, item]) => [field, snapshotDetails(item)])));
-}
-
 export function snapshotEvidence(evidence: readonly ExtensionEvidence[]) {
-  return Object.freeze(evidence.map(({ message, details }) => Object.freeze(
-    details === undefined ? { message } : { message, details: snapshotDetails(details) },
-  )));
+  const snapshot = snapshotProviderEvidenceArray(evidence);
+  if (snapshot.kind === "invalid") throw new Error("Invalid evidence at " + snapshot.path);
+  if (!snapshot.value) throw new TypeError("Missing evidence array");
+  return snapshot.value;
 }
 
 export function factStore(owns: (subject: ExtensionFactSubject) => boolean) {
@@ -81,7 +76,8 @@ export function factStore(owns: (subject: ExtensionFactSubject) => boolean) {
   function reader(owner: CompilerExtension, active: () => boolean): ExtensionFactReader {
     function getEntry<Value>(subject: ExtensionFactSubject | undefined, key: ExtensionFactKey<Value>) {
       if (!active()) throw new Error("Source fact reader is closed");
-      if (key.extensionId !== owner.identity.id && !owner.dependencies?.dependsOn?.includes(key.extensionId)) {
+      if (key.extensionId !== "tsts.provider" && key.extensionId !== owner.identity.id
+          && !owner.dependencies?.dependsOn?.includes(key.extensionId)) {
         throw new Error("Undeclared fact dependency: " + key.extensionId);
       }
       return entry(subject, key);

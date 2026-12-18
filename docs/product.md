@@ -28,12 +28,25 @@ basename of the captured file.
 
 Check with one compiler instance per request. Publish only references
 issued by that check. Report authored positions in UTF-16 units. Run
-synchronous source extensions after successful type checking. Required
+synchronous extension initialization before resolution and source analysis
+after successful type checking. Required
 dependencies grant fact reads; ordering constraints alone do not. One
 extension owns a key and may compute a missing fact once per subject.
 Close registration and writing when their callbacks return. Do not publish
 partial facts after an extension error. Identify source markers by the
 selected package, export and alias target, never by structural type.
+
+Complete declaration providers register during initialization. The program
+resolver asks for ownership at the actual containing path and resolution
+mode. Unowned imports retain normal TypeScript resolution. Conflicts,
+rejections, inconsistent identities and collisions with captured files
+must not fall through to physical imports. Validate and snapshot the
+selected declaration graph before rendering. Bound both the input graph
+and its expansion; a small shared graph need not imply small output. Load
+the declaration through the same filesystem and bind the emitted export
+identities to actual checked declarations before notifying the registrar.
+Neither a file under a similar name nor a value of identical type is a
+provider receipt.
 
 ## Pinned Inputs
 
