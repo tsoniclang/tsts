@@ -10,7 +10,8 @@ import { Symbol as CompilerSymbol } from "../modules/github.com/microsoft/!type!
 import { SymbolFlagsAlias } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbolflags.js";
 import { Checker } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.js";
 import { Signature, type Type } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
-import { collect, scope, type NodeRef, type syntaxReader } from "./syntax.js";
+import { collect, scope } from "./references.js";
+import type { NodeRef, syntaxReader } from "./syntax.js";
 import type {
   Acquisition, CallSelection, Checker as Queries, MemberSelection, Node as PublicNode,
   Signature as PublicSignature, SymbolReference, Type as PublicType,

@@ -1,4 +1,6 @@
 import type { CompilerExtension, ExtensionFactKey, SourceFactQueries } from "./extension-api.js";
+import type { SyntaxQueries } from "./syntax-api.js";
+export type * from "./syntax-api.js";
 import type {
   ExtensionEvidence, SourceCallMarkerDeclaration, SourceTypeMarkerDeclaration, SourcePrimitiveFact, SourceSemanticsModule,
 } from "./declarations.js";
@@ -54,23 +56,7 @@ export type SymbolReference = Reference<"symbol">;
 export type Signature = Reference<"signature">;
 export type Type = Reference<"type">;
 
-type Predicate = (node: Node | undefined) => boolean;
-export interface AstReader {
-  readonly is: {
-    readonly IsIdentifier: Predicate;
-    readonly IsVariableDeclaration: Predicate;
-    readonly IsCallExpression: Predicate;
-    readonly IsPropertyAccessExpression: Predicate;
-    readonly IsElementAccessExpression: Predicate;
-    readonly IsNonNullExpression: Predicate;
-    readonly IsSatisfiesExpression: Predicate;
-    readonly IsTypeQueryNode: Predicate;
-    readonly IsTypeOfExpression: Predicate;
-    readonly IsThrowStatement: Predicate;
-    readonly IsStringLiteral: Predicate;
-    readonly IsTypeReferenceNode: Predicate;
-    readonly IsImportTypeNode: Predicate;
-  };
+export interface AstReader extends SyntaxQueries {
   forEachChild(node: Node, visit: (child: Node) => void): void;
   parent(node: Node): Node | undefined;
   statements(node: Node): readonly Node[];
@@ -152,6 +138,8 @@ export type Compilation =
   | { readonly kind: "invalid-config"; readonly diagnostics: readonly Diagnostic[]; readonly extensionDiagnostics: readonly ExtensionDiagnostic[] };
 
 export declare function checkProject(project: Project): Compilation;
+
+export * from "./target-api.js";
 
 export declare const sourceSemanticsExtensionId: "tsts.source-semantics";
 export declare const sourcePrimitiveFactKey: ExtensionFactKey<SourcePrimitiveFact>;

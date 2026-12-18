@@ -7,7 +7,8 @@ import { $goInterfaceAdapter$PointerTo_Named_bundled$fileInfo as FileInfo } from
 import { fileInfo } from "../modules/github.com/microsoft/!type!script/tsc/internal/bundled/embed.js";
 import { GetDefaultLibFileName, GetLibFileName } from "../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/enummaps.js";
 import { NewCompilerDiagnostic, NewDiagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
-import { collect, type FileRef } from "./syntax.js";
+import { collect } from "./references.js";
+import type { FileRef } from "./syntax.js";
 import { TSFalse, TSTrue } from "../modules/github.com/microsoft/!type!script/tsc/internal/core/tristate.js";
 import { $state as messages } from "../packages/github.com/microsoft/!type!script/tsc/internal/diagnostics/package.js";
 import { $state as optionsState } from "../packages/github.com/microsoft/!type!script/tsc/internal/tsoptions/state.js";

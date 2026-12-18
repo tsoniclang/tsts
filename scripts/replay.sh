@@ -84,6 +84,8 @@ run_toolchain "$node" "$root/test/checker-keys-contract.mjs" "$root"
 run_toolchain "$node" "$root/scripts/seal-executable.mjs" \
   "$root" "$target" "$toolchain_digest" "$toolchain_root"
 run_toolchain "$node" "$root/test/checked-source-contract.mjs"
+run_toolchain "$node" "$root/test/printing-contract.mjs" "$printer" \
+  -module "$immutable_distribution" -go "$go" -tsgo "$tsgo" -tool-cache "$tool_cache_root" -cwd "$target"
 run_toolchain "$node" "$root/test/libraries-contract.mjs"
 run_toolchain "$node" "$root/test/extensions-contract.mjs"
 run_toolchain "$node" "$root/test/semantics-contract.mjs"

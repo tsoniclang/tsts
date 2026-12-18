@@ -8,6 +8,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { compareCodeUnits } from "./canonical-order.mjs";
+import { writeSdkSyntax } from "./sdk-syntax.mjs";
 import { replaceDirectory } from "./directory-transaction.mjs";
 import { verifyOptimizationAcceptance } from "./optimization-acceptance.mjs";
 import { removeSuccessfulScratchTree } from "./scratch-lifecycle.mjs";
@@ -158,6 +159,7 @@ if (subject === "compiler") {
     installedPaths.add(path);
     await copyOwnedFile(assembly, stagedTarget, path);
   }
+  for (const path of await writeSdkSyntax(repositoryRoot, stagedTarget)) installedPaths.add(path);
 }
 await installGeneratedGoRuntime(toolchain, join(stagedTarget, "runtime"), stagedTarget);
 await installTypeScriptRuntime(toolchain, stagedTarget);

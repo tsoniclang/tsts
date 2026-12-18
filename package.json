@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": {
-      "types": "./assembly/sdk/api.ts",
+      "types": "./dist/api.d.ts",
       "import": "./dist/index.js"
     }
   },

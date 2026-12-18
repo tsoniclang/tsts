@@ -86,6 +86,14 @@ export async function bundleSdk({ repositoryRoot, targetRoot, toolchain }) {
     bundler: selectedTool(toolchain, "esbuild"), linker: selectedTool(toolchain, "executableScope"),
   });
   const size = (await lstat(output)).size;
+  const declarations = spawnSync(selectedTool(toolchain, "tsgo").path, [
+    "--ignoreConfig", "--declaration", "--emitDeclarationOnly", "--noEmitOnError",
+    "--module", "NodeNext", "--target", "ES2022", "--strict", "--exactOptionalPropertyTypes",
+    "--noUncheckedIndexedAccess", "--outDir", staging, "sdk/api.ts",
+  ], { cwd: targetRoot, encoding: "utf8" });
+  if (declarations.status !== 0) {
+    throw declarations.error ?? new Error("SDK declaration build failed: " + declarations.stdout + declarations.stderr);
+  }
   await replaceDirectory(join(repositoryRoot, "dist"), staging, join(runRoot, "previous"));
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
   return size;

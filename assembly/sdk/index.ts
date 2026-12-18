@@ -18,7 +18,12 @@ import {
 import { ResolvedModule } from "../modules/github.com/microsoft/!type!script/tsc/internal/module/types.js";
 import { checkerQueries } from "./checker.js";
 import { workspace } from "./project.js";
-import { collect, fileNode, syntaxReader } from "./syntax.js";
+import { collect } from "./references.js";
+import { fileNode, syntaxReader } from "./syntax.js";
+import { registerCheckedTree } from "./target.js";
+
+export { createTargetAst } from "./target.js";
+export { defaultTargetAstEncodingLimits, TargetAstEncodingError } from "./print-budget.js";
 import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
 import { prepareExtensions } from "./extensions.js";
 export { TstsSourceProviderContractVersion } from "./provider-api.js";
@@ -34,7 +39,8 @@ export const checkProject: typeof Check = input => {
   if ("extensionHostOptions" in input) throw new TypeError("Register extensions directly on the checked project");
   const project = workspace(input);
   const { config, errors } = project.parse();
-  const { ast, files, nodes, root, position } = syntaxReader();
+  const tree = syntaxReader();
+  const { ast, files, nodes, root, position } = tree;
 
   function diagnostic(issue: Location<Diagnostic>): Issue {
     const file = Diagnostic.File(issue);
@@ -137,5 +143,10 @@ export const checkProject: typeof Check = input => {
   const checkingEnabled = effective?.NoCheck !== TSTrue && effective?.ListFilesOnly !== TSTrue;
   const extensions = scope?.complete(Object.freeze(source), owns,
     checkingEnabled && !diagnostics.some(issue => issue.category === 1)) ?? { extensionDiagnostics: [] };
-  return { kind: "program", program: { ...source, diagnostics, checkingEnabled, ...extensions } };
+  const checked = { ...source, diagnostics, checkingEnabled, ...extensions };
+  if (checkingEnabled && !diagnostics.some(issue => issue.category === 1)
+      && !extensions.extensionDiagnostics.some(issue => issue.category === "error")) {
+    registerCheckedTree(checked, tree);
+  }
+  return { kind: "program", program: checked };
 };

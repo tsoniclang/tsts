@@ -1,44 +1,19 @@
 import { toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
 import { propertyLocation, type Location } from "@tsonic/typescript-runtime";
-import type { RuntimeSlice } from "@gotots/runtime/slice.js";
+import { collect, scope } from "./references.js";
 import { Node, SourceFile, Visitor } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import * as syntax from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode, SkipParentheses } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { PositionMap } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/positionmap.js";
 import { GetTokenPosOfNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/scanner/scanner.js";
 import type { AstReader, Node as PublicNode } from "./api.js";
+import { syntaxQueries } from "./syntax-access.js";
+import { syntaxLists } from "./syntax-lists.js";
 
 export type NodeRef = Location<Node>;
 export type FileRef = Location<SourceFile>;
 
-export function scope<Internal extends { value: object }, Public extends object>(description: string) {
-  const issued = new WeakMap<object, Internal>();
-  function owns(reference: object): reference is Public {
-    return issued.has(reference);
-  }
-  function publish(location: Internal): Public {
-    const reference = location.value;
-    issued.set(reference, location);
-    if (!owns(reference)) throw new Error("Failed to register compiler reference");
-    return reference;
-  }
-  function require(reference: Public): Internal {
-    const location = issued.get(reference);
-    if (!location) throw new TypeError("Expected an exact " + description + " from this program");
-    return location;
-  }
-  return { publish, require, owns };
-}
 
-export function collect<Value>(list: RuntimeSlice<Value | undefined>): Value[] {
-  const result: Value[] = [];
-  for (let index = 0; index < list.length; index++) {
-    const item = list.get(index);
-    if (item === undefined) throw new Error("Missing compiler list entry");
-    result.push(item);
-  }
-  return result;
-}
 
 export function fileNode(file: FileRef): NodeRef {
   return propertyLocation(SourceFile.$prefix(file).value.NodeDefault, "Node");
@@ -46,6 +21,7 @@ export function fileNode(file: FileRef): NodeRef {
 
 export function syntaxReader() {
   const nodes = scope<NodeRef, PublicNode>("syntax node");
+  const lists = syntaxLists(nodes);
   const files = scope<NodeRef, PublicNode>("source file");
   function position(file: FileRef, offset: number) {
     return PositionMap.UTF8ToUTF16(SourceFile.GetPositionMap(file), offset);
@@ -60,25 +36,8 @@ export function syntaxReader() {
     if (!source) throw new Error("Missing compiler source");
     return source;
   }
-  function predicate(test: (node: NodeRef) => boolean) {
-    return (node: PublicNode | undefined) => node !== undefined && test(nodes.require(node));
-  }
   const ast: AstReader = {
-    is: {
-      IsIdentifier: predicate(syntax.IsIdentifier),
-      IsVariableDeclaration: predicate(syntax.IsVariableDeclaration),
-      IsCallExpression: predicate(syntax.IsCallExpression),
-      IsPropertyAccessExpression: predicate(syntax.IsPropertyAccessExpression),
-      IsElementAccessExpression: predicate(syntax.IsElementAccessExpression),
-      IsNonNullExpression: predicate(syntax.IsNonNullExpression),
-      IsSatisfiesExpression: predicate(syntax.IsSatisfiesExpression),
-      IsTypeQueryNode: predicate(syntax.IsTypeQueryNode),
-      IsTypeOfExpression: predicate(syntax.IsTypeOfExpression),
-      IsThrowStatement: predicate(syntax.IsThrowStatement),
-      IsStringLiteral: predicate(syntax.IsStringLiteral),
-      IsTypeReferenceNode: predicate(syntax.IsTypeReferenceNode),
-      IsImportTypeNode: predicate(syntax.IsImportTypeNode),
-    },
+    ...syntaxQueries({ nodes, lists, root, sourceFile }),
     parent(node) {
       const parent = nodes.require(node).value.Parent;
       return parent && nodes.publish(parent);
@@ -123,5 +82,5 @@ export function syntaxReader() {
     },
   };
   Object.freeze(ast.is);
-  return { ast: Object.freeze(ast), nodes, files, root, position };
+  return { ast: Object.freeze(ast), nodes, files, lists, root, position };
 }
