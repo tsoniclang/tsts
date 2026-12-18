@@ -40,6 +40,10 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
   const owners = { nodes, types, symbols, signatures, typeAt };
   const typeShape = shapeQueries(checker, owners);
 
+  function propertyName(key: string | Symbol) {
+    return typeof key === "string" ? fromHostString(key) : CompilerSymbol.Name(symbols.require(key));
+  }
+
   function resolveAlias(symbol: Location<CompilerSymbol>) {
     return (CompilerSymbol.Flags(symbol) & SymbolFlagsAlias) !== 0
       ? Checker.GetAliasedSymbol(checker, symbol)
@@ -164,12 +168,12 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       const type = input && Checker.GetDeclaredTypeOfSymbol(checker, symbols.require(input));
       return type && types.publish(type);
     },
-    getPropertyOfType(input, name) {
-      const symbol = input && Checker.GetPropertyOfType(checker, types.require(input), fromHostString(name));
+    getPropertyOfType(input, key) {
+      const symbol = input && Checker.GetPropertyOfType(checker, types.require(input), propertyName(key));
       return symbol && symbols.publish(symbol);
     },
-    getTypeOfPropertyOfType(input, name) {
-      const type = input && Checker.GetTypeOfPropertyOfType(checker, types.require(input), fromHostString(name));
+    getTypeOfPropertyOfType(input, key) {
+      const type = input && Checker.GetTypeOfPropertyOfType(checker, types.require(input), propertyName(key));
       return type && types.publish(type);
     },
     getSignatureDeclaration(input) {

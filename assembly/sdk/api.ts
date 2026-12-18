@@ -150,8 +150,8 @@ export interface TypeCheckerQueries {
   getRootSymbols(symbol: Symbol | undefined): readonly Symbol[];
   getTypeOfSymbol(symbol: Symbol | undefined): Type | undefined;
   getDeclaredTypeOfSymbol(symbol: Symbol | undefined): Type | undefined;
-  getPropertyOfType(type: Type | undefined, name: string): Symbol | undefined;
-  getTypeOfPropertyOfType(type: Type | undefined, name: string): Type | undefined;
+  getPropertyOfType(type: Type | undefined, key: string | Symbol): Symbol | undefined;
+  getTypeOfPropertyOfType(type: Type | undefined, key: string | Symbol): Type | undefined;
   getAliasedSymbol(symbol: Symbol | undefined): Symbol | undefined;
   getResolvedSymbol(node: Node | undefined): Symbol | undefined;
   getContextualType(node: Node | undefined): Type | undefined;
