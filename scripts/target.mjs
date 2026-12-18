@@ -149,6 +149,16 @@ for (const [source, path] of [
   installedPaths.add(path);
   await copyFile(source, join(stagedTarget, path));
 }
+if (subject === "compiler") {
+  const assembly = join(repositoryRoot, "assembly");
+  for (const path of await listPhysicalFiles(assembly, "sdk")) {
+    if (installedPaths.has(path) || !path.endsWith(".ts")) {
+      throw new Error(`Invalid compiler SDK member '${path}'`);
+    }
+    installedPaths.add(path);
+    await copyOwnedFile(assembly, stagedTarget, path);
+  }
+}
 await installGeneratedGoRuntime(toolchain, join(stagedTarget, "runtime"), stagedTarget);
 await installTypeScriptRuntime(toolchain, stagedTarget);
 

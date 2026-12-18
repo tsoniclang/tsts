@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 
-import { bundleExecutable } from "./executable-bundle.mjs";
+import { bundleExecutable, bundleSdk } from "./executable-bundle.mjs";
 import { openToolchainArguments } from "./toolchain.mjs";
 import { readTypeScriptTargetProfile } from "./typescript-target-profile.mjs";
 
@@ -15,6 +15,8 @@ const toolchain = await openToolchainArguments(repositoryRoot, toolchainArgument
 const targetProfile = await readTypeScriptTargetProfile(
   resolve(repositoryRoot, "typescript-target.json"),
 );
+const sdkBytes = await bundleSdk({ repositoryRoot, targetRoot, toolchain });
+console.log(`compiler_sdk=dist/index.js bytes=${sdkBytes}`);
 const manifest = await bundleExecutable({
   repositoryRoot,
   targetRoot,

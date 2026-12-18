@@ -40,6 +40,19 @@ on). This is not spelling recognition: an unrelated local alias with the same
 name remains unchanged, and the selected marker import must be absent from the
 strictly checked target output.
 
+## Checked source
+
+After `bash scripts/check.sh`, the package root exports `checkProject` from
+`dist/index.js`. It runs the generated compiler in process against the supplied
+files, compiler options or configuration, and library selection. The CLI and SDK
+are built from the same generated modules. Importing the SDK does not run the
+CLI. Use the returned program's queries with that program's own nodes, symbols
+and types; source ranges are UTF-16 offsets into the original JavaScript text.
+
+This entry point checks ordinary TypeScript. It does not register source
+extensions or replace the checker and printer encoder used to bootstrap the
+TypeScript target. Those build-time dependencies are still required.
+
 ## Build
 
 Select the bootstrap inputs explicitly before building. The compiler source
