@@ -5,9 +5,12 @@ import { IoFsFileModeValueOperations as Mode } from "@gotots/gostdlib/internal/f
 import { $goInterfaceAdapter$PointerTo_Named_bundled$fileInfo as FileInfo } from "../support/interface-adapters/packages/bundled.js";
 import { fileInfo } from "../modules/github.com/microsoft/!type!script/tsc/internal/bundled/embed.js";
 import { GetDefaultLibFileName, GetLibFileName } from "../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/enummaps.js";
-import { NewCompilerDiagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
+import { NewCompilerDiagnostic, NewDiagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
+import type { LibraryConfig } from "../implementations/tsts/selected-libraries.js";
+import { collect, type FileRef } from "./syntax.js";
 import { TSFalse, TSTrue } from "../modules/github.com/microsoft/!type!script/tsc/internal/core/tristate.js";
 import { $state as messages } from "../packages/github.com/microsoft/!type!script/tsc/internal/diagnostics/package.js";
+import { $state as optionsState } from "../packages/github.com/microsoft/!type!script/tsc/internal/tsoptions/state.js";
 import { $goInterfaceAdapter$string as StringArgument } from "../support/interface-adapters/language/scalars.js";
 import { fromHostString, toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
 import { RuntimeSlice } from "@gotots/runtime/slice.js";
@@ -34,7 +37,7 @@ export function workspace(input: Project) {
   const sensitivity = input.useCaseSensitiveFileNames ? CaseSensitive : CaseInsensitive;
   const key = (path: RootedPath) => CaseSensitivity_PathKey(sensitivity, path).$value.text();
   const resolve = (name: string) => ToRootedFilePath(fromHostString(name), cwd);
-  const libraries = LibPath();
+  let libraries = LibPath();
   const files = new Map<string, GoString>();
   const directories = new Map<string, { files: GoString[]; directories: GoString[] }>();
 
@@ -64,18 +67,24 @@ export function workspace(input: Project) {
     }
   }
 
-  const selected = new Map<string, string>();
+  const selected = new Map<string, RootedFilePath>();
   for (const [name, source] of input.selectedLibraries ?? []) {
     const [canonical, known] = GetLibFileName(fromHostString(name));
-    if (!known || toHostString(canonical) !== name) throw new TypeError("Invalid library name: " + name);
-    const requested = libraries.ResolveFile(canonical);
-    selected.set(key(requested.AsPath()), key(resolve(source).AsPath()));
+    if (!known || toHostString(canonical) !== name) {
+      const defaults = optionsState.targetToLibMap;
+      if (name !== "lib.d.ts" && !defaults.keys().some(target => toHostString(defaults.lookup(target)) === name)) {
+        throw new TypeError("Invalid library name: " + name);
+      }
+    }
+    selected.set(name, resolve(source));
   }
 
-  const lookup = (path: RootedPath) => {
-    const pathKey = key(path);
-    return files.get(selected.get(pathKey) ?? pathKey);
-  };
+  if (input.selectedLibraries) {
+    do {
+      libraries = libraries.ResolveDirectory(GoString.fromText("unbound"));
+    } while (directories.has(key(libraries.AsPath())));
+  }
+  const lookup = (path: RootedPath) => files.get(key(path));
   const operations = Replacements.$zero();
   operations.CaseSensitivity = () => sensitivity;
   operations.FileExists = path => lookup(path.AsPath()) !== undefined;
@@ -106,7 +115,7 @@ export function workspace(input: Project) {
   };
   operations.Chtimes = operations.WriteFile = operations.AppendFile = operations.Remove = readOnly;
   const memory = Wrap(undefined, operations);
-  const fs = input.includeBundledLibraries && input.selectedLibraries === undefined ? WrapFS(memory) : memory;
+  const fs = input.includeBundledLibraries ? WrapFS(memory) : memory;
 
   function parse() {
     if (input.configFileName !== undefined) {
@@ -127,14 +136,19 @@ export function workspace(input: Project) {
     config.Errors = errors;
     return { config, errors };
   }
-  function selectLibraries(config: ParsedCommandLine) {
+  function bound(name: GoString) {
+    const path = selected.get(toHostString(name));
+    return path && fs?.FileExists(path);
+  }
+  function selectLibraries(config: LibraryConfig) {
     if (!input.selectedLibraries) return;
+    config.tstsLibraries = { files: selected, priorities: new Map() };
     const options = ParsedCommandLine.CompilerOptions(config);
     if (!options) throw new Error("Missing compiler options");
     options.value.LibReplacement = TSFalse;
     if (options.value.NoLib === TSTrue || ParsedCommandLine.FileNames(config).length === 0) return;
     const validate = (file: GoString) => {
-      if (selected.has(key(libraries.ResolveFile(file).AsPath()))) return;
+      if (bound(file)) return;
       const issue = NewCompilerDiagnostic(messages.Cannot_find_lib_definition_for_0,
         RuntimeSlice.literal([new StringArgument(file)]));
       config.Errors = config.Errors.appendOne(undefined, issue);
@@ -146,5 +160,20 @@ export function workspace(input: Project) {
       if (known) validate(file);
     }
   }
-  return { fs, libraries, resolve, parse, selectLibraries };
+  function missingReferences(config: ParsedCommandLine, sources: readonly FileRef[]) {
+    const result = [];
+    if (input.selectedLibraries && ParsedCommandLine.CompilerOptions(config)?.value.NoLib !== TSTrue) {
+      for (const file of sources) {
+        for (const ref of collect(file.value.LibReferenceDirectives)) {
+          const [name, known] = GetLibFileName(ref.value.FileName);
+          if (known && !bound(name)) {
+            result.push(NewDiagnostic(file, ref.value.TextRange, messages.Cannot_find_lib_definition_for_0,
+              RuntimeSlice.literal([new StringArgument(ref.value.FileName)])));
+          }
+        }
+      }
+    }
+    return result;
+  }
+  return { fs, libraries, resolve, parse, selectLibraries, missingReferences };
 }

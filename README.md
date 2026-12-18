@@ -49,9 +49,15 @@ are built from the same generated modules. Importing the SDK does not run the
 CLI. Use the returned program's queries with that program's own nodes, symbols
 and types; source ranges are UTF-16 offsets into the original JavaScript text.
 
-This entry point checks ordinary TypeScript. It does not register source
-extensions or replace the checker and printer encoder used to bootstrap the
-TypeScript target. Those build-time dependencies are still required.
+Pass source analyzers in `extensions`. Their typed fact keys, diagnostics and
+queries refer to the same checked program. `createSourceSemanticsExtension`
+associates primitive and marker declarations with resolved exports. A matching
+function signature alone is not a registration. See `test/semantics-contract.mjs`
+for an example with physical packages, aliases and re-exports.
+
+The SDK does not yet provide declaration providers, the full operational
+semantics of markers or the checker and printer encoder needed to bootstrap
+the TypeScript target. Those build-time dependencies are still required.
 
 ## Build
 

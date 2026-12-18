@@ -15,6 +15,26 @@ The toolchain identity hashes every committed superproject entry and joins the
 selected submodule gitlinks. No generated-output exception or recursively
 self-authored committed snapshot participates in that identity.
 
+## In-process checking
+
+The package entry and CLI share the generated compiler, not a checker
+protocol or a separate parser. Build both from one checked target tree.
+The SDK takes either root files and options or a configuration file in
+an explicit filesystem. An explicit library selection binds logical names
+to actual files before root and reference tasks load. It never authorizes
+fallback to another file. The filesystem choice for direct bundled reads
+is independent. Canonical library order uses the logical name, not the
+basename of the captured file.
+
+Check with one compiler instance per request. Publish only references
+issued by that check. Report authored positions in UTF-16 units. Run
+synchronous source extensions after successful type checking. Required
+dependencies grant fact reads; ordering constraints alone do not. One
+extension owns a key and may compute a missing fact once per subject.
+Close registration and writing when their callbacks return. Do not publish
+partial facts after an extension error. Identify source markers by the
+selected package, export and alias target, never by structural type.
+
 ## Pinned Inputs
 
 The gitlinks are authoritative:

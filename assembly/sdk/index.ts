@@ -5,7 +5,7 @@ import { RuntimeSlice } from "@gotots/runtime/slice.js";
 import { $goProviderInterfaceBridge$Named_context$Context as Context } from "../support/provider-interface-bridges.js";
 import { $goInterfaceAdapter$PointerTo_Named_compiler$Program as ProgramHost } from "../support/interface-adapters/packages/compiler.js";
 import { $goInterfaceAdapter$PointerTo_Named_ast$SourceFile as FileName } from "../support/interface-adapters/packages/ast.js";
-import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
+import { Node, SourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import { IsExportDeclaration, IsImportDeclaration, IsImportTypeNode, IsLiteralTypeNode } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode, IsStringLiteralLike } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { Diagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
@@ -19,10 +19,17 @@ import { ResolvedModule } from "../modules/github.com/microsoft/!type!script/tsc
 import { checkerQueries } from "./checker.js";
 import { workspace } from "./project.js";
 import { collect, fileNode, syntaxReader } from "./syntax.js";
-import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, Node as PublicNode } from "./api.js";
+import type { checkProject as Check, Diagnostic as Issue, SourceFileQueries, SourceProgramQueries, Node as PublicNode } from "./api.js";
+import { analyze } from "./extensions.js";
+export { defineExtensionFactKey } from "./facts.js";
+export {
+  createSourceSemanticsExtension, sourceSemanticsExtensionId, sourcePrimitiveFactKey,
+  sourceCallMarkerFactKey, sourceTypeMarkerFactKey,
+} from "./semantics.js";
 import { sameLocation, type Location } from "@tsonic/typescript-runtime";
 
 export const checkProject: typeof Check = input => {
+  if ("extensionHostOptions" in input) throw new TypeError("Register extensions directly on the checked project");
   const project = workspace(input);
   const { config, errors } = project.parse();
   const { ast, files, nodes, root, position } = syntaxReader();
@@ -38,6 +45,7 @@ export const checkProject: typeof Check = input => {
       chain: collect(Diagnostic.MessageChain(issue)).map(diagnostic),
       related: collect(Diagnostic.RelatedInformation(issue)).map(diagnostic),
       file: file && nodes.publish(fileNode(file)),
+      fileName: file && toHostString(SourceFile.FileName(file).AsString()),
       loc: file ? { pos: position(file, pos), end: position(file, end) } : { pos, end },
     };
   }
@@ -53,17 +61,19 @@ export const checkProject: typeof Check = input => {
     new ProgramOptions(options, new ProgramHosts(host, undefined), ProgramFactories.$zero()));
   if (failure || !program) throw new Error("The compiler did not construct the requested program");
 
-  const all = GetDiagnosticsOfAnyProgram(context, new ProgramHost(program), RuntimeSlice.nil(), true,
+  let all = GetDiagnosticsOfAnyProgram(context, new ProgramHost(program), RuntimeSlice.nil(), true,
     (ctx, file) => Program.GetBindDiagnostics(program, ctx, file),
     (ctx, file) => Program.GetSemanticDiagnostics(program, ctx, file));
+  const sources = collect(Program.GetSourceFiles(program));
+  for (const issue of project.missingReferences(config, sources)) all = all.appendOne(undefined, issue);
   const diagnostics = collect(SortAndDeduplicateDiagnostics(all)).map(diagnostic);
-  const sourceFiles = collect(Program.GetSourceFiles(program)).map(root);
+  const sourceFiles = sources.map(root);
   const queries = new WeakMap<PublicNode, SourceFileQueries>();
   const [checker] = Program.GetTypeChecker(program, context);
   if (!checker) throw new Error("Missing checker for the selected program");
-  const sourceChecker = checkerQueries(checker, nodes);
+  const { queries: sourceChecker, owns } = checkerQueries(checker, nodes);
 
-  function resolution(input: PublicNode) {
+  function moduleSpecifier(input: PublicNode) {
     const specifier = nodes.require(input);
     if (!IsStringLiteralLike(specifier)) return undefined;
     const parent = specifier.value.Parent;
@@ -74,39 +84,50 @@ export const checkProject: typeof Check = input => {
       ? sameLocation(Node.ModuleSpecifier(parent), specifier)
       : IsLiteralTypeNode(parent) && sameLocation(Node.AsLiteralTypeNode(parent)?.value.Literal, specifier)
         && owner && IsImportTypeNode(owner) && sameLocation(Node.AsImportTypeNode(owner)?.Argument, parent);
-    if (!isStatic) return undefined;
+    return isStatic ? { specifier, file } : undefined;
+  }
+  function resolution(input: PublicNode) {
+    const access = moduleSpecifier(input);
+    if (!access) return undefined;
+    const { specifier, file } = access;
     const resolved = Program.GetResolvedModuleFromModuleSpecifier(program, new FileName(file), specifier);
     return resolved && ResolvedModule.IsResolved(resolved) ? resolved : undefined;
   }
 
-  return {
-    kind: "program",
-    program: {
-      diagnostics, extensionDiagnostics: [], ast, sourceFiles,
-      checkingEnabled: Program.Options(program)?.value.NoCheck !== TSTrue,
-      getSourceFile(name) {
-        const file = Program.GetSourceFile(program, project.resolve(name));
-        return file && root(file);
-      },
-      containsSourceFile: files.owns,
-      getSourceFileQueries(sourceFile) {
-        files.require(sourceFile);
-        const prior = queries.get(sourceFile);
-        if (prior) return prior;
-        const result = { sourceFile, ast, checker: sourceChecker };
-        queries.set(sourceFile, result);
-        return result;
-      },
-      getCheckedModulePackage(specifier) {
-        const id = resolution(specifier)?.value.PackageId;
-        if (!id || !id.Name.sourceLength()) return undefined;
-        return { name: toHostString(id.Name), version: toHostString(id.Version), subpath: toHostString(id.SubModuleName) };
-      },
-      resolveModuleSourceFile(specifier) {
-        const resolved = resolution(specifier);
-        const file = resolved && Program.GetSourceFileForResolvedModule(program, resolved);
-        return file && root(file);
-      },
+  const source: SourceProgramQueries = {
+    ast, sourceFiles: Object.freeze(sourceFiles),
+    getSourceFile(name) {
+      const file = Program.GetSourceFile(program, project.resolve(name));
+      return file && root(file);
+    },
+    containsSourceFile: files.owns,
+    getSourceFileQueries(sourceFile) {
+      files.require(sourceFile);
+      const prior = queries.get(sourceFile);
+      if (prior) return prior;
+      const result = Object.freeze({ sourceFile, ast, checker: sourceChecker });
+      queries.set(sourceFile, result);
+      return result;
+    },
+    getModuleSpecifierText(node) {
+      const access = moduleSpecifier(node);
+      return access && toHostString(Node.Text(access.specifier));
+    },
+    getCheckedModulePackage(specifier) {
+      const id = resolution(specifier)?.value.PackageId;
+      if (!id || !id.Name.sourceLength()) return undefined;
+      return { name: toHostString(id.Name), version: toHostString(id.Version), subpath: toHostString(id.SubModuleName) };
+    },
+    resolveModuleSourceFile(specifier) {
+      const resolved = resolution(specifier);
+      const file = resolved && Program.GetSourceFileForResolvedModule(program, resolved);
+      return file && root(file);
     },
   };
+  const effective = Program.Options(program)?.value;
+  const checkingEnabled = effective?.NoCheck !== TSTrue && effective?.ListFilesOnly !== TSTrue;
+  const extensions = input.extensions?.length && checkingEnabled && !diagnostics.some(issue => issue.category === 1)
+    ? analyze(input.extensions, Object.freeze(source), owns, nodes.owns)
+    : { extensionDiagnostics: [] };
+  return { kind: "program", program: { ...source, diagnostics, checkingEnabled, ...extensions } };
 };

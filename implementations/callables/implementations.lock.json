@@ -597,6 +597,50 @@
       "schemaVersion": 6,
       "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
       "package": {
+        "importPath": "github.com/microsoft/TypeScript/tsc/internal/compiler",
+        "modulePath": "github.com/microsoft/TypeScript/tsc",
+        "moduleVersion": ""
+      },
+      "build": {
+        "goVersion": "go1.28-devel_8b66a5f5 Fri Dec 11 16:23:03 2026 -0800",
+        "goos": "linux",
+        "goarch": "amd64",
+        "cgoEnabled": false,
+        "buildTags": [
+          "noasm"
+        ]
+      },
+      "compilation": {
+        "integers": "fixed64-bigint",
+        "evaluationOrder": "direct"
+      },
+      "sourceDigest": "d9c46d582352aea636b9af667ddeec6c021c2e682efae69670cd6eb476e57568",
+      "source": "tsts/selected-libraries.ts",
+      "output": "implementations/tsts/selected-libraries.ts",
+      "equivalenceEnvelope": {
+        "kind": "exact"
+      },
+      "callables": [
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/compiler|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/compiler.fileLoader|name=getDefaultLibFilePriority",
+          "sourceSignature": "func(a *github.com/microsoft/TypeScript/tsc/internal/ast.SourceFile) int|params=a|results=",
+          "sourceBodyDigest": "08f1399606f5e5696659588bbb59f6621446de11048f5e93a079e75bfb3f3533",
+          "variant": "source",
+          "export": "libraryPriority"
+        },
+        {
+          "sourceIdentity": "github.com/microsoft/TypeScript/tsc/internal/compiler|kind=4|receiver=*github.com/microsoft/TypeScript/tsc/internal/compiler.filesParser|name=parse",
+          "sourceSignature": "func(ctx context.Context, loader *github.com/microsoft/TypeScript/tsc/internal/compiler.fileLoader, tasks []*github.com/microsoft/TypeScript/tsc/internal/compiler.parseTask)|params=ctx,loader,tasks|results=",
+          "sourceBodyDigest": "ff2da18f470f3a9711728cfcd3a19a1de2409e765043d2f13bda7fda2369d757",
+          "variant": "source",
+          "export": "parse"
+        }
+      ]
+    },
+    {
+      "schemaVersion": 6,
+      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
         "moduleVersion": ""

@@ -16,7 +16,7 @@ import type {
   Signature as PublicSignature, SymbolReference, Type as PublicType,
 } from "./api.js";
 
-export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<typeof syntaxReader>["nodes"]): Queries {
+export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<typeof syntaxReader>["nodes"]) {
   const symbols = scope<Location<CompilerSymbol>, SymbolReference>("symbol");
   const signatures = scope<Location<Signature>, PublicSignature>("signature");
   const types = scope<Location<Type>, PublicType>("type");
@@ -123,7 +123,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     };
   }
 
-  return {
+  const queries: Queries = {
     getSymbolAtLocation(input) {
       const symbol = input && Checker.GetSymbolAtLocation(checker, nodes.require(input));
       return symbol && symbols.publish(symbol);
@@ -131,6 +131,11 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     getAliasedSymbol(input) {
       const symbol = resolveAlias(symbols.require(input));
       return symbol && symbols.publish(symbol);
+    },
+    getExportsOfModule(input) {
+      return collect(Checker.GetExportsOfModule(checker, symbols.require(input))).map(symbol => ({
+        name: toHostString(CompilerSymbol.Name(symbol)), symbol: symbols.publish(symbol),
+      }));
     },
     getSymbolDeclarations(input) {
       return collect(CompilerSymbol.Declarations(symbols.require(input))).map(nodes.publish);
@@ -148,5 +153,10 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     },
     acquireResolvedCall,
     acquireMember,
+  };
+  return {
+    queries: Object.freeze(queries),
+    owns: (reference: object) => nodes.owns(reference) || symbols.owns(reference)
+      || signatures.owns(reference) || types.owns(reference),
   };
 }
