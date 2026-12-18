@@ -37,7 +37,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     if (type) occurrenceTypes.set(node.value, type);
     return type;
   }
-  const owners = { nodes, types, symbols, signatures, typeAt };
+  const owners = { nodes, types, symbols, signatures, typeAt, expressionSymbols };
   const typeShape = shapeQueries(checker, owners);
 
   function propertyName(key: string | Symbol) {
@@ -50,7 +50,18 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       : symbol;
   }
 
-  const members = memberReader(checker, owners, checked, resolveAlias);
+  function expressionSymbols(node: NodeRef) {
+    const element = IsElementAccessExpression(node);
+    const key = element ? Node.AsElementAccessExpression(node)?.value.ArgumentExpression : undefined;
+    const location = !element ? node : key && IsStringOrNumericLiteralLike(key) ? key : undefined;
+    const source = location && Checker.GetSymbolAtLocation(checker, location);
+    const member = element || IsPropertyAccessExpression(node)
+      ? Checker.getResolvedSymbolOrNil(checker, node) : undefined;
+    const resolved = member ?? source;
+    return { source, selected: resolved && resolveAlias(resolved) };
+  }
+
+  const members = memberReader(checker, owners, checked);
   function getResolvedStorageInfo(input: PublicNode | undefined): ResolvedSourceStorageInfo | undefined {
     if (!input || !checked) return undefined;
     const node = SkipOuterExpressions(nodes.require(input),
@@ -202,7 +213,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
     typeToString(input) {
       return toHostString(Checker.TypeToString(checker, types.require(input)));
     },
-    getResolvedCallInfo: callReader(checker, owners, resolveAlias, checked),
+    getResolvedCallInfo: callReader(checker, owners, checked),
     ...members,
     ...flowReader(checker, owners, checked),
   };

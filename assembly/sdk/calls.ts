@@ -20,7 +20,6 @@ import type {
 
 export function callReader(
   checker: { value: Checker }, owners: CheckerScope,
-  resolveAlias: (symbol: Location<CompilerSymbol>) => Location<CompilerSymbol> | undefined,
   checked: boolean,
 ) {
   const { nodes, signatures, symbols, types } = owners;
@@ -29,8 +28,8 @@ export function callReader(
     const type = owners.typeAt(expression);
     if (!type) return undefined;
     const target = SkipParentheses(expression);
-    const symbol = target && Checker.GetSymbolAtLocation(checker, target);
-    const selected = symbol && resolveAlias(symbol);
+    if (!target) return undefined;
+    const { source: symbol, selected } = owners.expressionSymbols(target);
     const declaration = symbol && primaryDeclaration(symbol);
     const endpoint = signature && Signature.Declaration(signature);
     const owner = selected && (endpoint && collect(CompilerSymbol.Declarations(selected))

@@ -91,4 +91,42 @@ assert.ok(!readonly.writable && !checker.getResolvedStorageInfo(readonly.express
 assert.ok(mutable.writable && checker.getResolvedStorageInfo(mutable.expression).writable);
 assert.equal(mutable.selectedElementIndex, 1);
 assert.equal(checker.typeToString(deleted.sourceReadType), "string | undefined");
+
+const reexport = checkProject({
+  currentDirectory: "/src", useCaseSensitiveFileNames: true, includeBundledLibraries: true, rootFiles: [entry],
+  compilerOptions: { strict: true, module: "esnext", moduleResolution: "bundler", lib: ["es5"] },
+  files: new Map([
+    [entry, 'import * as table from "./barrel.js"; table.Lookup<number>(1); table["Lookup"]<number>(2);'],
+    ["/src/barrel.d.ts", 'export { index as Lookup } from "./kernel.js";'],
+    ["/src/kernel.d.ts", 'export declare function index<T>(arg: T): T;'],
+  ]),
+});
+assert.equal(reexport.kind, "program");
+assert.deepEqual(reexport.program.diagnostics.map(issue => issue.code), []);
+const caller = reexport.program.getSourceFile(entry);
+const barrel = reexport.program.getSourceFile("/src/barrel.d.ts");
+const kernel = reexport.program.getSourceFile("/src/kernel.d.ts");
+const { checker: queries, ast: tree } = reexport.program.getSourceFileQueries(caller);
+const [endpoint] = tree.statements(kernel);
+assert.ok(tree.is.IsFunctionDeclaration(endpoint));
+const invocations = tree.statements(caller).filter(tree.is.IsExpressionStatement);
+assert.equal(invocations.length, 2);
+for (const statement of invocations) {
+  const invocation = tree.as.AsExpressionStatement(statement).Expression;
+  const target = tree.callee(invocation);
+  const member = tree.is.IsPropertyAccessExpression(target)
+    ? queries.getResolvedPropertyAccessInfo(target) : queries.getResolvedElementAccessInfo(target);
+  const call = queries.getResolvedCallInfo(invocation);
+  assert.ok(tree.getSourceFile(member.sourceDeclaration) === barrel);
+  assert.ok(tree.is.IsExportSpecifier(member.sourceDeclaration));
+  assert.equal(queries.getSymbolName(member.sourceSymbol), "Lookup");
+  assert.ok(queries.getSignatureDeclaration(call.selectedSignature) === endpoint);
+  assert.ok(member.selectedDeclaration === endpoint);
+  assert.ok(member.selectedReadDeclaration === endpoint);
+  assert.ok(member.selectedSymbol === queries.getAliasedSymbol(member.sourceSymbol));
+  assert.ok(call.sourceCallee.selectedSymbol === member.selectedSymbol);
+  assert.ok(call.sourceCalleeAccess.selectedDeclaration === endpoint);
+  assert.ok(call.sourceCalleeAccess.declaration === member.sourceDeclaration);
+}
+
 console.log("TSTS members: getter, setter, module owner, compound, optional, delete, index and cuts passed");

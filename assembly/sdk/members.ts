@@ -1,7 +1,7 @@
 import { Node } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import { IsElementAccessExpression, IsGetAccessorDeclaration, IsPropertyAccessExpression,
   IsSetAccessorDeclaration } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
-import { IsOptionalChain, IsStringOrNumericLiteralLike } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
+import { IsOptionalChain } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
 import { Symbol as CompilerSymbol } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/symbol.js";
 import { Checker, getNumberLiteralValue } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.js";
 import { IndexInfo, Type } from "../modules/github.com/microsoft/!type!script/tsc/internal/checker/types.js";
@@ -28,7 +28,6 @@ function accessMode(node: NodeRef) {
 
 export function memberReader(
   checker: { value: Checker }, owners: CheckerScope, checked: boolean,
-  resolveAlias: (symbol: Location<CompilerSymbol>) => Location<CompilerSymbol> | undefined,
 ) {
   const { nodes, types, symbols } = owners;
   function receiverAt(access: NodeRef): SelectedReceiver | undefined {
@@ -37,9 +36,8 @@ export function memberReader(
     const type = owners.typeAt(expression);
     const receiver = type && Checker.GetNonNullableType(checker, type);
     if (!receiver) return undefined;
-    const symbol = Checker.GetSymbolAtLocation(checker, expression);
+    const { source: symbol, selected: value } = owners.expressionSymbols(expression);
     const declaration = symbol && primaryDeclaration(symbol);
-    const value = symbol && resolveAlias(symbol);
     const target = value && CompilerSymbol.ValueDeclaration(value);
     return Object.freeze({
       expression: nodes.publish(expression), type: types.publish(receiver),
@@ -52,14 +50,11 @@ export function memberReader(
 
   function select<Stop>(
     input: PublicNode, access: NodeRef, admit: () => Stop | null, receiver: SelectedReceiver,
-    argument?: NodeRef, argumentType?: Location<Type>,
+    argumentType?: Location<Type>,
   ): Acquisition<ResolvedSourcePropertyAccessInfo, Stop> {
     const result = owners.typeAt(access);
     if (!result) return { kind: "unavailable" };
-    const source = argument
-      ? IsStringOrNumericLiteralLike(argument) ? Checker.GetSymbolAtLocation(checker, argument) : undefined
-      : Checker.GetSymbolAtLocation(checker, access);
-    const symbol = Checker.getResolvedSymbolOrNil(checker, access) ?? source;
+    const { source, selected: symbol } = owners.expressionSymbols(access);
     const mode = accessMode(access);
     const declarations = symbol && CompilerSymbol.Declarations(symbol);
     let getter: NodeRef | undefined;
@@ -136,7 +131,7 @@ export function memberReader(
     const key = Node.AsElementAccessExpression(access)?.value.ArgumentExpression;
     const type = key && owners.typeAt(key);
     if (!receiver || !key || !type) return { kind: "unavailable" };
-    const base = select(input, access, admit, receiver, key, type);
+    const base = select(input, access, admit, receiver, type);
     if (base.kind !== "complete") return base;
     const index = Type.IsNumberLiteral(type) ? getNumberLiteralValue(type).$value : undefined;
     return {

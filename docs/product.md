@@ -34,6 +34,10 @@ Use the checked symbol at the actual syntax location. A value-only lookup
 on an arbitrary identifier can incorrectly turn a label or a type reference
 into a value use. For a shorthand property the storage of the name is the
 referenced value; the property itself retains its distinct declaration.
+For a namespace member re-exported under another name, keep the export
+specifier as its source and the resolved declaration as its selection.
+Calls, ordinary reads and literal-key reads use the same symbol decision.
+An ordinary variable storing a function does not become an export alias.
 
 Report authored positions in UTF-16 units. Run
 synchronous extension initialization before resolution and source analysis
@@ -351,7 +355,7 @@ GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 10,676 | 16,347 | 93 | 347 |
+| Compiler | 74 | 10,676 | 13,631 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check

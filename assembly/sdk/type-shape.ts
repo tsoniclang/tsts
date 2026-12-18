@@ -20,6 +20,10 @@ import type {
 
 export interface CheckerScope {
   readonly typeAt: (node: NodeRef) => Location<Type> | undefined;
+  readonly expressionSymbols: (node: NodeRef) => {
+    readonly source: Location<CompilerSymbol> | undefined;
+    readonly selected: Location<CompilerSymbol> | undefined;
+  };
   readonly nodes: ReturnType<typeof syntaxReader>["nodes"];
   readonly symbols: ReturnType<typeof scope<Location<CompilerSymbol>, Symbol>>;
   readonly types: ReturnType<typeof scope<Location<Type>, PublicType>>;
