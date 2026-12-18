@@ -93,12 +93,6 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
       const symbol = input && resolveAlias(symbols.require(input));
       return symbol && symbols.publish(symbol);
     },
-    getResolvedSymbol(input) {
-      const node = input && nodes.require(input);
-      if (!node || !IsIdentifier(node)) return undefined;
-      const symbol = Checker.GetResolvedSymbol(checker, node);
-      return symbol && symbols.publish(symbol);
-    },
     getContextualType(input) {
       const type = input && Checker.GetContextualType(checker, nodes.require(input), ContextFlagsNone);
       return type && types.publish(type);

@@ -153,7 +153,6 @@ export interface TypeCheckerQueries {
   getPropertyOfType(type: Type | undefined, key: string | Symbol): Symbol | undefined;
   getTypeOfPropertyOfType(type: Type | undefined, key: string | Symbol): Type | undefined;
   getAliasedSymbol(symbol: Symbol | undefined): Symbol | undefined;
-  getResolvedSymbol(node: Node | undefined): Symbol | undefined;
   getContextualType(node: Node | undefined): Type | undefined;
   getSignatureParameters(signature: Signature | undefined): readonly Symbol[];
   getSignatureThisParameter(signature: Signature | undefined): Symbol | undefined;

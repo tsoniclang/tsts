@@ -7,12 +7,19 @@ root="$(cd "$script_dir/.." && pwd)"
 host="$TSTS_HOST_PLATFORM_PATH"
 "$host/mkdir" -p "$root/.temp"
 
-timeout_value="${TSTS_TIMEOUT:-30m}"
-memory_max="${TSTS_MEMORY_MAX:-12G}"
-minimum_available_kib="${TSTS_MIN_AVAILABLE_KIB:-16777216}"
 go_memory_limit="4GiB"
 go_max_procs="2"
-node_old_space_mib="10240"
+if [[ "${TSTS_BUILD_TRANSACTION:-}" = "product" ]]; then
+  timeout_value="${TSTS_TIMEOUT:-60m}"
+  memory_max="${TSTS_MEMORY_MAX:-24G}"
+  minimum_available_kib="${TSTS_MIN_AVAILABLE_KIB:-29360128}"
+  node_old_space_mib="20480"
+else
+  timeout_value="${TSTS_TIMEOUT:-30m}"
+  memory_max="${TSTS_MEMORY_MAX:-12G}"
+  minimum_available_kib="${TSTS_MIN_AVAILABLE_KIB:-16777216}"
+  node_old_space_mib="10240"
+fi
 
 exec 9>"$root/.temp/run-guarded.lock"
 if ! "$host/flock" -n 9; then

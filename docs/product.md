@@ -30,8 +30,10 @@ Check with one compiler instance per request. Publish only references
 issued by that check. Look up a known member on another type with its
 original symbol: a unique-symbol key contains compiler bytes that cannot
 round-trip through display text. Source-level property names use strings.
-For a shorthand property the storage of the name is the referenced value;
-the property itself retains its distinct declaration.
+Use the checked symbol at the actual syntax location. A value-only lookup
+on an arbitrary identifier can incorrectly turn a label or a type reference
+into a value use. For a shorthand property the storage of the name is the
+referenced value; the property itself retains its distinct declaration.
 
 Report authored positions in UTF-16 units. Run
 synchronous extension initialization before resolution and source analysis
@@ -772,6 +774,13 @@ one outer guard is forbidden. The replay transaction preserves a previous
 run's emitted JavaScript by moving it to a timestamped `.temp/preserved/`
 directory before re-emitting. Failed runtime artifacts therefore remain
 inspectable without contaminating or blocking the next exact assembly.
+
+The full product transaction holds the generated compiler's checked program,
+provider facts and lowering plan together. Its guard defaults to 24 GiB,
+including a 20 GiB Node old-space limit, with at least 28 GiB available at
+launch and a 60-minute deadline. Assembly, toolchain construction, scalar
+checks and replay retain 12 GiB, 10 GiB old space, a 16 GiB availability
+floor and a 30-minute deadline. Every transaction disables swapping.
 
 The bounded scalar check uses the same constructor/opener split: its first
 guard may construct and select the immutable toolchain, while its second guard

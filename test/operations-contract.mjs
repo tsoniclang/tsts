@@ -70,6 +70,7 @@ const access = syntax.find(shorthand.ast.is.IsPropertyAccessExpression);
 const local = syntax.find(shorthand.ast.is.IsVariableDeclaration);
 assert.ok(property && access && local);
 const storageChecker = shorthand.getSourceFileQueries(sourceFile).checker;
+assert.equal("getResolvedSymbol" in storageChecker, false);
 const reference = shorthand.ast.name(property);
 assert.equal(storageChecker.getResolvedStorageInfo(access)?.declaration === property, true);
 assert.equal(storageChecker.getResolvedStorageInfo(reference)?.declaration === local, true);

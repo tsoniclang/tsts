@@ -127,6 +127,10 @@ Generate and certify the compiler with:
 npm run generate
 ```
 
+The full compiler self-build requires 28 GiB available at startup of the
+product phase. That phase runs with a 24 GiB process-group limit and no
+swap. The other guarded phases use 12 GiB each, serially.
+
 The resulting product is visible locally at:
 
 - `.temp/target/`: final executable TypeScript and its exact target manifest;
