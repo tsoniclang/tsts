@@ -1,4 +1,5 @@
 import { GoString } from "@gotots/runtime/string-value.js";
+import type { int } from "@gotots/runtime/scalars.js";
 import { propertyLocation } from "@tsonic/typescript-runtime";
 import { ModeDir } from "@gotots/gostdlib/io/fs.js";
 import { IoFsFileModeValueOperations as Mode } from "@gotots/gostdlib/internal/facets/named-io-fs.js";
@@ -142,7 +143,7 @@ export function workspace(input: Project) {
   }
   function selectLibraries(config: ParsedCommandLine) {
     if (!input.selectedLibraries) return;
-    config.tstsLibraries = { files: selected, priorities: new Map() };
+    Object.assign(config, { tstsLibraries: { files: selected, priorities: new Map<string, int>() } });
     const options = ParsedCommandLine.CompilerOptions(config);
     if (!options) throw new Error("Missing compiler options");
     options.value.LibReplacement = TSFalse;
