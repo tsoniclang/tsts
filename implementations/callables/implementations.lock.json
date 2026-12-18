@@ -614,7 +614,7 @@
         "integers": "fixed64-bigint",
         "evaluationOrder": "direct"
       },
-      "sourceDigest": "93fd03bb80bcedbf945d2652d3d5bd7a23c2da283f327c4e51e2d9c532c9d54d",
+      "sourceDigest": "d4321599d85484e948cc135fe19c6be697b13f150567f9b4ff20399817f4e55d",
       "source": "tsts/selected-libraries.ts",
       "output": "implementations/tsts/selected-libraries.ts",
       "equivalenceEnvelope": {

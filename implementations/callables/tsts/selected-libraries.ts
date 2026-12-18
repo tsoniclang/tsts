@@ -8,7 +8,6 @@ import type { Pointer } from "@tsonic/core/types.js";
 import { SourceFile } from "../../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import { fileLoader, type LibFile } from "../../modules/github.com/microsoft/!type!script/tsc/internal/compiler/fileloader.js";
 import { filesParser, type parseTask } from "../../modules/github.com/microsoft/!type!script/tsc/internal/compiler/filesparser.js";
-import type { ParsedCommandLine } from "../../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/parsedcommandline.js";
 import { CaseSensitivity_PathKey } from "../../modules/github.com/microsoft/!type!script/tsc/internal/tspath/path.js";
 import type { RootedFilePath } from "../../modules/github.com/microsoft/!type!script/tsc/internal/tspath/rooted_path.js";
 import { $state } from "../../packages/github.com/microsoft/!type!script/tsc/internal/tsoptions/state.js";
@@ -19,16 +18,19 @@ import type {
 type Loader = Pointer<fileLoader> | undefined;
 type Tasks = RuntimeSlice<Pointer<parseTask> | undefined>;
 
-export interface LibrarySelection {
+interface LibrarySelection {
   readonly files: ReadonlyMap<string, RootedFilePath>;
   readonly priorities: Map<string, int>;
 }
 
-export type LibraryConfig = ParsedCommandLine & { tstsLibraries?: LibrarySelection };
+declare module "../../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/parsedcommandline.js" {
+  interface ParsedCommandLine {
+    tstsLibraries?: LibrarySelection;
+  }
+}
 
 function selection(loader: fileLoader): LibrarySelection | undefined {
-  const config: LibraryConfig = loadPointer(loader.opts.Config ?? GoPanic.nilPointer());
-  return config.tstsLibraries;
+  return loadPointer(loader.opts.Config ?? GoPanic.nilPointer()).tstsLibraries;
 }
 
 function priority(name: string): int {

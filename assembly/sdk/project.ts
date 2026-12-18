@@ -6,7 +6,6 @@ import { $goInterfaceAdapter$PointerTo_Named_bundled$fileInfo as FileInfo } from
 import { fileInfo } from "../modules/github.com/microsoft/!type!script/tsc/internal/bundled/embed.js";
 import { GetDefaultLibFileName, GetLibFileName } from "../modules/github.com/microsoft/!type!script/tsc/internal/tsoptions/enummaps.js";
 import { NewCompilerDiagnostic, NewDiagnostic } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/diagnostic.js";
-import type { LibraryConfig } from "../implementations/tsts/selected-libraries.js";
 import { collect, type FileRef } from "./syntax.js";
 import { TSFalse, TSTrue } from "../modules/github.com/microsoft/!type!script/tsc/internal/core/tristate.js";
 import { $state as messages } from "../packages/github.com/microsoft/!type!script/tsc/internal/diagnostics/package.js";
@@ -141,7 +140,7 @@ export function workspace(input: Project) {
     const path = selected.get(toHostString(name));
     return path && fs?.FileExists(path);
   }
-  function selectLibraries(config: LibraryConfig) {
+  function selectLibraries(config: ParsedCommandLine) {
     if (!input.selectedLibraries) return;
     config.tstsLibraries = { files: selected, priorities: new Map() };
     const options = ParsedCommandLine.CompilerOptions(config);
