@@ -1,6 +1,6 @@
 import { toHostString } from "@gotots/gostdlib/internal/portable/utf8/codec.js";
 import { propertyLocation, type Location } from "@tsonic/typescript-runtime";
-import { collect, scope } from "./references.js";
+import { collect, scope, type ReferenceParent } from "./references.js";
 import { Node, SourceFile, Visitor } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import * as syntax from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.js";
 import { GetSourceFileOfNode, NodeIsSynthesized, SkipParentheses } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/utilities.js";
@@ -20,8 +20,8 @@ export function fileNode(file: FileRef): NodeRef {
 }
 
 export function syntaxReader(input?: {
-  readonly nodes: { lookup(reference: object): NodeRef | undefined };
-  readonly files: { lookup(reference: object): NodeRef | undefined };
+  readonly nodes: ReferenceParent<NodeRef>;
+  readonly files: ReferenceParent<NodeRef>;
 }) {
   function identity(node: NodeRef) {
     if (!syntax.IsSourceFile(node)) return node.value;
@@ -31,14 +31,17 @@ export function syntaxReader(input?: {
   }
   const nodes = scope<NodeRef, PublicNode>("syntax node", identity, input?.nodes);
   const lists = syntaxLists(nodes);
-  const files = scope<NodeRef, PublicFile>("source file", identity, input?.files);
+  const files = scope<NodeRef, PublicFile>("source file", identity, input?.files, nodes.pool);
   function position(file: FileRef, offset: number) {
     return PositionMap.UTF8ToUTF16(SourceFile.GetPositionMap(file), offset);
   }
-  function root(file: FileRef): PublicFile {
+  function enroll(file: FileRef): PublicFile {
     const node = fileNode(file);
     nodes.publish(node);
     return files.publish(node);
+  }
+  function member(file: FileRef): PublicFile | undefined {
+    return files.published(fileNode(file));
   }
   function sourceFile(file: PublicFile): FileRef {
     const source = Node.AsSourceFile(files.require(file));
@@ -47,7 +50,7 @@ export function syntaxReader(input?: {
   }
   const ast: AstReader = {
     ownsNode: nodes.owns,
-    ...syntaxQueries({ nodes, lists, root, sourceFile }),
+    ...syntaxQueries({ nodes, lists, member, sourceFile }),
     parent(node) {
       const parent = node && nodes.require(node).value.Parent;
       return parent && nodes.publish(parent);
@@ -92,5 +95,5 @@ export function syntaxReader(input?: {
     },
   };
   Object.freeze(ast.is);
-  return { ast: Object.freeze(ast), nodes, files, lists, root, position };
+  return { ast: Object.freeze(ast), nodes, files, lists, enroll, member, position };
 }

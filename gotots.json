@@ -25,7 +25,7 @@
     "execution": {
       "package": "./cmd/tsc",
       "mode": "main",
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "boundedIntegers": "native",
       "goroutines": "inline",
       "enclosingIndex": {

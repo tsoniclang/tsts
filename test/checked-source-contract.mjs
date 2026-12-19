@@ -52,11 +52,31 @@ assert.equal(id?.name, "example");
 assert.equal(id?.version, "2.1.0");
 const declarationFile = first.resolveModuleSourceFile(specifier);
 assert.ok(declarationFile && declarationFile === first.getSourceFile(dependency + "api.d.ts"));
+assert.equal(ast.getSourceFile(call) === file, true);
+assert.equal(ast.isDeclarationFile(file), false);
+assert.equal(ast.isDeclarationFile(declarationFile), true);
+assert.equal(ast.ownsNode(file), true);
+const chosen = checker.getSymbolAtLocation(ast.callee(call));
+const calleeType = checker.getTypeAtLocation(ast.callee(call));
+const [signature] = first.getSourceFileQueries(file).typeShape.getCallSignatures(calleeType);
+for (const reference of [file, declarationFile, call, chosen, signature, type]) {
+  assert.ok(reference);
+  assert.equal(Object.isFrozen(reference), true);
+  assert.deepEqual(Reflect.ownKeys(reference), []);
+  assert.equal(Reflect.set(reference, "IsDeclarationFile", true), false);
+}
+assert.equal(first.containsSourceFile({ ...file }), false);
+assert.throws(() => first.getSourceFileQueries({ ...file }), /exact source file/);
+assert.throws(() => ast.isDeclarationFile(call), /exact source file/);
+assert.throws(() => checker.typeToString({ ...type }), /exact type/);
 assert.equal(first.getCheckedModulePackage(unrelated), undefined);
 assert.equal(first.resolveModuleSourceFile(unrelated), undefined);
 
 const second = check(text, additional);
 const secondFile = second.getSourceFile(entry);
+assert.equal(file === secondFile, false);
+assert.equal(second.containsSourceFile(file), false);
+assert.equal(second.getSourceFileQueries(secondFile).ast.ownsNode(call), false);
 const independent = second.getSourceFileQueries(secondFile).checker;
 assert.throws(() => independent.typeToString(type), /exact type/);
 assert.throws(() => independent.getSymbolAtLocation(call), /exact syntax node/);

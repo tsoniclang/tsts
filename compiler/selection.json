@@ -1,0 +1,767 @@
+{
+  "revision": "9cb19ed126c7a88004cb64ef52b2ecbf26f56b42",
+  "pristineDigest": "21a4a399e37e0d62f3fb2453fb706cf500f24eaf051f2a1b5467e0ec8ce01e62",
+  "edits": [
+    {
+      "path": "internal/checker/checker.go",
+      "changes": [
+        {
+          "line": 566,
+          "before": [
+            "\tHost",
+            "\tOptions() *core.CompilerOptions"
+          ],
+          "after": [
+            "\tHost",
+            "\tSourceLanguage() *SourceLanguage",
+            "\tOptions() *core.CompilerOptions"
+          ]
+        },
+        {
+          "line": 598,
+          "before": [
+            "\tprogram                                     Program",
+            "\tcompilerOptions                             *core.CompilerOptions"
+          ],
+          "after": [
+            "\tprogram                                     Program",
+            "\tlanguage                                    *SourceLanguage",
+            "\tcompilerOptions                             *core.CompilerOptions"
+          ]
+        },
+        {
+          "line": 956,
+          "before": [
+            "\tc.program = program",
+            "\tc.compilerOptions = program.Options()"
+          ],
+          "after": [
+            "\tc.program = program",
+            "\tc.language = program.SourceLanguage()",
+            "\tc.compilerOptions = program.Options()"
+          ]
+        },
+        {
+          "line": 1296,
+          "before": [
+            "\tc.isPrimitiveOrObjectOrEmptyType = func(t *Type) bool {",
+            "\t\treturn t.flags&(TypeFlagsPrimitive|TypeFlagsNonPrimitive) != 0 || c.IsEmptyAnonymousObjectType(t)",
+            "\t}"
+          ],
+          "after": [
+            "\tc.isPrimitiveOrObjectOrEmptyType = func(t *Type) bool {",
+            "\t\treturn t.hasCategory(TypeFlagsPrimitive|TypeFlagsNonPrimitive) || c.IsEmptyAnonymousObjectType(t)",
+            "\t}"
+          ]
+        },
+        {
+          "line": 7114,
+          "before": [
+            "\tif typeNode != nil && typeNode.Kind == ast.KindIntrinsicKeyword {",
+            "\t\tif !(len(typeParameters) == 0 && node.Name().Text() == \"BuiltinIteratorReturn\" ||"
+          ],
+          "after": [
+            "\tif typeNode != nil && typeNode.Kind == ast.KindIntrinsicKeyword {",
+            "\t\tif c.language != nil && len(typeParameters) == 0 && c.getDeclaredTypeOfSymbol(c.getSymbolOfDeclaration(node)).IsSourceScalar() {",
+            "\t\t\treturn",
+            "\t\t}",
+            "\t\tif !(len(typeParameters) == 0 && node.Name().Text() == \"BuiltinIteratorReturn\" ||"
+          ]
+        },
+        {
+          "line": 7971,
+          "before": [
+            "\t\t}",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getStringLiteralType(node.Text()))"
+          ],
+          "after": [
+            "\t\t}",
+            "\t\tif c.language != nil {",
+            "\t\t\tif domain := c.language.Literal(node, c.getContextualType(node, ContextFlagsNone)); domain != nil {",
+            "\t\t\t\treturn domain",
+            "\t\t\t}",
+            "\t\t}",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getStringLiteralType(node.Text()))"
+          ]
+        },
+        {
+          "line": 7974,
+          "before": [
+            "\t\tc.checkGrammarNumericLiteral(node.AsNumericLiteral())",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getNumberLiteralType(jsnum.FromString(node.Text())))"
+          ],
+          "after": [
+            "\t\tc.checkGrammarNumericLiteral(node.AsNumericLiteral())",
+            "\t\tif c.language != nil {",
+            "\t\t\tif domain := c.language.Literal(node, c.getContextualType(node, ContextFlagsNone)); domain != nil {",
+            "\t\t\t\treturn domain",
+            "\t\t\t}",
+            "\t\t}",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getNumberLiteralType(jsnum.FromString(node.Text())))"
+          ]
+        },
+        {
+          "line": 7977,
+          "before": [
+            "\t\tc.checkGrammarBigIntLiteral(node.AsBigIntLiteral())",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getBigIntLiteralType(jsnum.NewPseudoBigInt(jsnum.ParsePseudoBigInt(node.Text()), false /*negative*/)))"
+          ],
+          "after": [
+            "\t\tc.checkGrammarBigIntLiteral(node.AsBigIntLiteral())",
+            "\t\tif c.language != nil {",
+            "\t\t\tif domain := c.language.Literal(node, c.getContextualType(node, ContextFlagsNone)); domain != nil {",
+            "\t\t\t\treturn domain",
+            "\t\t\t}",
+            "\t\t}",
+            "\t\treturn c.getFreshTypeOfLiteralType(c.getBigIntLiteralType(jsnum.NewPseudoBigInt(jsnum.ParsePseudoBigInt(node.Text()), false /*negative*/)))"
+          ]
+        },
+        {
+          "line": 11134,
+          "before": [
+            "\t}",
+            "\tswitch expr.Operand.Kind {"
+          ],
+          "after": [
+            "\t}",
+            "\tif c.language != nil {",
+            "\t\treject := func() *Type {",
+            "\t\t\tc.error(node, diagnostics.Operator_0_cannot_be_applied_to_type_1, scanner.TokenToString(expr.Operator), c.TypeToString(operandType))",
+            "\t\t\treturn c.errorType",
+            "\t\t}",
+            "\t\tif result := c.language.Unary(node, operandType, c.getContextualType(node, ContextFlagsNone), reject); result != nil {",
+            "\t\t\treturn result",
+            "\t\t}",
+            "\t}",
+            "\tswitch expr.Operand.Kind {"
+          ]
+        },
+        {
+          "line": 11819,
+          "before": [
+            "\tvar diagnostic *ast.Diagnostic",
+            "\tif !ast.IsPrivateIdentifier(propNode) && containingType.flags&TypeFlagsUnion != 0 && containingType.flags&TypeFlagsPrimitive == 0 {",
+            "\t\tfor _, subtype := range containingType.Types() {"
+          ],
+          "after": [
+            "\tvar diagnostic *ast.Diagnostic",
+            "\tif !ast.IsPrivateIdentifier(propNode) && containingType.flags&TypeFlagsUnion != 0 && !containingType.isPrimitive() {",
+            "\t\tfor _, subtype := range containingType.Types() {"
+          ]
+        },
+        {
+          "line": 12624,
+          "before": [
+            "\trightType := c.checkExpressionEx(right, checkMode)",
+            "\tif ast.IsLogicalOrCoalescingBinaryOperator(operator) {"
+          ],
+          "after": [
+            "\trightType := c.checkExpressionEx(right, checkMode)",
+            "\tif c.language != nil {",
+            "\t\treject := func() *Type {",
+            "\t\t\tc.error(operatorToken, diagnostics.Operator_0_cannot_be_applied_to_types_1_and_2, scanner.TokenToString(operator), c.TypeToString(leftType), c.TypeToString(rightType))",
+            "\t\t\treturn c.errorType",
+            "\t\t}",
+            "\t\tif result := c.language.Binary(left, leftType, operatorToken, right, rightType, c.booleanType, reject); result != nil {",
+            "\t\t\treturn result",
+            "\t\t}",
+            "\t}",
+            "\tif ast.IsLogicalOrCoalescingBinaryOperator(operator) {"
+          ]
+        },
+        {
+          "line": 24810,
+          "before": [
+            "\t\ttypeNode := declaration.Type()",
+            "\t\tt := c.getTypeFromTypeNode(typeNode)",
+            "\t\tif c.popTypeResolution() {"
+          ],
+          "after": [
+            "\t\ttypeNode := declaration.Type()",
+            "\t\tvar t *Type",
+            "\t\tif c.language != nil && typeNode != nil && typeNode.Kind == ast.KindIntrinsicKeyword {",
+            "\t\t\tt = c.language.Intrinsic(declaration, symbol, func(codeUnit bool) *Type {",
+            "\t\t\t\treturn c.newSourceScalar(symbol, codeUnit)",
+            "\t\t\t})",
+            "\t\t}",
+            "\t\tif t == nil {",
+            "\t\t\tt = c.getTypeFromTypeNode(typeNode)",
+            "\t\t}",
+            "\t\tif c.popTypeResolution() {"
+          ]
+        },
+        {
+          "line": 25448,
+          "before": [
+            "func (c *Checker) getPermissiveInstantiation(t *Type) *Type {",
+            "\tif t.flags&(TypeFlagsPrimitive|TypeFlagsAnyOrUnknown|TypeFlagsNever) != 0 {",
+            "\t\treturn t"
+          ],
+          "after": [
+            "func (c *Checker) getPermissiveInstantiation(t *Type) *Type {",
+            "\tif t.hasCategory(TypeFlagsPrimitive|TypeFlagsAnyOrUnknown|TypeFlagsNever) {",
+            "\t\treturn t"
+          ]
+        },
+        {
+          "line": 25461,
+          "before": [
+            "func (c *Checker) getRestrictiveInstantiation(t *Type) *Type {",
+            "\tif t.flags&(TypeFlagsPrimitive|TypeFlagsAnyOrUnknown|TypeFlagsNever) != 0 {",
+            "\t\treturn t"
+          ],
+          "after": [
+            "func (c *Checker) getRestrictiveInstantiation(t *Type) *Type {",
+            "\tif t.hasCategory(TypeFlagsPrimitive|TypeFlagsAnyOrUnknown|TypeFlagsNever) {",
+            "\t\treturn t"
+          ]
+        },
+        {
+          "line": 27091,
+          "before": [
+            "\ttypeSet := set.values",
+            "\tobjectFlags := ObjectFlagsNone"
+          ],
+          "after": [
+            "\ttypeSet := set.values",
+            "\tnonNullable := includes&TypeFlagsDefinitelyNonNullable != 0",
+            "\tif c.language != nil {",
+            "\t\tvar scalar *Type",
+            "\t\tfor _, member := range typeSet {",
+            "\t\t\tif member.IsSourceScalar() {",
+            "\t\t\t\tif scalar != nil || includes&(TypeFlagsDisjointDomains|TypeFlagsNullable) != 0 {",
+            "\t\t\t\t\treturn c.neverType",
+            "\t\t\t\t}",
+            "\t\t\t\tscalar = member",
+            "\t\t\t\tnonNullable = true",
+            "\t\t\t}",
+            "\t\t}",
+            "\t}",
+            "\tobjectFlags := ObjectFlagsNone"
+          ]
+        },
+        {
+          "line": 27146,
+          "before": [
+            "\t\tincludes&TypeFlagsVoid != 0 && includes&TypeFlagsUndefined != 0 ||",
+            "\t\tincludes&TypeFlagsIncludesEmptyObject != 0 && includes&TypeFlagsDefinitelyNonNullable != 0 {",
+            "\t\tif flags&IntersectionFlagsNoSupertypeReduction == 0 {",
+            "\t\t\ttypeSet = c.removeRedundantSupertypes(typeSet, includes)",
+            "\t\t}"
+          ],
+          "after": [
+            "\t\tincludes&TypeFlagsVoid != 0 && includes&TypeFlagsUndefined != 0 ||",
+            "\t\tincludes&TypeFlagsIncludesEmptyObject != 0 && nonNullable {",
+            "\t\tif flags&IntersectionFlagsNoSupertypeReduction == 0 {",
+            "\t\t\ttypeSet = c.removeRedundantSupertypes(typeSet, includes, nonNullable)",
+            "\t\t}"
+          ]
+        },
+        {
+          "line": 27167,
+          "before": [
+            "\t\tprimitiveType := typeSet[1-typeVarIndex]",
+            "\t\tif typeVariable.flags&TypeFlagsTypeVariable != 0 && (primitiveType.flags&(TypeFlagsPrimitive|TypeFlagsNonPrimitive) != 0 && !c.isGenericStringLikeType(primitiveType) ||",
+            "\t\t\tincludes&TypeFlagsIncludesEmptyObject != 0) {"
+          ],
+          "after": [
+            "\t\tprimitiveType := typeSet[1-typeVarIndex]",
+            "\t\tif typeVariable.flags&TypeFlagsTypeVariable != 0 && (primitiveType.hasCategory(TypeFlagsPrimitive|TypeFlagsNonPrimitive) && !c.isGenericStringLikeType(primitiveType) ||",
+            "\t\t\tincludes&TypeFlagsIncludesEmptyObject != 0) {"
+          ]
+        },
+        {
+          "line": 27337,
+          "before": [
+            "",
+            "func (c *Checker) removeRedundantSupertypes(types []*Type, includes TypeFlags) []*Type {",
+            "\ti := len(types)"
+          ],
+          "after": [
+            "",
+            "func (c *Checker) removeRedundantSupertypes(types []*Type, includes TypeFlags, nonNullable bool) []*Type {",
+            "\ti := len(types)"
+          ]
+        },
+        {
+          "line": 27347,
+          "before": [
+            "\t\t\tt.flags&TypeFlagsVoid != 0 && includes&TypeFlagsUndefined != 0 ||",
+            "\t\t\tc.IsEmptyAnonymousObjectType(t) && includes&TypeFlagsDefinitelyNonNullable != 0",
+            "\t\tif remove {"
+          ],
+          "after": [
+            "\t\t\tt.flags&TypeFlagsVoid != 0 && includes&TypeFlagsUndefined != 0 ||",
+            "\t\t\tc.IsEmptyAnonymousObjectType(t) && nonNullable",
+            "\t\tif remove {"
+          ]
+        },
+        {
+          "line": 28706,
+          "before": [
+            "func (c *Checker) maybeTypeOfKind(t *Type, kind TypeFlags) bool {",
+            "\tif t.flags&kind != 0 {",
+            "\t\treturn true"
+          ],
+          "after": [
+            "func (c *Checker) maybeTypeOfKind(t *Type, kind TypeFlags) bool {",
+            "\tif t.hasCategory(kind) {",
+            "\t\treturn true"
+          ]
+        },
+        {
+          "line": 28745,
+          "before": [
+            "func (c *Checker) isTypeAssignableToKindEx(source *Type, kind TypeFlags, strict bool) bool {",
+            "\tif source.flags&kind != 0 {",
+            "\t\treturn true"
+          ],
+          "after": [
+            "func (c *Checker) isTypeAssignableToKindEx(source *Type, kind TypeFlags, strict bool) bool {",
+            "\tif source.hasCategory(kind) {",
+            "\t\treturn true"
+          ]
+        },
+        {
+          "line": 32144,
+          "before": [
+            "\tswitch {",
+            "\tcase flags&(TypeFlagsString|TypeFlagsStringMapping) != 0:"
+          ],
+          "after": [
+            "\tswitch {",
+            "\tcase t.kind == typeKindNativeNumber:",
+            "\t\treturn TypeFactsNumberStrictFacts",
+            "\tcase t.kind == typeKindCodeUnit:",
+            "\t\treturn TypeFactsNonEmptyStringStrictFacts",
+            "\tcase flags&(TypeFlagsString|TypeFlagsStringMapping) != 0:"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/flow.go",
+      "changes": [
+        {
+          "line": 587,
+          "before": [
+            "\t\tif !doubleEquals && (t.flags&TypeFlagsUnknown != 0 || someType(t, c.IsEmptyAnonymousObjectType)) {",
+            "\t\t\tif valueType.flags&(TypeFlagsPrimitive|TypeFlagsNonPrimitive) != 0 || c.IsEmptyAnonymousObjectType(valueType) {",
+            "\t\t\t\treturn valueType"
+          ],
+          "after": [
+            "\t\tif !doubleEquals && (t.flags&TypeFlagsUnknown != 0 || someType(t, c.IsEmptyAnonymousObjectType)) {",
+            "\t\t\tif valueType.hasCategory(TypeFlagsPrimitive|TypeFlagsNonPrimitive) || c.IsEmptyAnonymousObjectType(valueType) {",
+            "\t\t\t\treturn valueType"
+          ]
+        },
+        {
+          "line": 594,
+          "before": [
+            "\t\t}",
+            "\t\tif !doubleEquals && valueType.flags&TypeFlagsPrimitive != 0 && c.isUniformUnionType(t) {",
+            "\t\t\tregularType := c.getRegularTypeOfLiteralType(valueType)"
+          ],
+          "after": [
+            "\t\t}",
+            "\t\tif !doubleEquals && valueType.isPrimitive() && c.isUniformUnionType(t) {",
+            "\t\t\tregularType := c.getRegularTypeOfLiteralType(valueType)"
+          ]
+        },
+        {
+          "line": 693,
+          "before": [
+            "\t\tswitch {",
+            "\t\tcase c.isTypeRelatedTo(t, impliedType, c.strictSubtypeRelation):",
+            "\t\t\tif c.hasTypeFacts(t, facts) {"
+          ],
+          "after": [
+            "\t\tswitch {",
+            "\t\tcase t.IsSourceScalar() || c.isTypeRelatedTo(t, impliedType, c.strictSubtypeRelation):",
+            "\t\t\tif c.hasTypeFacts(t, facts) {"
+          ]
+        },
+        {
+          "line": 1110,
+          "before": [
+            "\t\tfor i, s := range clauseTypes {",
+            "\t\t\tif s.flags&(TypeFlagsPrimitive|TypeFlagsNonPrimitive) != 0 {",
+            "\t\t\t\tif groundClauseTypes != nil {"
+          ],
+          "after": [
+            "\t\tfor i, s := range clauseTypes {",
+            "\t\t\tif s.hasCategory(TypeFlagsPrimitive|TypeFlagsNonPrimitive) {",
+            "\t\t\t\tif groundClauseTypes != nil {"
+          ]
+        },
+        {
+          "line": 1130,
+          "before": [
+            "\t} else {",
+            "\t\tif discriminantType.flags&TypeFlagsPrimitive != 0 && c.isUniformUnionType(t) {",
+            "\t\t\tregularType := c.getRegularTypeOfLiteralType(discriminantType)"
+          ],
+          "after": [
+            "\t} else {",
+            "\t\tif discriminantType.isPrimitive() && c.isUniformUnionType(t) {",
+            "\t\t\tregularType := c.getRegularTypeOfLiteralType(discriminantType)"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/nodebuilderimpl.go",
+      "changes": [
+        {
+          "line": 3540,
+          "before": [
+            "\t}",
+            "\tif isThisTypeParameter(t) {"
+          ],
+          "after": [
+            "\t}",
+            "\tif t.IsSourceScalar() {",
+            "\t\treturn b.symbolToTypeNode(t.symbol, ast.SymbolFlagsType, nil)",
+            "\t}",
+            "\tif isThisTypeParameter(t) {"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/relater.go",
+      "changes": [
+        {
+          "line": 518,
+          "before": [
+            "func (c *Checker) elaborateObjectLiteral(node *ast.Node, source *Type, target *Type, relation *Relation, diagnosticOutput *[]*ast.Diagnostic) bool {",
+            "\tif target.flags&(TypeFlagsPrimitive|TypeFlagsNever) != 0 {",
+            "\t\treturn false"
+          ],
+          "after": [
+            "func (c *Checker) elaborateObjectLiteral(node *ast.Node, source *Type, target *Type, relation *Relation, diagnosticOutput *[]*ast.Diagnostic) bool {",
+            "\tif target.hasCategory(TypeFlagsPrimitive|TypeFlagsNever) {",
+            "\t\treturn false"
+          ]
+        },
+        {
+          "line": 542,
+          "before": [
+            "func (c *Checker) elaborateArrayLiteral(node *ast.Node, source *Type, target *Type, relation *Relation, diagnosticOutput *[]*ast.Diagnostic) bool {",
+            "\tif target.flags&(TypeFlagsPrimitive|TypeFlagsNever) != 0 {",
+            "\t\treturn false"
+          ],
+          "after": [
+            "func (c *Checker) elaborateArrayLiteral(node *ast.Node, source *Type, target *Type, relation *Relation, diagnosticOutput *[]*ast.Diagnostic) bool {",
+            "\tif target.hasCategory(TypeFlagsPrimitive|TypeFlagsNever) {",
+            "\t\treturn false"
+          ]
+        },
+        {
+          "line": 939,
+          "before": [
+            "\tvar bestMatch *Type",
+            "\tif source.flags&(TypeFlagsPrimitive|TypeFlagsInstantiablePrimitive) == 0 {",
+            "\t\tmatchingCount := 0",
+            "\t\tfor _, target := range unionTarget.Types() {",
+            "\t\t\tif target.flags&(TypeFlagsPrimitive|TypeFlagsInstantiablePrimitive) == 0 {",
+            "\t\t\t\toverlap := c.getIntersectionType([]*Type{c.getIndexType(source), c.getIndexType(target)})"
+          ],
+          "after": [
+            "\tvar bestMatch *Type",
+            "\tif !source.hasCategory(TypeFlagsPrimitive|TypeFlagsInstantiablePrimitive) {",
+            "\t\tmatchingCount := 0",
+            "\t\tfor _, target := range unionTarget.Types() {",
+            "\t\t\tif !target.hasCategory(TypeFlagsPrimitive|TypeFlagsInstantiablePrimitive) {",
+            "\t\t\t\toverlap := c.getIntersectionType([]*Type{c.getIndexType(source), c.getIndexType(target)})"
+          ]
+        },
+        {
+          "line": 1232,
+          "before": [
+            "\tfor i, t := range types {",
+            "\t\tif t.flags&TypeFlagsPrimitive == 0 && c.getReducedType(t).flags&TypeFlagsNever == 0 {",
+            "\t\t\tinclude[i] = TernaryTrue"
+          ],
+          "after": [
+            "\tfor i, t := range types {",
+            "\t\tif !t.isPrimitive() && c.getReducedType(t).flags&TypeFlagsNever == 0 {",
+            "\t\t\tinclude[i] = TernaryTrue"
+          ]
+        },
+        {
+          "line": 1290,
+          "before": [
+            "func isNonPrimitiveType(t *Type) bool {",
+            "\treturn t.flags&TypeFlagsPrimitive == 0",
+            "}"
+          ],
+          "after": [
+            "func isNonPrimitiveType(t *Type) bool {",
+            "\treturn !t.isPrimitive()",
+            "}"
+          ]
+        },
+        {
+          "line": 2355,
+          "before": [
+            "\t\t\t}",
+            "\t\t} else if t.flags&TypeFlagsDisjointDomains != 0 || c.IsEmptyAnonymousObjectType(t) {",
+            "\t\t\thasDisjointDomainType = true"
+          ],
+          "after": [
+            "\t\t\t}",
+            "\t\t} else if t.flags&TypeFlagsDisjointDomains != 0 || t.IsSourceScalar() || c.IsEmptyAnonymousObjectType(t) {",
+            "\t\t\thasDisjointDomainType = true"
+          ]
+        },
+        {
+          "line": 2366,
+          "before": [
+            "\t\t\tfor _, t := range types {",
+            "\t\t\t\tif t.flags&TypeFlagsDisjointDomains != 0 || c.IsEmptyAnonymousObjectType(t) {",
+            "\t\t\t\t\tconstraints = append(constraints, t)"
+          ],
+          "after": [
+            "\t\t\tfor _, t := range types {",
+            "\t\t\t\tif t.flags&TypeFlagsDisjointDomains != 0 || t.IsSourceScalar() || c.IsEmptyAnonymousObjectType(t) {",
+            "\t\t\t\t\tconstraints = append(constraints, t)"
+          ]
+        },
+        {
+          "line": 2430,
+          "before": [
+            "\t\treturn core.Every(s.types, func(t *Type) bool {",
+            "\t\t\treturn t.flags&TypeFlagsPrimitive != 0 && t.flags&TypeFlagsInstantiable == 0",
+            "\t\t})"
+          ],
+          "after": [
+            "\t\treturn core.Every(s.types, func(t *Type) bool {",
+            "\t\t\treturn t.isPrimitive() && t.flags&TypeFlagsInstantiable == 0",
+            "\t\t})"
+          ]
+        },
+        {
+          "line": 2710,
+          "before": [
+            "\t// skip all the checks we don't need and just return `isSimpleTypeRelatedTo` result",
+            "\tif originalSource.flags&TypeFlagsObject != 0 && originalTarget.flags&TypeFlagsPrimitive != 0 {",
+            "\t\tif r.relation == r.c.comparableRelation && originalTarget.flags&TypeFlagsNever == 0 && r.c.isSimpleTypeRelatedTo(originalTarget, originalSource, r.relation, nil) ||"
+          ],
+          "after": [
+            "\t// skip all the checks we don't need and just return `isSimpleTypeRelatedTo` result",
+            "\tif originalSource.flags&TypeFlagsObject != 0 && originalTarget.isPrimitive() {",
+            "\t\tif r.relation == r.c.comparableRelation && originalTarget.flags&TypeFlagsNever == 0 && r.c.isSimpleTypeRelatedTo(originalTarget, originalSource, r.relation, nil) ||"
+          ]
+        },
+        {
+          "line": 2757,
+          "before": [
+            "\t// plus a single non-nullable type. If so, remove null and/or undefined from the target type.",
+            "\tif source.flags&TypeFlagsDefinitelyNonNullable != 0 && target.flags&TypeFlagsUnion != 0 {",
+            "\t\ttypes := target.Types()"
+          ],
+          "after": [
+            "\t// plus a single non-nullable type. If so, remove null and/or undefined from the target type.",
+            "\tif (source.flags&TypeFlagsDefinitelyNonNullable != 0 || source.IsSourceScalar()) && target.flags&TypeFlagsUnion != 0 {",
+            "\t\ttypes := target.Types()"
+          ]
+        },
+        {
+          "line": 2789,
+          "before": [
+            "\t\t\tintersectionState&IntersectionStateTarget == 0 &&",
+            "\t\t\tsource.flags&(TypeFlagsPrimitive|TypeFlagsObject|TypeFlagsIntersection) != 0 && source != r.c.globalObjectType &&",
+            "\t\t\ttarget.flags&(TypeFlagsObject|TypeFlagsIntersection) != 0 && r.c.isWeakType(target) && (len(r.c.getPropertiesOfType(source)) > 0 || r.c.typeHasCallOrConstructSignatures(source))"
+          ],
+          "after": [
+            "\t\t\tintersectionState&IntersectionStateTarget == 0 &&",
+            "\t\t\tsource.hasCategory(TypeFlagsPrimitive|TypeFlagsObject|TypeFlagsIntersection) && source != r.c.globalObjectType &&",
+            "\t\t\ttarget.flags&(TypeFlagsObject|TypeFlagsIntersection) != 0 && r.c.isWeakType(target) && (len(r.c.getPropertiesOfType(source)) > 0 || r.c.typeHasCallOrConstructSignatures(source))"
+          ]
+        },
+        {
+          "line": 3002,
+          "before": [
+            "\t\tif r.relation == r.c.comparableRelation {",
+            "\t\t\treturn r.someTypeRelatedToType(source, target, reportErrors && source.flags&TypeFlagsPrimitive == 0, intersectionState)",
+            "\t\t}",
+            "\t\treturn r.eachTypeRelatedToType(source, target, reportErrors && source.flags&TypeFlagsPrimitive == 0, intersectionState)",
+            "\t}",
+            "\tif target.flags&TypeFlagsUnion != 0 {",
+            "\t\treturn r.typeRelatedToSomeType(r.c.getRegularTypeOfObjectLiteral(source), target, reportErrors && source.flags&TypeFlagsPrimitive == 0 && target.flags&TypeFlagsPrimitive == 0, intersectionState)",
+            "\t}"
+          ],
+          "after": [
+            "\t\tif r.relation == r.c.comparableRelation {",
+            "\t\t\treturn r.someTypeRelatedToType(source, target, reportErrors && !source.isPrimitive(), intersectionState)",
+            "\t\t}",
+            "\t\treturn r.eachTypeRelatedToType(source, target, reportErrors && !source.isPrimitive(), intersectionState)",
+            "\t}",
+            "\tif target.flags&TypeFlagsUnion != 0 {",
+            "\t\treturn r.typeRelatedToSomeType(r.c.getRegularTypeOfObjectLiteral(source), target, reportErrors && !source.isPrimitive() && !target.isPrimitive(), intersectionState)",
+            "\t}"
+          ]
+        },
+        {
+          "line": 3017,
+          "before": [
+            "\t// appear to be comparable to '2'.",
+            "\tif r.relation == r.c.comparableRelation && target.flags&TypeFlagsPrimitive != 0 {",
+            "\t\tconstraints := core.SameMap(source.Types(), func(t *Type) *Type {"
+          ],
+          "after": [
+            "\t// appear to be comparable to '2'.",
+            "\tif r.relation == r.c.comparableRelation && target.isPrimitive() {",
+            "\t\tconstraints := core.SameMap(source.Types(), func(t *Type) *Type {"
+          ]
+        },
+        {
+          "line": 3954,
+          "before": [
+            "\t\t}",
+            "\t\tsourceIsPrimitive := source.flags&TypeFlagsPrimitive != 0",
+            "\t\tif r.relation != r.c.identityRelation {"
+          ],
+          "after": [
+            "\t\t}",
+            "\t\tsourceIsPrimitive := source.isPrimitive()",
+            "\t\tif r.relation != r.c.identityRelation {"
+          ]
+        },
+        {
+          "line": 4858,
+          "before": [
+            "\tswitch {",
+            "\tcase source.flags&TypeFlagsObject != 0 && target.flags&TypeFlagsPrimitive != 0:",
+            "\t\tr.tryElaborateErrorsForPrimitivesAndObjects(source, target)"
+          ],
+          "after": [
+            "\tswitch {",
+            "\tcase source.flags&TypeFlagsObject != 0 && target.isPrimitive():",
+            "\t\tr.tryElaborateErrorsForPrimitivesAndObjects(source, target)"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/services.go",
+      "changes": [
+        {
+          "line": 327,
+          "before": [
+            "func (c *Checker) shouldTreatPropertiesOfExternalModuleAsExports(resolvedExternalModuleType *Type) bool {",
+            "\treturn resolvedExternalModuleType.flags&TypeFlagsPrimitive == 0 ||",
+            "\t\tresolvedExternalModuleType.objectFlags&ObjectFlagsClass != 0 ||"
+          ],
+          "after": [
+            "func (c *Checker) shouldTreatPropertiesOfExternalModuleAsExports(resolvedExternalModuleType *Type) bool {",
+            "\treturn !resolvedExternalModuleType.isPrimitive() ||",
+            "\t\tresolvedExternalModuleType.objectFlags&ObjectFlagsClass != 0 ||"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/types.go",
+      "changes": [
+        {
+          "line": 790,
+          "before": [
+            "\ttypeKindIntersection",
+            ")"
+          ],
+          "after": [
+            "\ttypeKindIntersection",
+            "\ttypeKindNativeNumber",
+            "\ttypeKindCodeUnit",
+            ")"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/checker/utilities.go",
+      "changes": [
+        {
+          "line": 627,
+          "before": [
+            "func getSortOrderFlags(t *Type) int {",
+            "\t// Return TypeFlagsEnum for all enum-like unit types (they'll be sorted by their symbols)"
+          ],
+          "after": [
+            "func getSortOrderFlags(t *Type) int {",
+            "\tif t.IsSourceScalar() {",
+            "\t\treturn int(TypeFlagsBigInt) + 1",
+            "\t}",
+            "\t// Return TypeFlagsEnum for all enum-like unit types (they'll be sorted by their symbols)"
+          ]
+        },
+        {
+          "line": 657,
+          "before": [
+            "\t}",
+            "\tif t.flags&(TypeFlagsTypeParameter|TypeFlagsStringMapping) != 0 || t.objectFlags&(ObjectFlagsClassOrInterface|ObjectFlagsReference) != 0 {",
+            "\t\treturn t.symbol"
+          ],
+          "after": [
+            "\t}",
+            "\tif t.IsSourceScalar() || t.flags&(TypeFlagsTypeParameter|TypeFlagsStringMapping) != 0 || t.objectFlags&(ObjectFlagsClassOrInterface|ObjectFlagsReference) != 0 {",
+            "\t\treturn t.symbol"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/compiler/program.go",
+      "changes": [
+        {
+          "line": 45,
+          "before": [
+            "\tConfig                      *tsoptions.ParsedCommandLine",
+            "\tUseSourceOfProjectReference bool"
+          ],
+          "after": [
+            "\tConfig                      *tsoptions.ParsedCommandLine",
+            "\tLanguage                    *checker.SourceLanguage",
+            "\tUseSourceOfProjectReference bool"
+          ]
+        },
+        {
+          "line": 593,
+          "before": [
+            "func (p *Program) DuplicateSourceFiles() []*DuplicateSourceFile { return p.duplicateSourceFiles }",
+            "func (p *Program) Options() *core.CompilerOptions               { return p.opts.Config.CompilerOptions() }"
+          ],
+          "after": [
+            "func (p *Program) DuplicateSourceFiles() []*DuplicateSourceFile { return p.duplicateSourceFiles }",
+            "func (p *Program) SourceLanguage() *checker.SourceLanguage { return p.opts.Language }",
+            "",
+            "func (p *Program) Options() *core.CompilerOptions               { return p.opts.Config.CompilerOptions() }"
+          ]
+        }
+      ]
+    },
+    {
+      "path": "internal/ls/autoimport/aliasresolver.go",
+      "changes": [
+        {
+          "line": 60,
+          "before": [
+            "",
+            "// Options implements checker.Program."
+          ],
+          "after": [
+            "",
+            "func (r *aliasResolver) SourceLanguage() *checker.SourceLanguage { return nil }",
+            "",
+            "// Options implements checker.Program."
+          ]
+        }
+      ]
+    }
+  ],
+  "additions": [
+    "internal/checker/source.go"
+  ]
+}

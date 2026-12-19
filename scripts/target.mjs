@@ -152,9 +152,13 @@ for (const [source, path] of [
 }
 if (subject === "compiler") {
   const assembly = join(repositoryRoot, "assembly");
-  for (const path of await listPhysicalFiles(assembly, "sdk")) {
+  const compilerFiles = [
+    ...await listPhysicalFiles(assembly, "sdk"),
+    ...await listPhysicalFiles(assembly, "language"),
+  ];
+  for (const path of compilerFiles) {
     if (installedPaths.has(path) || !path.endsWith(".ts")) {
-      throw new Error(`Invalid compiler SDK member '${path}'`);
+      throw new Error(`Invalid compiler source member '${path}'`);
     }
     installedPaths.add(path);
     await copyOwnedFile(assembly, stagedTarget, path);

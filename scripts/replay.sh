@@ -84,6 +84,10 @@ run_toolchain "$node" "$root/test/checker-keys-contract.mjs" "$root"
 run_toolchain "$node" "$root/scripts/seal-executable.mjs" \
   "$root" "$target" "$toolchain_digest" "$toolchain_root"
 run_toolchain "$node" "$root/test/checked-source-contract.mjs"
+run_toolchain "$node" "$root/test/syntax-contract.mjs"
+run_toolchain "$node" "$root/test/installed-sdk.mjs" "$root" "$toolchain_root" "$tsgo"
+run_toolchain "$node" "$root/test/sdk-input-closure.mjs" "$root" "$target" "$tsgo"
+run_toolchain "$node" "$root/test/tsonic-contract.mjs"
 run_toolchain "$node" "$root/test/command-contract.mjs"
 run_toolchain "$node" "$root/test/flow-contract.mjs"
 run_toolchain "$node" "$root/test/printing-contract.mjs" "$printer" \

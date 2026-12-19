@@ -37,7 +37,7 @@ import {
 
 export const toolchainManifestName = "toolchain-manifest.json";
 export const toolchainSelectorName = "toolchain-selector.json";
-export const toolchainSchemaVersion = 5;
+export const toolchainSchemaVersion = 6;
 
 export const selectedPackages = packageComponents;
 export const selectedBinaries = Object.freeze(
@@ -239,8 +239,9 @@ async function validateIdentity(root, identity) {
   );
   const source = identity.source;
   assertRecord(source, "TypeScript-Go source snapshot");
-  assertFields(source, ["digest", "files", "root"], "TypeScript-Go source snapshot");
-  if (source.root !== sourceSnapshotPath || !isDigest(source.digest)) {
+  assertFields(source, ["digest", "files", "pristineDigest", "root"], "TypeScript-Go source snapshot");
+  if (source.root !== sourceSnapshotPath || !isDigest(source.digest) || !isDigest(source.pristineDigest)
+    || source.digest === source.pristineDigest) {
     throw new Error("TypeScript-Go source snapshot identity is invalid");
   }
   validateFileList(source.files, "TypeScript-Go source snapshot");

@@ -4,6 +4,7 @@ import type { TypeShapeQueries } from "./type-api.js";
 import type { ResolvedSourceCallInfo } from "./call-api.js";
 export type * from "./call-api.js";
 export type * from "./type-api.js";
+export * from "./tsonic-api.js";
 import type {
   ResolvedSourceIterationInfo, ResolvedSourceCallableCompletionInfo, ResolvedSourceGeneratorInfo,
   ResolvedSourceObjectLiteralElementInfo, ResolvedSourceResourceManagementInfo, ResolvedSourceStorageInfo,
@@ -74,7 +75,7 @@ declare const category: unique symbol;
 type Reference<Kind extends string> = { readonly [category]: Kind };
 export type Node = Reference<"node">;
 declare const sourceFile: unique symbol;
-export type SourceFile = Node & { readonly [sourceFile]: true; readonly IsDeclarationFile: boolean };
+export type SourceFile = Node & { readonly [sourceFile]: true };
 export type Symbol = Reference<"symbol">;
 export type Signature = Reference<"signature">;
 export type Type = Reference<"type">;
@@ -194,22 +195,25 @@ export interface SourceFileQueries {
 }
 
 
-interface SourceLookup {
+export interface SourceLookup {
   readonly ast: AstReader;
   getSourceFile(name: string): SourceFile | undefined;
   containsSourceFile(file: Node): file is SourceFile;
-  getSourceFileQueries(file: SourceFile): SourceFileQueries;
   getModuleSpecifierText(node: Node): string | undefined;
   getCheckedModulePackage(specifier: Node): { readonly name: string; readonly version: string; readonly subpath: string } | undefined;
   resolveModuleSourceFile(specifier: Node): SourceFile | undefined;
   getProviderDocument(file: SourceFile): ProviderDocument | undefined;
 }
 
-export interface SourceProgramQueries extends SourceLookup {
+interface OrdinaryLookup extends SourceLookup {
+  getSourceFileQueries(file: SourceFile): SourceFileQueries;
+}
+
+export interface SourceProgramQueries extends OrdinaryLookup {
   getSourceFiles(): readonly SourceFile[];
 }
 
-export interface CheckedSourceProgram extends SourceLookup {
+export interface CheckedSourceProgram extends OrdinaryLookup {
   readonly sourceFiles: readonly SourceFile[];
   readonly diagnostics: readonly Diagnostic[];
   readonly extensionDiagnostics: readonly ExtensionDiagnostic[];

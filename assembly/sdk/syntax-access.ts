@@ -35,10 +35,10 @@ export type NodeScope = {
 export function syntaxQueries(options: {
   nodes: NodeScope;
   lists: SyntaxLists;
-  root(file: FileRef): PublicFile;
+  member(file: FileRef): PublicFile | undefined;
   sourceFile(file: PublicFile): FileRef;
 }): SyntaxQueries {
-  const { nodes, root, sourceFile } = options;
+  const { nodes, member, sourceFile } = options;
   const is = syntaxPredicates(nodes.require);
   const syntaxKindName = (value: number) => toHostString(kind.Kind_String(value));
   function single(get: (node: NodeRef) => NodeRef | undefined) {
@@ -81,7 +81,7 @@ export function syntaxQueries(options: {
     isTypeOnlyImportOrExportDeclaration: input => !!input && IsTypeOnlyImportOrExportDeclaration(nodes.require(input)),
     getSourceFile(node) {
       const file = node && GetSourceFileOfNode(nodes.require(node));
-      return file && root(file);
+      return file && member(file);
     },
     getPath: file => file ? toHostString(SourceFile.PathKey(sourceFile(file)).$value) : "",
     pos: node => Node.Pos(nodes.require(node)),

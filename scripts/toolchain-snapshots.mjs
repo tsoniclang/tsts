@@ -1,7 +1,8 @@
 import { spawnSync } from "node:child_process";
 import { COPYFILE_FICLONE } from "node:constants";
-import { copyFile, lstat, mkdir, readFile, readdir } from "node:fs/promises";
+import { copyFile, lstat, mkdir, readFile, readdir, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve } from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { compareCodeUnits } from "./canonical-order.mjs";
 import { verifyOfflineSourceClosure } from "./go-module-cache.mjs";
@@ -16,6 +17,7 @@ import {
   sourceSnapshotPath,
 } from "./toolchain-contract.mjs";
 import { exactGoBuildEnvironment } from "./toolchain-environment.mjs";
+import { assertFields, validateFileList } from "./toolchain-files.mjs";
 import {
   componentByKey,
   distributionPackageComponents,
@@ -107,14 +109,47 @@ export async function assembleTypeScriptGoSource({
 }) {
   const sourceRoot = join(repositoryRoot, compilerSource.root);
   const targetRoot = join(stagedRoot, sourceSnapshotPath);
-  const files = selectGoSourceFiles(
-    sourceRoot,
-    goExecutable,
-    profile,
-    buildEnvironment,
-    authorityEnvironment,
-  );
-  await copyTrackedFiles(sourceRoot, targetRoot, files);
+  const upstream = selectGoSourceFiles(sourceRoot, goExecutable, profile, buildEnvironment, false);
+  const tracked = new Set(committedRegularFiles(sourceRoot, [], true, authorityEnvironment));
+  const untracked = upstream.find(path => !tracked.has(path));
+  if (untracked !== undefined) {
+    throw new Error(`TypeScript-Go source closure '${untracked}' is not committed`);
+  }
+  await copyTrackedFiles(sourceRoot, targetRoot, upstream);
+  const pristineDigest = await digestExactFiles(targetRoot, upstream);
+  const revision = runCapture("git", ["rev-parse", "HEAD"], sourceRoot, authorityEnvironment,
+    "identify pristine compiler").trim();
+  const inputs = join(repositoryRoot, "compiler");
+  const selection = JSON.parse(await readFile(join(inputs, "selection.json"), "utf8"));
+  assertFields(selection, ["revision", "pristineDigest", "edits", "additions"], "compiler selection");
+  if (selection.revision !== revision) throw new Error("Unexpected compiler revision");
+  if (selection.pristineDigest !== pristineDigest) throw new Error("Wrong pristine compiler input");
+  const { edits, additions } = selection;
+  if (!Array.isArray(edits) || !Array.isArray(additions)) throw new Error("Invalid compiler changes");
+  const expected = ["selection.json", ...additions].sort(compareCodeUnits);
+  validateFileList(expected, "compiler inputs");
+  const committed = committedRegularFiles(repositoryRoot, ["compiler"], false, authorityEnvironment);
+  if (!isDeepStrictEqual(expected, await listRegularFiles(inputs, "compiler inputs")) ||
+      !isDeepStrictEqual(expected.map(path => "compiler/" + path), committed)) {
+    throw new Error("Unexpected compiler input inventory");
+  }
+  for (const path of additions) {
+    if (!path.endsWith(".go") || tracked.has(path)) throw new Error(`Invalid compiler addition '${path}'`);
+  }
+  for (const { path } of edits) {
+    if (!upstream.includes(path) || !path.endsWith(".go")) throw new Error(`'${path}' not a selected Go source`);
+  }
+  validateFileList(edits.map(edit => edit.path), "compiler edits");
+  for (const edit of edits) {
+    assertFields(edit, ["path", "changes"], "compiler edit");
+    await applyCompilerChanges(join(targetRoot, edit.path), edit.changes);
+  }
+  await copyTrackedFiles(inputs, targetRoot, additions);
+  const files = selectGoSourceFiles(targetRoot, goExecutable, profile, buildEnvironment, true);
+  if (!isDeepStrictEqual(files, [...upstream, ...additions].sort(compareCodeUnits)) ||
+      !isDeepStrictEqual(files, await listRegularFiles(targetRoot, "effective compiler"))) {
+    throw new Error("Unexpected effective compiler closure");
+  }
   await verifyOfflineSourceClosure({
     sourceRoot: targetRoot,
     goExecutable,
@@ -125,8 +160,31 @@ export async function assembleTypeScriptGoSource({
   return Object.freeze({
     root: sourceSnapshotPath,
     files: Object.freeze(files),
+    pristineDigest,
     digest: await digestExactFiles(targetRoot, files),
   });
+}
+
+async function applyCompilerChanges(path, changes) {
+  const source = (await readFile(path, "utf8")).split("\n");
+  const output = [];
+  let cursor = 0;
+  if (!Array.isArray(changes) || changes.length === 0) throw new Error(`Missing compiler changes in '${path}'`);
+  for (const change of changes) {
+    assertFields(change, ["line", "before", "after"], "compiler change");
+    const { line, before, after } = change;
+    const start = line - 1;
+    if (!Number.isSafeInteger(line) || start < cursor || start >= source.length ||
+        !Array.isArray(before) || before.length === 0 || !Array.isArray(after) ||
+        ![...before, ...after].every(text => typeof text === "string" && !text.includes("\n")) ||
+        !isDeepStrictEqual(before, source.slice(start, start + before.length)) ||
+        isDeepStrictEqual(before, after)) {
+      throw new Error(`Invalid compiler preimage at '${path}:${line}'`);
+    }
+    output.push(...source.slice(cursor, start), ...after);
+    cursor = start + before.length;
+  }
+  await writeFile(path, output.concat(source.slice(cursor)).join("\n"));
 }
 
 function selectGoSourceFiles(
@@ -134,16 +192,15 @@ function selectGoSourceFiles(
   goExecutable,
   profile,
   buildEnvironment,
-  authorityEnvironment,
+  typecheck,
 ) {
   const output = runCapture(
     goExecutable,
-    ["list", "-deps", ...tagArguments(profile), "-json", compilerSource.command],
+    ["list", "-deps", ...(typecheck ? ["-export"] : []), ...tagArguments(profile), "-json", compilerSource.command],
     sourceRoot,
     exactGoBuildEnvironment(buildEnvironment, profile),
     "select TypeScript-Go source closure",
   );
-  const tracked = new Set(committedRegularFiles(sourceRoot, [], true, authorityEnvironment));
   const files = new Set(["go.mod", "go.sum"]);
   const fields = [
     "GoFiles", "CgoFiles", "CFiles", "CXXFiles", "MFiles", "HFiles", "FFiles",
@@ -166,12 +223,7 @@ function selectGoSourceFiles(
       }
     }
   }
-  const selected = [...files].sort(compareCodeUnits);
-  const untracked = selected.find((path) => !tracked.has(path));
-  if (untracked !== undefined) {
-    throw new Error(`TypeScript-Go source closure '${untracked}' is not committed`);
-  }
-  return selected;
+  return [...files].sort(compareCodeUnits);
 }
 
 function committedRegularFiles(repositoryRoot, paths, allowGitlinks, environment) {

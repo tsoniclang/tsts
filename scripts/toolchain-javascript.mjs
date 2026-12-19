@@ -8,12 +8,7 @@ const installRoots = [
   "tools/tsonic-typescript",
 ];
 
-export async function verifyBootstrapSdk(repositoryRoot) {
-  const pin = JSON.parse(await readFile(join(repositoryRoot, "bootstrap-sdk.json"), "utf8"));
-  const root = join(repositoryRoot, componentByKey.get("tsts").source);
-  if (!/^[a-f0-9]{40}$/u.test(pin.revision) || !(await lstat(root)).isDirectory()) {
-    throw new Error("Invalid TSTS bootstrap SDK selection");
-  }
+export async function sdkMembers(root) {
   const files = [];
   for (const path of await readdir(root, { recursive: true })) {
     if (path === "dist" && (await lstat(join(root, path))).isDirectory()) continue;
@@ -22,8 +17,19 @@ export async function verifyBootstrapSdk(repositoryRoot) {
     }
     files.push(path);
   }
-  if (!files.includes("dist/index.js") || !files.includes("dist/api.d.ts") || !files.includes("package.json")
-      || await digestExactFiles(root, files.sort()) !== pin.packageDigest) {
+  if (!files.includes("dist/index.js") || !files.includes("dist/api.d.ts") || !files.includes("package.json")) {
+    throw new Error("Incomplete bootstrap SDK package");
+  }
+  return files.sort();
+}
+
+export async function verifyBootstrapSdk(repositoryRoot) {
+  const pin = JSON.parse(await readFile(join(repositoryRoot, "bootstrap-sdk.json"), "utf8"));
+  const root = join(repositoryRoot, componentByKey.get("tsts").source);
+  if (!/^[a-f0-9]{40}$/u.test(pin.revision) || !(await lstat(root)).isDirectory()) {
+    throw new Error("Invalid TSTS bootstrap SDK selection");
+  }
+  if (await digestExactFiles(root, await sdkMembers(root)) !== pin.packageDigest) {
     throw new Error("Bootstrap SDK package differs from the pinned build of " + pin.revision);
   }
   const printer = await digestExactFiles(join(repositoryRoot, compilerSource.repository), [

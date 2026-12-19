@@ -219,6 +219,7 @@ export function checkerQueries(checker: { value: Checker }, nodes: ReturnType<ty
   };
   return {
     queries: Object.freeze(queries),
+    owners,
     typeShape,
     owns: (reference: object) => nodes.owns(reference) || symbols.owns(reference)
       || signatures.owns(reference) || types.owns(reference),

@@ -2,7 +2,7 @@
   "modules": [
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/binder",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -49,7 +49,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/execute/build",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -96,7 +96,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -161,7 +161,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -254,7 +254,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/core",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -318,7 +318,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/internal",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -366,7 +366,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -403,7 +403,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/checker",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -459,7 +459,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/vfs/osvfs",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -507,7 +507,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -551,7 +551,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/scanner",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -595,7 +595,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/compiler",
         "modulePath": "github.com/microsoft/TypeScript/tsc",
@@ -639,7 +639,7 @@
     },
     {
       "schemaVersion": 6,
-      "sourceProgramDigest": "ff8fc589021cefc1c4e5f74378b769a710613fc735b8474e3044f9f5371849c6",
+      "sourceProgramDigest": "bf2fa24e75a87d9142ab2b60bea9969e2b01fba7b90458b81e8d563be3b66ca5",
       "package": {
         "importPath": "github.com/microsoft/TypeScript/tsc/internal/ast",
         "modulePath": "github.com/microsoft/TypeScript/tsc",

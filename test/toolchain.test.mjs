@@ -102,7 +102,10 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     await readFile(join(fixture.repositoryRoot, "tools/tsts/dist/index.js"), "utf8"),
     await readFile(join(first.packages.tsts.root, "dist/index.js"), "utf8"),
   );
-  assert.equal(first.manifest.schemaVersion, 5);
+  assert.equal(first.manifest.schemaVersion, 6);
+  const original = join(fixture.repositoryRoot, "vendor/typescript-go/tsc/cmd/tsc/main.go");
+  assert.equal(await readFile(original, "utf8"), "package main\n\nfunc main() {}\n");
+  assert.notEqual(first.manifest.source.digest, first.manifest.source.pristineDigest);
   assert.equal(Object.hasOwn(first.manifest, "hostPlatform"), false);
   assert.deepEqual(
     first.manifest.goModules.modules.map(({ path, version }) => `${path}@${version}`),
@@ -181,7 +184,7 @@ test("canonical build is deterministic, fresh, closed, and fully owned", async (
     ),
     /:A/u,
   );
-  assert.match(await readFile(join(first.sourceRoot, "cmd", "tsc", "main.go"), "utf8"), /func main\(\) \{\}/u);
+  assert.match(await readFile(join(first.sourceRoot, "cmd", "tsc", "main.go"), "utf8"), /func main\(\) \{ println\(42\) \}/u);
   assert.deepEqual(
     await readdir(join(fixture.repositoryRoot, ".temp", "toolchain-builds")),
     [],

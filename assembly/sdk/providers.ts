@@ -180,6 +180,42 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
     return path;
   }
 
+  function resolve(specifier: string, context: ProviderModuleContext) {
+    try {
+      if (specifier.startsWith("tsts-provider://")) throw new Error("Private provider path is not an import");
+      const registration = select(specifier, context);
+      if (registration === undefined) return undefined;
+      if (registration) {
+        const path = materialize(registration, specifier, context);
+        if (path) {
+          const record = documents.get(project.pathKey(path));
+          if (!record) throw new Error("Missing source provider document");
+          return { path, identity: record };
+        }
+      }
+    } catch (error) {
+      fail(9000012, "Source provider for " + specifier + ": " + String(error));
+    }
+    return null;
+  }
+
+  return {
+    register,
+    metadata: (document: ProviderDocument) => metadata.get(document),
+    document: (path: RootedFilePath) => documents.get(project.pathKey(path)),
+    resolver: () => providers.size || prefixes.length ? sourceResolver(project, resolve) : undefined,
+  };
+}
+
+interface SelectedDocument {
+  readonly path: RootedFilePath;
+  readonly identity: Pick<ProviderModuleResolution, "packageName" | "packageVersion" | "providerModuleId">;
+}
+
+export function sourceResolver(
+  project: ReturnType<typeof workspace>,
+  select: (specifier: string, context: ProviderModuleContext) => SelectedDocument | null | undefined,
+) {
   class SourceResolver extends Resolver {
     private resolveProvider(name: Parameters<Resolver["ResolveModuleName"]>[0], containing: string | undefined,
       mode: Parameters<Resolver["ResolveModuleName"]>[2]): ReturnType<Resolver["ResolveModuleName"]> | undefined {
@@ -188,35 +224,25 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
         ...(containing === undefined ? {} : { containingFile: containing }),
         resolutionMode: mode === ModuleKindNone ? "none" : mode === ModuleKindCommonJS ? "require" : "import",
       });
-      try {
-        if (specifier.startsWith("tsts-provider://")) throw new Error("Private provider path is not an import");
-        const registration = select(specifier, context);
-        if (registration === undefined) return undefined;
-        if (registration) {
-          const path = materialize(registration, specifier, context);
-          if (path) {
-            const record = documents.get(project.pathKey(path));
-            if (!record) throw new Error("Missing source provider document");
-            const resolved = ResolvedModule.$zero();
-            resolved.ResolvedFileName = path;
-            resolved.ResolvedPath = CaseSensitivity_PathKey(project.sensitivity, path.AsPath());
-            resolved.Extension = fromHostString(".d.ts");
-            resolved.IsExternalLibraryImport = true;
-            resolved.IsCustomResolution = true;
-            if (record.packageName) {
-              const pkg = PackageId.$zero();
-              pkg.Name = fromHostString(record.packageName);
-              pkg.Version = fromHostString(record.packageVersion ?? "");
-              pkg.SubModuleName = fromHostString(record.providerModuleId);
-              resolved.PackageId = pkg;
-            }
-            return [propertyLocation({ resolved }, "resolved"), RuntimeSlice.nil(), undefined];
-          }
+      const document = select(specifier, context);
+      if (document === undefined) return undefined;
+      const resolved = ResolvedModule.$zero();
+      if (document !== null) {
+        const { path, identity } = document;
+        resolved.ResolvedFileName = path;
+        resolved.ResolvedPath = CaseSensitivity_PathKey(project.sensitivity, path.AsPath());
+        resolved.Extension = fromHostString(".d.ts");
+        resolved.IsExternalLibraryImport = true;
+        resolved.IsCustomResolution = true;
+        if (identity.packageName) {
+          const pkg = PackageId.$zero();
+          pkg.Name = fromHostString(identity.packageName);
+          pkg.Version = fromHostString(identity.packageVersion ?? "");
+          pkg.SubModuleName = fromHostString(identity.providerModuleId);
+          resolved.PackageId = pkg;
         }
-      } catch (error) {
-        fail(9000012, "Source provider for " + specifier + ": " + String(error));
       }
-      return [propertyLocation({ resolved: ResolvedModule.$zero() }, "resolved"), RuntimeSlice.nil(), undefined];
+      return [propertyLocation({ resolved }, "resolved"), RuntimeSlice.nil(), undefined];
     }
 
     override ResolveModuleName(...args: Parameters<Resolver["ResolveModuleName"]>) {
@@ -227,10 +253,5 @@ export function providerRegistry(project: ReturnType<typeof workspace>, fail: (c
     }
   }
 
-  return {
-    register,
-    metadata: (document: ProviderDocument) => metadata.get(document),
-    document: (path: RootedFilePath) => documents.get(project.pathKey(path)),
-    resolver: () => providers.size || prefixes.length ? (options: ResolverOptions) => new SourceResolver(NewResolver(options)) : undefined,
-  };
+  return (options: ResolverOptions) => new SourceResolver(NewResolver(options));
 }

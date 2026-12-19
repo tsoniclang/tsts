@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStability": {
-    "inputDigest": "06c4e2cb7728818edfede28dbb1adaa032df337fb2eeaf4ade2b426af03b509d",
+    "inputDigest": "b35bd168ee50deaf91b25896916528c560743f46158986f25e4dfdb2b82f138c",
     "staticCalls": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
@@ -41,7 +41,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/checker.ts",
         "owner": "Checker",
-        "calls": 10103
+        "calls": 10116
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/relater.ts",
@@ -51,7 +51,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/checker/types.ts",
         "owner": "Type",
-        "calls": 1149
+        "calls": 1189
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/parser/parser.ts",
@@ -142,7 +142,7 @@
   "acceptance": {
     "compiler": {
       "pointerKeyMapCount": 74,
-      "dominatingNilCheckEliminationCount": 10676,
+      "dominatingNilCheckEliminationCount": 10678,
       "sourcePrimitiveTypeReferenceCount": 13631,
       "sourcePrimitiveImportBindingCount": 93,
       "representationTransportCallCount": 347

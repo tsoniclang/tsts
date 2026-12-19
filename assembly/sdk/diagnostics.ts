@@ -12,11 +12,11 @@ import { Diagnostic } from "../modules/github.com/microsoft/!type!script/tsc/int
 import { SourceFile } from "../modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.js";
 import type { Diagnostic as Issue } from "./api.js";
 import { collect } from "./references.js";
-import type { syntaxReader } from "./syntax.js";
+import { fileNode, type syntaxReader } from "./syntax.js";
 
 const diagnostics = new WeakMap<Issue, Location<Diagnostic>>();
 
-export function publishDiagnostic({ position, root }: ReturnType<typeof syntaxReader>) {
+export function publishDiagnostic({ position, nodes }: ReturnType<typeof syntaxReader>) {
   return function publish(issue: Location<Diagnostic>): Issue {
     const file = Diagnostic.File(issue);
     const pos = Diagnostic.Pos(issue);
@@ -26,7 +26,7 @@ export function publishDiagnostic({ position, root }: ReturnType<typeof syntaxRe
       message: toHostString(Diagnostic.String(issue)),
       chain: Object.freeze(collect(Diagnostic.MessageChain(issue)).map(publish)),
       related: Object.freeze(collect(Diagnostic.RelatedInformation(issue)).map(publish)),
-      file: file && root(file),
+      file: file && nodes.publish(fileNode(file)),
       fileName: file && toHostString(SourceFile.FileName(file).AsString()),
       loc: Object.freeze(file ? { pos: position(file, pos), end: position(file, end) } : { pos, end }),
     });

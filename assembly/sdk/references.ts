@@ -1,8 +1,13 @@
 import type { RuntimeSlice } from "@gotots/runtime/slice.js";
 
+export interface ReferenceParent<Internal> {
+  readonly lookup: (reference: object) => Internal | undefined;
+  readonly pool: WeakMap<object, object>;
+}
+
 export function scope<Internal extends { value: object }, Public extends object>(
   description: string, identity: (location: Internal) => object = location => location.value,
-  input?: { readonly lookup: (reference: object) => Internal | undefined },
+  input?: ReferenceParent<Internal>, pool = input?.pool ?? new WeakMap<object, object>(),
 ) {
   const issued = new WeakMap<object, Internal>();
   function lookup(reference: object): Internal | undefined {
@@ -11,8 +16,18 @@ export function scope<Internal extends { value: object }, Public extends object>
   function owns(reference: object): reference is Public {
     return lookup(reference) !== undefined;
   }
+  function published(location: Internal): Public | undefined {
+    const reference = pool.get(identity(location));
+    return reference && owns(reference) ? reference : undefined;
+  }
   function publish(location: Internal): Public {
-    const reference = identity(location);
+    const key = identity(location);
+    let reference = pool.get(key);
+    if (!reference) {
+      reference = Object.freeze({});
+      pool.set(key, reference);
+    }
+    if (owns(reference)) return reference;
     issued.set(reference, location);
     if (!owns(reference)) throw new Error("Failed to register compiler reference");
     return reference;
@@ -22,7 +37,7 @@ export function scope<Internal extends { value: object }, Public extends object>
     if (!location) throw new TypeError("Expected an exact " + description + " from this program");
     return location;
   }
-  return { publish, require, owns, lookup };
+  return { publish, published, require, owns, lookup, pool };
 }
 
 export function collect<Value>(list: RuntimeSlice<Value | undefined>): Value[] {

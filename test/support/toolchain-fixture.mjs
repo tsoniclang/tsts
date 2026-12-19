@@ -97,6 +97,17 @@ export async function createToolchainFixture(prefix, selection = {}) {
   commit(vendorRoot, "fixture selection A");
   const vendorGitlink = runGit(vendorRoot, ["rev-parse", "HEAD"]);
   selectGitlink(repositoryRoot, "vendor/typescript-go", vendorGitlink);
+  await mkdir(join(repositoryRoot, "compiler"));
+  await writeFile(join(repositoryRoot, "compiler/selection.json"), JSON.stringify({
+    revision: vendorGitlink,
+    pristineDigest: await digestExactFiles(join(vendorRoot, "tsc"), ["cmd/tsc/main.go", "go.mod", "go.sum"]),
+    edits: [{
+      path: "cmd/tsc/main.go",
+      changes: [{ line: 3, before: ["func main() {}"], after: ["func main() { println(42) }"] }],
+    }],
+    additions: [],
+  }));
+  runGit(repositoryRoot, ["add", "compiler"]);
   await createGoToTsPin(repositoryRoot, vendorGitlink);
   for (const path of selectedSubmodules.filter((entry) => entry !== "vendor/typescript-go")) {
     const root = join(repositoryRoot, path);
