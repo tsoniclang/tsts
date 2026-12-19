@@ -40,6 +40,40 @@ on). This is not spelling recognition: an unrelated local alias with the same
 name remains unchanged, and the selected marker import must be absent from the
 strictly checked target output.
 
+## Checked source
+
+After `bash scripts/check.sh`, the package root exports `checkProject` from
+`dist/index.js`. It runs the generated compiler in process against the supplied
+files, compiler options or configuration, and library selection. The CLI and SDK
+are built from the same generated modules. Importing the SDK does not run the
+CLI. Use the returned program's queries with that program's own nodes, symbols
+and types; source ranges are UTF-16 offsets into the original JavaScript text.
+
+Pass source analyzers in `extensions`. Their typed fact keys, diagnostics and
+queries refer to the same checked program. `createSourceSemanticsExtension`
+associates primitive and marker declarations with resolved exports. A matching
+function signature alone is not a registration. On a name with both a type
+and a value role, read `sourceMarkerFactKey` at the selected occurrence.
+See `test/semantics-contract.mjs` for physical packages, aliases and re-exports.
+
+Use the file's `typeShape` and `checker` for type and operation queries.
+`getResolvedCallInfo` keeps authored arguments separate from effective spread
+bindings and instantiated formals. The call, property and element queries take
+an optional admission callback: with it the answer distinguishes completion,
+unavailability and the caller's exact refusal. Use the checked selection rather
+than resolving a call a second time. See `test/operations-contract.mjs` for
+pointer, field, attribute, value and argument facts.
+
+An extension can register a complete declaration provider during initialization.
+Resolve modules through the compiler, obtain the selected provider document
+with `getProviderDocument(file)` and read `providerVirtualDeclarationFactKey`
+on the checked export symbol. See `test/providers-contract.mjs`.
+
+`createTargetAst` transforms and encodes syntax from that program for the
+pinned printer. Generated nodes belong to the transformation, not the source
+checker. See `test/printing-contract.mjs`. The build still requires its pinned
+bootstrap inputs.
+
 ## Build
 
 Select the bootstrap inputs explicitly before building. The compiler source
@@ -65,8 +99,17 @@ wrapper from a previously sealed toolchain. Go installation, Node installation,
 and the supplied module cache are inputs; assembly snapshots and seals them
 without changing the installed tools.
 
+To compile the generated sources, install the stage-zero SDK from the TSTS
+revision in `bootstrap-sdk.json` into the empty, ignored `tools/tsts`
+directory. This is a generated TSTS package, not a checkout, a global npm
+installation or this build's output. Keep this input available when cleaning
+build products. The build checks its exact package bytes and the selected
+Microsoft printer inputs; a different SDK with the same version is rejected.
+
 ```sh
 git submodule update --init --recursive
+mkdir -p tools/tsts
+cp -R /path/to/stage-zero-tsts/{package.json,dist} tools/tsts/
 npm ci
 npm run build
 ```
@@ -83,6 +126,10 @@ Generate and certify the compiler with:
 ```sh
 npm run generate
 ```
+
+The full compiler self-build requires 28 GiB available at startup of the
+product phase. That phase runs with a 24 GiB process-group limit and no
+swap. The other guarded phases use 12 GiB each, serially.
 
 The resulting product is visible locally at:
 

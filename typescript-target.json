@@ -11,7 +11,7 @@
     "representationProjections": "closed-direct"
   },
   "compilerStability": {
-    "inputDigest": "bb9c254d5373de5107d1e470da2c4e748fa79e04455e2df9145a7bc554c6384a",
+    "inputDigest": "06c4e2cb7728818edfede28dbb1adaa032df337fb2eeaf4ade2b426af03b509d",
     "staticCalls": [
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
@@ -21,7 +21,7 @@
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast.ts",
         "owner": "SourceFile",
-        "calls": 1575
+        "calls": 1576
       },
       {
         "document": "modules/github.com/microsoft/!type!script/tsc/internal/ast/ast_generated.ts",

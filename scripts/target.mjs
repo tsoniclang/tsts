@@ -8,6 +8,7 @@ import {
 import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 
 import { compareCodeUnits } from "./canonical-order.mjs";
+import { writeSdkSyntax } from "./sdk-syntax.mjs";
 import { replaceDirectory } from "./directory-transaction.mjs";
 import { verifyOptimizationAcceptance } from "./optimization-acceptance.mjs";
 import { removeSuccessfulScratchTree } from "./scratch-lifecycle.mjs";
@@ -41,7 +42,7 @@ const sourceWorkspace = join(runRoot, "source");
 const stagedTarget = join(runRoot, "target");
 const toolchain = await openToolchainArguments(repositoryRoot, toolchainArguments);
 activateToolchainEnvironment(toolchain);
-const { compileProject } = await importPackage("host");
+const { compileProject } = await importPackage("driver");
 const { createTargetRegistry } = await importPackage("target-api");
 const { createTypeScriptTargetPack } = await importPackage("target-typescript");
 const { createGoAbiCapability } = await importPackage("goAbi");
@@ -148,6 +149,17 @@ for (const [source, path] of [
   }
   installedPaths.add(path);
   await copyFile(source, join(stagedTarget, path));
+}
+if (subject === "compiler") {
+  const assembly = join(repositoryRoot, "assembly");
+  for (const path of await listPhysicalFiles(assembly, "sdk")) {
+    if (installedPaths.has(path) || !path.endsWith(".ts")) {
+      throw new Error(`Invalid compiler SDK member '${path}'`);
+    }
+    installedPaths.add(path);
+    await copyOwnedFile(assembly, stagedTarget, path);
+  }
+  for (const path of await writeSdkSyntax(repositoryRoot, stagedTarget)) installedPaths.add(path);
 }
 await installGeneratedGoRuntime(toolchain, join(stagedTarget, "runtime"), stagedTarget);
 await installTypeScriptRuntime(toolchain, stagedTarget);

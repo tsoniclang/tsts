@@ -1,4 +1,5 @@
 import { spawnSync } from "node:child_process";
+import { digestExactFiles } from "../../scripts/package-artifact.mjs";
 import { COPYFILE_FICLONE } from "node:constants";
 import { createHash } from "node:crypto";
 import {
@@ -25,9 +26,7 @@ const tsgoGoModSum = `h1:${createHash("sha256").update("typescript-go go.mod").d
 
 export const selectedSubmodules = Object.freeze([
   "tools/gotots",
-  "tools/tsonic",
   "tools/tsonic-typescript",
-  "tools/tsts-legacy",
   "tools/typescript-runtime",
   "vendor/typescript-go",
 ]);
@@ -36,33 +35,33 @@ const selectedPackages = [
   ["tools/gotots/abi", "@gotots/abi"],
   ["tools/gotots/gostdlib", "@gotots/gostdlib"],
   ["tools/gotots/externals", "@gotots/externals"],
-  ["tools/tsonic/packages/host", "@tsonic/host"],
-  ["tools/tsonic/packages/source-core", "@tsonic/source-core"],
-  ["tools/tsonic/packages/target-api", "@tsonic/target-api"],
+  ["tools/tsonic-typescript/packages/driver", "@tsonic/target-driver"],
+  ["tools/tsonic-typescript/packages/source-core", "@tsonic/source-core"],
+  ["tools/tsonic-typescript/packages/target-api", "@tsonic/target-api"],
   ["tools/tsonic-typescript", "@tsonic/target-typescript"],
-  ["tools/tsts-legacy/packages/tsts", "@tsonic/tsts"],
+  ["tools/tsts", "@tsoniclang/tsts"],
   ["tools/typescript-runtime", "@tsonic/typescript-runtime"],
 ];
 
 const packageDependencies = new Map([
   ["@gotots/abi", { peerDependencies: {
-    "@tsonic/source-core": "0.0.0", "@tsonic/target-api": "0.0.0", "@tsonic/tsts": "0.1.1",
+    "@tsonic/source-core": "0.0.0", "@tsonic/target-api": "0.0.0", "@tsoniclang/tsts": "0.0.0",
   } }],
   ["@gotots/gostdlib", { peerDependencies: { "@gotots/runtime": "0.0.0" } }],
   ["@gotots/externals", { peerDependencies: { "@gotots/gostdlib": "0.0.0" } }],
-  ["@tsonic/host", { dependencies: {
+  ["@tsonic/target-driver", { dependencies: {
     "@tsonic/source-core": "0.0.0",
     "@tsonic/target-api": "0.0.0",
-    "@tsonic/tsts": "0.1.1",
+    "@tsoniclang/tsts": "0.0.0",
   } }],
-  ["@tsonic/source-core", { dependencies: { "@tsonic/target-api": "0.0.0", "@tsonic/tsts": "0.1.1" } }],
-  ["@tsonic/target-api", { dependencies: { "@tsonic/tsts": "0.1.1" } }],
+  ["@tsonic/source-core", { dependencies: { "@tsonic/target-api": "0.0.0", "@tsoniclang/tsts": "0.0.0" } }],
+  ["@tsonic/target-api", { dependencies: { "@tsoniclang/tsts": "0.0.0" } }],
   ["@tsonic/target-typescript", {
     dependencies: { "@tsonic/typescript-runtime": "0.0.1" },
     peerDependencies: {
       "@tsonic/source-core": "0.0.0",
       "@tsonic/target-api": "0.0.0",
-      "@tsonic/tsts": "0.1.1",
+      "@tsoniclang/tsts": "0.0.0",
     },
   }],
 ]);
@@ -73,7 +72,7 @@ export async function createToolchainFixture(prefix, selection = {}) {
   runGit(repositoryRoot, ["init", "--quiet"]);
   await writeFile(
     join(repositoryRoot, ".gitignore"),
-    ".temp/\nnode_modules/\n",
+    ".temp/\nnode_modules/\n/tools/tsts/\n",
     "utf8",
   );
   await writeFile(join(repositoryRoot, "AGENTS.md"), "fixture authority\n", "utf8");
@@ -105,7 +104,7 @@ export async function createToolchainFixture(prefix, selection = {}) {
     commit(root, "fixture selection A");
     selectGitlink(repositoryRoot, path, runGit(root, ["rev-parse", "HEAD"]));
   }
-  runGit(repositoryRoot, ["add", ".gitignore", "AGENTS.md", "CLAUDE.md", "gotots.json"]);
+  runGit(repositoryRoot, ["add", "bootstrap-sdk.json", ".gitignore", "AGENTS.md", "CLAUDE.md", "gotots.json"]);
   commit(repositoryRoot, "fixture superproject A");
 
   const bootstrapNode = join(repositoryRoot, ".temp", "bootstrap-node", "bin", "node");
@@ -228,25 +227,23 @@ async function createSubmodule(repositoryRoot, path) {
 async function createPackage(root, name) {
   await mkdir(root, { recursive: true });
   const provider = name.startsWith("@gotots/");
-  const main = name === "@tsonic/tsts" ? "./dist/src/index.js" :
-    ["@tsonic/source-core", "@tsonic/target-api"].includes(name)
+  const main = ["@tsonic/source-core", "@tsonic/target-api"].includes(name)
       ? "./dist/public/index.js"
       : "./dist/index.js";
   await writeFile(join(root, "package.json"), `${JSON.stringify({
     name,
-    version: name === "@tsonic/tsts" ? "0.1.1" : name === "@tsonic/typescript-runtime" ? "0.0.1" : "0.0.0",
+    version: name === "@tsonic/typescript-runtime" ? "0.0.1" : "0.0.0",
     type: "module",
     main,
     files: provider ? ["dist", "contract", "tsconfig.json", "README.md"] : ["dist"],
     ...(packageDependencies.get(name) ?? {}),
   }, undefined, 2)}\n`, "utf8");
-  await writeFile(join(root, "tsconfig.json"), "{}\n", "utf8");
-  if (name === "@tsonic/tsts") {
-    await mkdir(join(root, "tools", "package"), { recursive: true });
-    await writeFile(join(root, "tools", "package", "copy-bundled-libraries.mjs"), `
-      import { readFileSync } from "node:fs";
-      readFileSync(new URL("../../dist/src/index.js", import.meta.url));
-    `);
+  if (name === "@tsoniclang/tsts") {
+    await mkdir(join(root, "dist"));
+    await writeFile(join(root, "dist/index.js"), 'export const identity = "@tsoniclang/tsts:A";\n');
+    await writeFile(join(root, "dist/api.d.ts"), "export declare const identity: string;\n");
+  } else {
+    await writeFile(join(root, "tsconfig.json"), "{}\n", "utf8");
   }
 }
 
@@ -269,18 +266,22 @@ async function createDistributionInputs(repositoryRoot) {
   })}\n`, "utf8");
   await writeFile(join(runtime, "array.ts"), "export const array = 1;\n", "utf8");
   await writeFile(join(runtime, "tsconfig.json"), "{}\n", "utf8");
-  for (const [input, source] of [
-    ["print/ast.json", "tools/scripts/tsc/ast.json"],
-    ["protocol.ts", "packages/typescript/src/api/node/protocol.ts"],
-    ["nodeflags.go", "tsc/internal/ast/nodeflags.go"],
-  ]) {
-    const wire = join(repositoryRoot, "tools/tsts-legacy/packages/tsts/schema/tsgo", input);
-    const upstream = join(repositoryRoot, "vendor/typescript-go", source);
-    for (const path of [wire, upstream]) {
-      await mkdir(dirname(path), { recursive: true });
-      await writeFile(path, source);
-    }
+  const printer = [
+    "tools/scripts/tsc/ast.json",
+    "packages/typescript/src/api/node/protocol.ts",
+    "tsc/internal/ast/nodeflags.go",
+  ];
+  const upstream = join(repositoryRoot, "vendor/typescript-go");
+  for (const source of printer) {
+    const path = join(upstream, source);
+    await mkdir(dirname(path), { recursive: true });
+    await writeFile(path, source);
   }
+  await writeFile(join(repositoryRoot, "bootstrap-sdk.json"), JSON.stringify({
+    revision: "a".repeat(40),
+    packageDigest: await digestExactFiles(join(repositoryRoot, "tools/tsts"), ["dist/api.d.ts", "dist/index.js", "package.json"]),
+    printerDigest: await digestExactFiles(upstream, printer),
+  }));
   const vendor = join(repositoryRoot, "vendor", "typescript-go", "tsc");
   await mkdir(join(vendor, "cmd", "tsc"), { recursive: true });
   await writeFile(join(vendor, "cmd", "tsc", "main.go"), "package main\n\nfunc main() {}\n", "utf8");

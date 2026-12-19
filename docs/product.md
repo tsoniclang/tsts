@@ -15,15 +15,85 @@ The toolchain identity hashes every committed superproject entry and joins the
 selected submodule gitlinks. No generated-output exception or recursively
 self-authored committed snapshot participates in that identity.
 
+## In-process checking
+
+The package entry and CLI share the generated compiler, not a checker
+protocol or a separate parser. Build both from one checked target tree.
+Select exactly one of root files with options, a configuration file or
+command-line arguments in an explicit filesystem. Library selection binds logical names
+to actual files before root and reference tasks load. It never authorizes
+fallback to another file. The filesystem choice for direct bundled reads
+is independent. Canonical library order uses the logical name, not the
+basename of the captured file.
+
+Check with one compiler instance per request. Publish only references
+issued by that check. Look up a known member on another type with its
+original symbol: a unique-symbol key contains compiler bytes that cannot
+round-trip through display text. Source-level property names use strings.
+Use the checked symbol at the actual syntax location. A value-only lookup
+on an arbitrary identifier can incorrectly turn a label or a type reference
+into a value use. For a shorthand property the storage of the name is the
+referenced value; the property itself retains its distinct declaration.
+For a namespace member re-exported under another name, keep the export
+specifier as its source and the resolved declaration as its selection.
+Calls, ordinary reads and literal-key reads use the same symbol decision.
+An ordinary variable storing a function does not become an export alias.
+
+Report authored positions in UTF-16 units. Run
+synchronous extension initialization before resolution and source analysis
+after successful type checking. Required
+dependencies grant fact reads; ordering constraints alone do not. One
+extension owns a key and may compute a missing fact once per subject.
+Close registration and writing when their callbacks return. Do not publish
+partial facts after an extension error. Identify source markers by the
+selected package, export and alias target, never by structural type.
+
+Complete declaration providers register during initialization. The program
+resolver asks for ownership at the actual containing path and resolution
+mode. Unowned imports retain normal TypeScript resolution. Conflicts,
+rejections, inconsistent identities and collisions with captured files
+must not fall through to physical imports. Validate and snapshot the
+selected declaration graph before rendering. Bound both the input graph
+and its expansion; a small shared graph need not imply small output. Load
+the declaration through the same filesystem and bind the emitted export
+identities to actual checked declarations before notifying the registrar.
+Neither a file under a similar name nor a value of identical type is a
+provider receipt.
+
+Projects select explicit roots, a configuration file or a command line
+against the same captured filesystem. Use the generated command parser,
+options and library reference graph. A required provider prefix is a
+resolution constraint, not a request to retry a physical lookup. A failed
+check or failed extension transaction cannot expose partial facts.
+Report original compiler diagnostics at UTF-16 positions. Module and
+declaration transpilation use the compiler's single-file emitters.
+
+Binding and use facts retain the actual checked module and export symbol.
+Exported markers describe uses by a consumer, not the provider's internal
+references to its own declarations. Expose both the selected operation and
+its operand occurrence, and distinguish a first-class marker value from
+the operation that a direct invocation selects. Cache expression types by
+exact node within a checked program: a second query on an object literal
+must preserve the first type's identity, but equal literals must not coalesce.
+
+Match each provider's member and signature rows to the actual declarations
+in the emitted, checked order, including overloads, function types and
+parameter passing modes. Only the selected signature authorizes the call.
+Contextual object members, normal completion, generator yields, iteration,
+symbol selection and disposal come from the checking program. Transform
+only through the exact reader of a successful program; the output reader
+and printer share the transformation's original-file association. An output
+reader also admits its checked inputs, never the reverse. A
+copied reader or a synthetic output node grants no checker access.
+
 ## Pinned Inputs
 
 The gitlinks are authoritative:
 
 - `vendor/typescript-go`: Microsoft TypeScript repository, with the selected Go module under `tsc/`;
-- `tools/gotots`: selected GoToTS compiler and provider distribution.
-- `tools/tsonic`: selected semantic host and shared source-core contracts;
-- `tools/tsts-legacy`: source of the checker and the output encoder;
-- `tools/tsonic-typescript`: selected TypeScript target;
+- `tools/gotots`: selected GoToTS compiler and provider distribution;
+- `tools/tsonic-typescript`: selected TypeScript target, project driver,
+  source extension and target API;
 - `tools/typescript-runtime`: selected ordinary TypeScript runtime.
 
 A pin changes only with differential product evidence.
@@ -68,16 +138,19 @@ generated `program.ts` is empty without manufacturing imports, duplicating the
 runtime package, or dropping unreferenced package modules.
 
 Build tools are assembled from each pinned package's `npm pack` surface into
-one isolated module graph. That graph contains exactly one `@tsonic/tsts`
-package, built from `tools/tsts-legacy/packages/tsts`, including its checker,
-target-AST contract and bundled libraries. The output encoder's schema,
+one isolated module graph. That graph contains exactly one `@tsoniclang/tsts`
+package, a previously built generated SDK selected by `bootstrap-sdk.json`.
+Its package manifest, runtime and declaration files are authenticated before
+use and again in the assembled graph. The seed is an input, never the output
+directory of this build. It contains the checker, target-AST contract,
+wire encoder and bundled libraries. The output encoder's schema,
 protocol and node flags must match the selected Microsoft source byte for
 byte. The checker owns the input AST; the emitter owns only current wire
-ordinals, field order and presence. The semantic host, source-core,
+ordinals, field order and presence. The project driver, source-core,
 target API, TypeScript target, and encoder therefore share one AST runtime. The
 TypeScript target consumes finalized facts through the checked TSTS/target-API
 contract, including shared-core finalized pointer/layout queries. The selected
-Go ABI capability supplies data-layout registrations to the host's one core
+Go ABI capability supplies data-layout registrations to the driver's one core
 extension. Neither component defines alternative marker semantics. Every
 declared internal edge is exact-owned in the sealed graph; an undeclared,
 unneeded, or stale edge fails toolchain construction.
@@ -282,7 +355,7 @@ GoToTS translation or the canonical source.
 
 | Input | Pointer-key maps | Dominated nil checks eliminated | Primitive references | Consumed marker imports | Transport calls |
 | --- | ---: | ---: | ---: | ---: | ---: |
-| Compiler | 74 | 10,676 | 16,347 | 93 | 347 |
+| Compiler | 74 | 10,676 | 13,631 | 93 | 347 |
 | Scalar increment | 0 | 0 | 15 | 2 | 0 |
 
 The increment has no map or generic provider call, and its only nil check
@@ -705,6 +778,13 @@ one outer guard is forbidden. The replay transaction preserves a previous
 run's emitted JavaScript by moving it to a timestamped `.temp/preserved/`
 directory before re-emitting. Failed runtime artifacts therefore remain
 inspectable without contaminating or blocking the next exact assembly.
+
+The full product transaction holds the generated compiler's checked program,
+provider facts and lowering plan together. Its guard defaults to 24 GiB,
+including a 20 GiB Node old-space limit, with at least 28 GiB available at
+launch and a 60-minute deadline. Assembly, toolchain construction, scalar
+checks and replay retain 12 GiB, 10 GiB old space, a 16 GiB availability
+floor and a 30-minute deadline. Every transaction disables swapping.
 
 The bounded scalar check uses the same constructor/opener split: its first
 guard may construct and select the immutable toolchain, while its second guard

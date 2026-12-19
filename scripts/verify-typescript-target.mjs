@@ -27,7 +27,7 @@ const sourceRoot = join(runRoot, "source");
 
 const toolchain = await openToolchainArguments(repositoryRoot, toolchainArguments);
 activateToolchainEnvironment(toolchain);
-const { compileProject } = await importTool("host", "dist/index.js");
+const { compileProject } = await importTool("driver", "dist/index.js");
 const { createTargetRegistry } = await importTool(
   "target-api",
   "dist/public/index.js",

@@ -46,32 +46,7 @@ export async function bundleExecutable({
   if (version !== "0.28.2") {
     throw new Error(`Selected esbuild version '${version}' is not 0.28.2`);
   }
-  const format = [
-    "--platform=node",
-    "--format=esm",
-    "--target=es2022",
-    "--charset=utf8",
-    "--legal-comments=none",
-    "--log-level=warning",
-    "--tree-shaking=true",
-  ];
-  executeBundler(bundler.path, [
-    "runner.js",
-    "--bundle",
-    ...format,
-    "--external:node:*",
-    `--outfile=${graph}`,
-    `--metafile=${metafile}`,
-  ], outputRoot);
-
-  const { scopeExecutable } = await import(pathToFileURL(linker.path).href);
-  await writeFile(scoped, scopeExecutable(await readFile(graph, "utf8")), "utf8");
-  executeBundler(bundler.path, [
-    scoped,
-    ...format,
-    "--minify",
-    `--outfile=${output}`,
-  ], outputRoot);
+  await bundleModule({ outputRoot, entry: "runner.js", output, graph, scoped, metafile, bundler, linker });
 
   const manifest = await describeBundle({
     outputRoot,
@@ -97,6 +72,60 @@ export async function bundleExecutable({
   }
   await removeSuccessfulScratchTree(repositoryRoot, runRoot);
   return Object.freeze(manifest);
+}
+
+export async function bundleSdk({ repositoryRoot, targetRoot, toolchain }) {
+  const outputRoot = join(targetRoot, "out");
+  const runRoot = join(repositoryRoot, ".temp", "executable-bundles", randomUUID());
+  const staging = join(runRoot, "sdk");
+  await mkdir(staging, { recursive: true });
+  const output = join(staging, "index.js");
+  await bundleModule({
+    outputRoot, entry: "sdk/index.js", output,
+    graph: join(runRoot, "graph.mjs"), scoped: join(runRoot, "scoped.mjs"),
+    bundler: selectedTool(toolchain, "esbuild"), linker: selectedTool(toolchain, "executableScope"),
+  });
+  const size = (await lstat(output)).size;
+  const declarations = spawnSync(selectedTool(toolchain, "tsgo").path, [
+    "--ignoreConfig", "--declaration", "--emitDeclarationOnly", "--noEmitOnError",
+    "--module", "NodeNext", "--target", "ES2022", "--strict", "--exactOptionalPropertyTypes",
+    "--noUncheckedIndexedAccess", "--outDir", staging, "sdk/api.ts",
+  ], { cwd: targetRoot, encoding: "utf8" });
+  if (declarations.status !== 0) {
+    throw declarations.error ?? new Error("SDK declaration build failed: " + declarations.stdout + declarations.stderr);
+  }
+  await replaceDirectory(join(repositoryRoot, "dist"), staging, join(runRoot, "previous"));
+  await removeSuccessfulScratchTree(repositoryRoot, runRoot);
+  return size;
+}
+
+async function bundleModule({ outputRoot, entry, output, graph, scoped, metafile, bundler, linker }) {
+  const format = [
+    "--platform=node",
+    "--format=esm",
+    "--target=es2022",
+    "--charset=utf8",
+    "--legal-comments=none",
+    "--log-level=warning",
+    "--tree-shaking=true",
+  ];
+  executeBundler(bundler.path, [
+    entry,
+    "--bundle",
+    ...format,
+    "--external:node:*",
+    `--outfile=${graph}`,
+    ...(metafile ? [`--metafile=${metafile}`] : []),
+  ], outputRoot);
+
+  const { scopeExecutable } = await import(pathToFileURL(linker.path).href);
+  await writeFile(scoped, scopeExecutable(await readFile(graph, "utf8")), "utf8");
+  executeBundler(bundler.path, [
+    scoped,
+    ...format,
+    "--minify",
+    `--outfile=${output}`,
+  ], outputRoot);
 }
 
 export async function verifyExecutableBundle(rootArgument, expected) {

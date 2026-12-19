@@ -24,9 +24,7 @@ import { compilerSource } from "./toolchain-registry.mjs";
 
 export const selectedSubmodules = Object.freeze([
   "tools/gotots",
-  "tools/tsonic",
   "tools/tsonic-typescript",
-  "tools/tsts-legacy",
   "tools/typescript-runtime",
   compilerSource.repository,
 ]);
